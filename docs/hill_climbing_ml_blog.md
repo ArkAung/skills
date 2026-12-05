@@ -217,34 +217,47 @@ Cycle 4 inspected rare categories with low-smoothing target encoding (`smoothing
 
 Before Submission 8, `test.csv` comparisons between All-1,460 (`v6`) and `v3_portfolio` showed a `0.0270` log RMSD split driven by anomalous partial sales like `Id = 2550` (`$274,908` vs `$462,239`). Hedging them at `0.68 * v6 + 0.32 * v3_portfolio` (`v7`, `pred_log_std = 0.3953` vs `y_train_std = 0.3994`) lowered Kaggle Public LB to `0.11823` (Rank `#409`), and early Cycle 5 hedging (`v8`) improved further to `0.10943` CV and `0.11810` Public LB (`#389` overall).
 
+### Parallel TPU v5e-1 and 24-vCPU swarms (`v9`: `0.11798` LB, `#387`)
+
+Training 14 architectures concurrently on Colab TPU v5e-1 via `jax.vmap` alongside 56 models on 24 vCPUs brought the Cycle 6 pool to `70` healthy contenders (`0` dropped) tracked atomically inside the [Live Swarm Monitor](https://arkaung.github.io/skills/#live). Three design changes drove the Cycle 6 drop from `0.10943` CV to `0.10442` CV:
+
+1. **Differentiable oblivious decision trees and kernels on TPU (`NODE` and `Spectral-ARD`)**: Standard deep neural nets (`ResNet-PLR` and `DCNv2`) trailed tree models on 1,460 rows (`0.1155` to `0.1306`). Vectorizing differentiable Oblivious Decision Forests (`fit_predict_neural_oblivious_forest`, 128 trees of depth 5 with SWA) across folds on TPU v5e-1 scored `0.11055` CV (`31.7s`) with only `r = 0.8655` residual correlation against the strongest gradient boosted trees. Bagging `3x10` repeats reached `0.11014` (`TPU_NODE_3x10_Swarm`, `31.1s`) on raw `log1p(Price)` and `0.11084` on tail-guarded elasticity residuals (`Guard_TPU_NODE_3x10_Elast`, `30.5s`). Composite Matern-3/2, RBF, and quadratic/linear ARD LOO-CV kernels with Cauchy IRLS reweighting (`Guard_TPU_SpectralARD_Elast_LOO`, `0.11226`), `3x10` 32-head TabM-PLR (`TPU_TabM_32H_3x10`, `0.11624`), transductive graph regularization (`TPU_Transductive_LapRLS`, `0.11422`), load-balanced Pocket MoE (`TPU_PocketMoE_Swarm`, `0.11498`), and swap-noise denoising autoencoder features (`Guard_TPU_DAE_TabM_SemiSup`, `0.11571`) broadened neural and kernel diversity.
+2. **Repeated `3x10`-fold variance reduction and conformal semi-supervised distillation**: On `1,460` rows, a single 10-fold partition leaves noticeable split noise. Averaging `3x10` stratified repeats cut `Guard_Cauchy_SplineLasso` from `0.11040` down to `0.10945` (`Guard_3x10_Cauchy_SplineLasso`), with `Guard_3x10_Elast_Cauchy_Lasso` (`0.10985`), `Guard_3x10_PPSF_Cauchy_Lasso` (`0.10995`), and `Guard_3x10_Cauchy_SplineRidge` (`0.11061`) clustering right behind. For tree paradigms, training a strictly in-fold teacher committee (`CatBoost + FoldClean Ridge + FoldClean ElasticNet`), filtering unlabeled test rows to the bottom `72%` prediction-disagreement quantile inside `EffectiveSF < 4200`, and weighting pseudo-labels with a Gaussian agreement kernel lifted OHE CatBoost from `0.11340` (`5-seed`) to `0.11125` (`SemiSup_3x10_CatBoost_OHE`) and elasticity CatBoost to `0.11137` (`SemiSup_3x10_CatBoost_Elast`).
+3. **Marginal orthogonal pruning, NSGA-II Pareto optimization, MAP-Elites QD, and Joint ES**: Instead of blending all 70 contenders uniformly, forward marginal pruning picked six orthogonal models (`0.10700` linear baseline): `Guard_3x10_Cauchy_SplineLasso` (`0.10945`), `TPU_TabM_32H_3x10` (`+0.001372` orthogonal lift despite its `0.11624` solo score), `SemiSup_3x10_CatBoost_Elast` (`+0.000431`), `Hybrid_Fwd_Huber_CB` (`+0.000532`), `SemiSup_3x10_CatBoost_OHE` (`+0.000082`), and `TPU_DiffLOO_ARD_All` (`+0.000031`). On that elite pool, evolutionary search in nested CV outperformed static convex blends: `TPU_JointTailGuard_ES` hit `0.10824` CV, `TPU_NSGA2_Pareto_Elite` hit `0.10737` CV, Cycle 5 winner `Elite_GA: Uncertainty-Gated` reached `0.10605` (down from `0.10648` in Cycle 5), `Elite_TPU_MAPElites` (vectorized 2D quality-diversity grid) reached `0.10489` (`2,683.2` ELO), and `Elite_GA: Regime-Gated Dual` won Rank #1 of `93` contenders with **`0.10442` honest 10-fold CV**, `2,939.1` ELO (`98.59%` duel win rate over `300` subsampled slices), `0.9970` test-vs-train std ratio, `0` diagnostics warnings, and `$226,795` on `Id = 2550`. Submitting it as `v9` (`submission_v9_tpu_swarm.csv`) moved live Kaggle Public LB below `0.11800` to **`0.11798`** (Rank `#387` of `4,629` teams).
+
+![Top 18 Cycle 6 standalone contenders across 24-vCPU and TPU v5e-1 alongside ELO Arena finalists](./assets/tpu_swarm_arena.png)
+
+![Accuracy vs residual diversity Pareto frontier, TPU 2D MAP-Elites QD archive, and Joint Tail-Guard ES weights](./assets/pareto_evolution_dashboard.png)
+
 ![Residual archaeology diagnostic pockets and 4-axis paradigm CV progression across cycles](./assets/residual_archaeology_and_paradigms.png)
 
-| Kaggle submission | Pipeline and change | Honest All-1460 CV | Public LB RMSLE | Rank (of 4,636+) |
+| Kaggle submission | Pipeline and change | Honest All-1460 CV | Public LB RMSLE | Rank (of 4,629) |
 | :--- | :--- | :---: | :---: | :---: |
-| Sub 1 (`v1`) | 1,458 rows, early-stopped base leak into BayesianRidge + `GarageYrBlt` clip | `0.10478` (leaky) | `0.12439` | `#1,590` (Top 33.0% legit) |
-| Sub 2 (`v2`) | 1,458 rows, domain cleaning, `boxcox1p`, zero ES leak, GA Regime-Gated | `0.10699` (clean) | `0.12121` | `#895` (Top 17.7% legit) |
-| Sub 3 (`v3 All-1460`) | All 1,460 rows, centered PseudoHuber, SLSQP Convex ELO #1 | `0.11669` | `0.11959` | `#556` (Top 10.3% legit) |
-| Sub 4 (`v3 Portfolio`) | 55% All-1,460 ELO #1 + 30% v2 GA Regime-Gated + GBDT/ResNet-PLR | `0.11669` | `0.11904` | `#494` (Top 8.9% legit) |
-| Sub 5 (`v4 Cycle 1`) | Standalone 4-axis models (`Price/EffSF`, NativeCTR, Cauchy-IRLS, GA); unguarded spline tail | `0.11198` | `0.11923` | `#516` (Top 9.4% legit) |
-| Sub 6 (`v5 Cycle 2`) | Tail-guarded clean-slope (`0.11155`) + ResNet-PLR + Box-Cox + SLSQP ELO #1 | `0.11086` | `0.11895` | `#483` (Top 8.7% legit) |
-| Sub 7 (`v6 Cycle 3`) | Decoupled tail-guarded linear/kernel + `PPSF` cross-axis (`0.11056`) + Caruana ELO #1 | `0.10977` | `0.11884` | `#471` (Top 8.4% legit) |
-| Sub 8 (`v7 Grand Ensemble`) | `0.68 * v6 Cycle 3 + 0.32 * v3 Portfolio` cross-pipeline partial-sale hedge | `0.10977` | `0.11823` | `#409` (Top 7.1% legit) |
-| Sub 9 (`v8 Cycle 5`) | Early Cycle 5 evolutionary swarm + portfolio hedge | `0.10943` | `0.11810` | `#389` (Top 6.6% legit) |
+| Sub 1 (`v1`) | 1,458 rows, early-stopped base leak into BayesianRidge + `GarageYrBlt` clip | `0.10478` (leaky) | `0.12439` | `#1,590` |
+| Sub 2 (`v2`) | 1,458 rows, domain cleaning, `boxcox1p`, zero ES leak, GA Regime-Gated | `0.10699` (clean) | `0.12121` | `#895` |
+| Sub 3 (`v3 All-1460`) | All 1,460 rows, centered PseudoHuber, SLSQP Convex ELO #1 | `0.11669` | `0.11959` | `#556` |
+| Sub 4 (`v3 Portfolio`) | 55% All-1460 ELO #1 + 30% v2 GA Regime-Gated + GBDT/ResNet-PLR | `0.11669` | `0.11904` | `#494` |
+| Sub 5 (`v4 Cycle 1`) | Standalone 4-axis models (`Price/EffSF`, NativeCTR, Cauchy-IRLS, GA); unguarded spline tail | `0.11198` | `0.11923` | `#516` |
+| Sub 6 (`v5 Cycle 2`) | Tail-guarded clean-slope (`0.11155`) + ResNet-PLR + Box-Cox + SLSQP ELO #1 | `0.11086` | `0.11895` | `#483` |
+| Sub 7 (`v6 Cycle 3`) | Decoupled tail-guarded linear/kernel + `PPSF` cross-axis (`0.11056`) + Caruana ELO #1 | `0.10977` | `0.11884` | `#471` |
+| Sub 8 (`v7 Grand Ensemble`) | `0.68 * v6 Cycle 3 + 0.32 * v3 Portfolio` cross-pipeline partial-sale hedge | `0.10977` | `0.11823` | `#409` |
+| Sub 9 (`v8 Cycle 5`) | Early Cycle 5 evolutionary swarm + portfolio hedge | `0.10943` | `0.11810` | `#389` |
+| Sub 10 (`v9 TPU Swarm`) | Cycle 6 `Elite_GA: Regime-Gated Dual` over 6 orthogonal `3x10` TPU/CPU elites | `0.10442` | `0.11798` | `#387` |
 
 ![Live Kaggle House Prices public leaderboard progression across live submissions](./assets/kaggle_live_climb.png)
 
 ![Step-by-step replay of live Kaggle submissions from leaky stacker to cross-pipeline ensemble](./assets/anim_kaggle_evolution.gif)
 
-Cleaning the `GarageYrBlt = 2207` bug, halting outer-fold early-stopping leakage, and removing unconstrained negative meta-weights drove the first 695-rank jump (`v1` to `v2`), while target ratio/elasticity transforms, `tanh` tail bounds, and cross-pipeline hedging earned the subsequent 506 places inside the top 7%.
+Cleaning the `GarageYrBlt = 2207` bug, halting outer-fold early-stopping leakage, and removing unconstrained negative meta-weights drove the first 695-rank jump (`v1` to `v2`), while target ratio/elasticity transforms, `tanh` tail bounds, conformal semi-supervised distillation, `3x10` TPU oblivious forests, and regime-gated meta-evolution earned the subsequent 508 places to `#387`.
 
 ## Lessons across Ames and Kaggle
 
 Four patterns showed up across both the 2,930-home Ames split and Kaggle's blind test file:
 
 1. Local CV, an internal holdout, and a live competition set expose distinct failure modes. Local CV missed early-stopping leakage and collinear meta-variance; the internal holdout (`+0.018` shift) tested extreme distress sales under the same schema; Kaggle's test set broke uncleaned `GarageYrBlt = 2207` typos, rare `MSZoning` categories, and out-of-range `Id = 2550` splines.
-2. Data hygiene and extrapolation bounds beat model architecture swaps on 1,460 rows. Fixing imputations, keeping prediction standard deviation below `std(y_train)`, and bounding linear deviations with `soft_tail_guard` delivered far larger LB gains (`0.12439` down to `0.11810`) than swapping tree libraries.
-3. Unpruned hypotheses add noise. Cycle 1 failed on LB because splines extrapolated past `$1M`, and Cycle 4 degraded ensemble CV until marginal nested-CV selection removed hedonic trees and kNN comparables.
-4. Once leakage and tails are controlled, combining trees, splines, RBF kernels, Gaussian processes, and TPU neural networks with regime-conditioned weights consistently lowers error across slices.
+2. Data hygiene and extrapolation bounds beat model architecture swaps on 1,460 rows. Fixing imputations, keeping prediction standard deviation below `std(y_train)`, and bounding linear deviations with `soft_tail_guard` delivered larger LB gains (`0.12439` down to `0.11798`) than swapping tree libraries.
+3. Unpruned hypotheses add noise, while orthogonal marginal selection finds hidden helpers. Cycle 1 failed on LB because splines extrapolated past `$1M`, and Cycle 4 degraded ensemble CV until marginal nested-CV selection removed hedonic trees and kNN comparables. In Cycle 6, forwarding only six orthogonal elites dropped `TPU_TabM_32H_3x10` (`0.11624` solo CV) into the ensemble for a `+0.001372` orthogonal lift.
+4. Once leakage and tails are controlled, combining trees, Cauchy-weighted `3x10` splines, Spectral-ARD kernels, conformal semi-supervised CatBoost, and TPU oblivious neural forests with regime-conditioned weights consistently lowers error across slices.
 
 ### Code and reproducibility
 

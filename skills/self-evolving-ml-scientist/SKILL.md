@@ -53,12 +53,23 @@ Diagnose (Residual Archaeology + Adversarial Shift Scan)
   majority-fold nested-CV `nested_cv_calibrate()` and two-hinge
   `nested_cv_piecewise_tail_calibrate()` gates.
 - [scripts/tpu_swarm_scientist.py](./scripts/tpu_swarm_scientist.py) —
-  JAX-TPU vectorized swarm engine (`fit_predict_tabm_plr_swarm` 16-head
+  JAX-TPU vectorized swarm engine (`fit_predict_tabm_plr_swarm` 16/32-head
   BatchEnsemble Periodic-PLR ResNet, `fit_predict_neural_oblivious_forest`
-  NODE-style differentiable oblivious forest, `fit_predict_tabr_retrieval`
-  self-masked retrieval attention network, `fit_predict_diff_loo_ard_kernel`
-  exact analytical LOO-CV multi-kernel ARD machine, `run_map_elites_meta_swarm`
-  2D Quality-Diversity evolutionary blender, and `ThompsonBanditParadigmAllocator`).
+  NODE-style differentiable oblivious forest, `fit_predict_tabr_retrieval`,
+  `fit_predict_diff_loo_ard_kernel`, `fit_predict_spectral_ard_loo_kernel`
+  composite Matern-3/2+RBF+Quad/Lin ARD LOO-CV + IRLS,
+  `fit_predict_dae_tabm_semisup` X-only swap-noise denoising autoencoder + TabM,
+  `fit_predict_nam_pairwise_attn` additive Fourier + low-rank bilinear
+  interactions, `fit_predict_pocket_moe_tpu` load-balanced mixture of experts,
+  `run_map_elites_meta_swarm` 2D QD archive, `run_joint_tailguard_es_nested_cv`
+  joint simplex + tail-guard radii CEM/ES, `run_nsga2_pareto_nested_cv`, and
+  `ThompsonBanditParadigmAllocator`).
+- [scripts/live_telemetry.py](./scripts/live_telemetry.py) — Process-safe
+  (`fcntl.flock` + atomic temp-file swap) `LiveSwarmTracker` publishing live
+  model metrics, 2D Pareto frontiers (accuracy vs. diversity and accuracy vs.
+  fold stability), ELO rankings, duel matrices, MAP-Elites grids, Joint ES
+  radii/weights, Bandit posteriors, Residual Archaeology, and Kaggle climbs to
+  `live_status.json` for static dashboard sync.
 
 Composes seamlessly with `hill-climb-ml-model` scripts (`cv_and_ledger.py`,
 `tabular_resnet_plr.py`, `ensemble_climb.py`, `genetic_breed.py`,
@@ -76,8 +87,11 @@ mathematical axes**:
      f(X)`). Factoring out the dominant scale driver cuts target variance by
      30–50% and lets trees focus every split on quality, location, and
      condition multipliers while generalizing smoothly to out-of-range sizes.
+   - **Elasticity Residual Decomposition** (`y - beta * log1p(EffectiveSF)`,
+     estimating `beta ~ 0.705` strictly inside each training fold via Huber
+     regression).
    - Compare optimal Box-Cox `lambda` vs. `log1p` strictly inside nested CV.
-2. **Axis 2: Multi-View Feature Geometry**
+2. **Axis 2: Multi-View Feature Geometry & Semi-Supervised Representation**
    - **Within-Group Relative Context (X-only, zero leakage)**: ratio and
      z-score of size, quality, and age relative to neighborhood/group medians.
    - **Architecture-Specific Feature Views**:
@@ -87,53 +101,56 @@ mathematical axes**:
      - *Smooth Spline / Polynomial View (Linear & Kernel)*: `boxcox1p(0.15)` +
        `IQR > 1e-6` scaling + `SplineTransformer` / degree-2 key interactions +
        full OHE (no aggressive `min_frequency` dropping rare signals).
-     - *Periodic Neural View*: `PyTorch Tabular ResNet-PLR` (Fourier embeddings)
-       with strictly inner-train validation checkpointing.
+     - *Periodic Neural & Oblivious Neural Views (TPU)*: `TabM-PLR`
+       (BatchEnsemble Fourier embeddings), `NODE` differentiable oblivious
+       trees (`128` trees, depth `5`), `NAM` Fourier + low-rank pairwise
+       interactions, `PocketMoE` gated experts, and swap-noise `DAE` latent
+       representations trained on all unlabeled `X` rows (`train + test`).
      - *Native-CTR Oblivious Tree View*: `CatBoost` on native categoricals with
        `max_ctr_complexity=2` to unlock ordered pair interactions on CPU without
        4-way CTR slowdown.
+     - *Conformal Uncertainty-Weighted Semi-Supervised Distillation*: train a
+       teacher committee (`CatBoost + FoldClean Ridge + FoldClean ElasticNet`)
+       purely inside each training fold, keep confident unlabeled test rows
+       below an agreement uncertainty quantile (`<= Q72`, inside bounded size
+       domain), and retrain the student weighted by Gaussian kernel confidence.
 3. **Axis 3: Loss, Robustness & Bagging Geometry**
    - Squared (`L2`), **Centered Huber / PseudoHuber** (`y - y_mean`,
      `base_score=0.0`), **Tukey Trimean Quantile Regression** (`0.25*Q25 +
      0.50*Q50 + 0.25*Q75` for heavy-tailed asymmetric residuals), and **Repeated
-     Multi-Seed Stratified K-Fold Bagging** (e.g., 3x10-fold = 30 models) to
-     cut fold-split variance on small-to-medium datasets.
-   - **Soft Leverage Downweighting** (`sample_weight`) for linear/kernel models
-     vs. **Unfiltered All-Rows Training** for bounded tree models so the
-     ensemble captures both clean global slopes and extreme sub-populations.
-4. **Axis 4: Bidirectional Cross-Paradigm Hybrids**
+     Multi-Seed Stratified K-Fold Bagging** (`3x10-fold = 30 folds`) across
+     CPU (`Guard_3x10_Cauchy_SplineLasso`, `SemiSup_3x10_CatBoost`) and TPU
+     (`TPU_NODE_3x10_Swarm`, `TPU_TabM_32H_3x10`) to crush split variance.
+   - **Soft Leverage Downweighting** (`sample_weight`, e.g., Cauchy-IRLS) for
+     linear/kernel models vs. **Unfiltered All-Rows Training** for bounded tree
+     models so the ensemble captures both clean slopes and extreme regimes.
+4. **Axis 4: Bidirectional Cross-Paradigm Hybrids & Evolutionary Meta-Swarms**
    - **Forward Residual Hybrid (`Linear/Kernel -> Tree`)**: inner-OOF Huber or
      ElasticNet draws the global hyperplane; shallow CatBoost/LightGBM boosts
      local nonlinear residuals.
    - **Reverse Residual Smoother (`Tree -> Linear/Kernel`)**: inner-OOF
      CatBoost/XGBoost captures sharp regime splits and anomalies; Ridge/SVR
      smooths out tree-staircase residuals.
+   - **Multi-Objective & QD Meta-Evolution**: Marginal forward pruning into an
+     orthogonal elite pool followed by nested-CV `GA Regime-Gated Dual`,
+     `2D MAP-Elites QD` (entropy vs. tree-smooth balance niches), `NSGA-II`
+     Pareto optimization `(RMSE, Fold-Std, Tail Huber)`, and `Joint Tail-Guard
+     ES` (co-evolving simplex weights and `soft_tail_guard` radii jointly).
 
 ## Self-Reinforcing Execution Rules
 
 1. **Zero outer-fold leakage**: No outer-val `eval_set=(Xva, y_va)` early
    stopping for Level-2 stacker inputs; no external data that leaks competition
-   test answers; strict inner-OOF nesting for every target encoder and Stage-1
-   hybrid.
+   test answers; strict inner-OOF nesting for every target encoder, DAE, semi-
+   supervised teacher, and Stage-1 hybrid. Fixed-shape padding (`d_max`,
+   `n_tr_max`) + sample weight masking avoids multi-shape XLA recompilations.
 2. **Decoupled Tail-Guarding & Cross-Axis Synthesis Over Monolithic Blends**:
-   When dropping extreme anomalies strictly inside training folds produces
-   strong interior linear, kernel, or neural models (`FoldClean_*`) that blow up
-   on out-of-range test rows, decouple each architecture (`Lasso`, `ElasticNet`,
-   `SVR`, `KernelRidge`, `ResNet-PLR`) and wrap it individually with
-   `tune_soft_tail_guard_oof()` anchored to seed-bagged oblivious trees. Cross
-   axes by combining `TargetRatioDecomposer` (`log(y / EffectiveSF)`) with
-   tail-guarded clean-slope splines (`PPSF_FoldClean_Guard_SplineLassoSVR` hit
-   `0.11056` All-1,460 CV alone, lifting `Caruana Greedy` / `SLSQP Convex` to
-   `0.10977` Honest CV with `0` `oof_diagnostics` warnings and consistent live
-   Kaggle gains from `0.11959 -> 0.11923 -> 0.11895 -> 0.11884`). Keep
-   majority-fold CV gates on post-hoc calibration (`nested_cv_calibrate`,
-   `nested_cv_piecewise_tail_calibrate`) and automatically revert if
-   `< majority` of folds improve. Where an All-Rows pipeline and a Clean-Slope
-   pipeline maintain large irreducible test-row disagreement on anomalous
-   sub-populations (e.g., `Edwards + GrLivArea > 4000` partial sales, `RMSD >
-   0.02`), check a strictly calibrated convex cross-pipeline bridge (`0.68 *
-   all_rows_elo1 + 0.32 * clean_portfolio`), which hedged tail ambiguity and
-   cut live Kaggle error from `0.11884 -> 0.11823` (Top `7.06%` legitimate).
+   Wrap unbounded clean-slope or elasticity linear, kernel, and neural models
+   individually with `tune_soft_tail_guard_oof()` anchored to seed-bagged
+   oblivious trees, or jointly optimize their weights + `tanh` radii via
+   `run_joint_tailguard_es_nested_cv()`. Keep majority-fold nested-CV gates on
+   post-hoc calibration (`nested_cv_calibrate`,
+   `nested_cv_piecewise_tail_calibrate`).
 3. **Pre-submission Calibration Gate**: Run `oof_diagnostics.py` before every
    holdout test or competition submission. Reject any candidate showing
    variance inflation (`std(test_pred) > std(y_train)`), clipping pileups, or
@@ -143,9 +160,7 @@ mathematical axes**:
    delivers a verified honest All-Rows Nested-CV improvement AND passes
    calibration diagnostics. Record every CV-vs-LB delta in `MetaExperienceMemory`
    and promote verified lessons back into `SKILL.md` and helper scripts.
-5. **Async GitHub Issue Triage & Live Research Log Loop**: While long training
-   or CV jobs run in the background, check open GitHub issues (`gh issue list
-   --state open`) on the skills/project repository, address requested skill
-   fixes, visuals, or blog rewrites, rebuild `/docs`, commit cleanly, `git push`
-   so GitHub Pages stays continuously synchronized (never leave placeholder
-   comments on disk), and close resolved issues with commit references.
+5. **Async GitHub Issue Triage & Live Swarm Monitor Loop**: While TPU and CPU
+   swarms execute concurrently, record live metrics atomically with
+   `LiveSwarmTracker`, rebuild interactive Pareto/ELO/QD views into `docs/`, and
+   push milestones cleanly to GitHub Pages.
