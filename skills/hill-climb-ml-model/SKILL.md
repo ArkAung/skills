@@ -87,8 +87,10 @@ the frontier. Every iteration follows a strict scientific loop:
      split (e.g., 88/12 inside `X_tr`) so OOF predictions stay honest and
      stackers cannot amplify early-stopping noise.
    - **Fast CPU CatBoost**: On CPU with 20+ categorical columns, passing raw
-     string categoricals triggers slow 4-way CTR hashing. Fit CatBoost on the
-     fold-safe numeric + one-hot matrix for a 10–15x speedup with top accuracy.
+     string categoricals with default settings triggers slow 4-way CTR hashing.
+     Fit CatBoost on the fold-safe numeric + one-hot matrix for a 10–15x
+     speedup (`0.1128` All-1,460 CV), or cap `one_hot_max_size=12` and
+     `max_ctr_complexity=2` when native ordered string interactions add diversity.
    - **Target-Centered DART & XGBoost PseudoHuber**: Always center continuous
      targets (`y - y_mean`) and set `xgboost_dart_mode=True` for
      `boosting_type="dart"`, and center (`y - y_mean`, `base_score=0.0`) for
@@ -101,15 +103,15 @@ the frontier. Every iteration follows a strict scientific loop:
      instead of aggressive `min_frequency` OHE pruning, and use `boxcox1p(0.15)`
      plus `IQR > 1e-6` scaling fallback instead of blind `RobustScaler` on
      zero-IQR sparse columns.
-   - **Non-Negative Convex Meta-Learners & Multi-Regime Tail Safety**: On
-     collinear OOF pools (`r > 0.98`), prefer strictly non-negative convex
-     (`caruana`, `slsqp`, `slsqp_l2`) and Huber-fitness GA meta-learners over
-     unconstrained +/- linear stackers (`BayesianRidge`), which can inflate test
-     variance (`std(test_pred) > std(y_train)`). Run `audit_predictions()` from
-     `scripts/oof_diagnostics.py` before final submission; when linear/kernel
-     models extrapolate far above bounded tree models on out-of-range test rows,
-     bridge an all-rows Huber/tree-heavy model (zero outlier deletion) with the
-     clean-rows GA/linear champion in a Multi-Regime Portfolio.
+   - **Non-Negative Convex Meta-Learners, Smooth Tail-Guarding & Uncertainty Gating**:
+     On collinear OOF pools (`r > 0.98`), prefer strictly non-negative convex
+     (`caruana`, `slsqp`, `slsqp_l2`), `Huber Convex Simplex`, and Uncertainty/Regime-Gated
+     GA meta-learners over unconstrained +/- linear stackers (`BayesianRidge`),
+     which can inflate test variance (`std(test_pred) > std(y_train)`). Run
+     `audit_predictions()` from `scripts/oof_diagnostics.py` before final
+     submission; wrap fold-cleaned linear/neural models with smooth `tanh`
+     tail-guarding anchored to bounded all-rows oblivious trees so normal-range
+     slope accuracy transfers without upper-tail explosion.
    - **Automatic diverged-model guarding**: `scripts/ensemble_climb.py` and
      `scripts/genetic_breed.py` automatically mask out non-finite or diverged
      base contenders before optimization.

@@ -38,6 +38,12 @@ Diagnose (Residual Archaeology + Adversarial Shift Scan)
   ratio weights) and `mine_residual_pockets()` (shallow residual decision tree,
   squared-error tail concentration, categorical regime hotspots, decile error
   profiles, and automated Paradigm Spawn Proposals).
+- [scripts/paradigm_spawner.py](./scripts/paradigm_spawner.py) — Four-axis
+  spawning primitives: `compute_cauchy_irls_weights()` (soft leverage
+  downweighting without row deletion), `TargetRatioDecomposer()` (`log(y /
+  size_driver)` decomposition), `compute_group_relative_features()`,
+  `inner_oof_multi_target_encode()`, and `soft_tail_guard()` (`tanh` anchor
+  capping unbounded clean-slope linear/neural tails onto bounded tree anchors).
 - [scripts/meta_coevolution.py](./scripts/meta_coevolution.py) — Full Round-2/3
   co-evolution engine (`run_coevolution_round`) pitting strictly nested-CV
   `SLSQP Convex`, `SLSQP L2-Shrunk`, `Caruana Greedy`, `Huber Convex Simplex`,
@@ -100,11 +106,27 @@ mathematical axes**:
    stopping for Level-2 stacker inputs; no external data that leaks competition
    test answers; strict inner-OOF nesting for every target encoder and Stage-1
    hybrid.
-2. **Pre-submission Calibration Gate**: Run `oof_diagnostics.py` before every
+2. **Smooth Tail-Guarding Over Hard Row Deletion**: When dropping extreme
+   anomalies strictly inside training folds produces strong interior linear,
+   spline, or neural models (`FoldClean_*`) that blow up on out-of-range test
+   rows, wrap them with `soft_tail_guard()` (`anchor + max_dev * tanh((pred -
+   anchor) / max_dev)`) anchored to bounded all-rows oblivious trees with
+   `max_dev` tuned strictly inside each outer training fold (e.g., `0.1276` ->
+   `0.1116` All-1,460 CV on Kaggle House Prices). Pair with Cauchy-IRLS soft
+   leverage weights and Ordered Native-CTR CatBoost (`one_hot_max_size=12`,
+   `max_ctr_complexity=2`) inside Uncertainty-Gated GA routing.
+3. **Pre-submission Calibration Gate**: Run `oof_diagnostics.py` before every
    holdout test or competition submission. Reject any candidate showing
    variance inflation (`std(test_pred) > std(y_train)`), clipping pileups, or
-   uncontrolled tail extrapolation unless bridged with bounded tree paradigms.
-3. **Budget Live Submissions Scientifically**: Only submit when a new paradigm
+   uncontrolled tail extrapolation unless tail-guarded or bridged with bounded
+   tree paradigms.
+4. **Budget Live Submissions Scientifically**: Only submit when a new paradigm
    delivers a verified honest All-Rows Nested-CV improvement AND passes
    calibration diagnostics. Record every CV-vs-LB delta in `MetaExperienceMemory`
    and promote verified lessons back into `SKILL.md` and helper scripts.
+5. **Async GitHub Issue Triage & Live Research Log Loop**: While long training
+   or CV jobs run in the background, check open GitHub issues (`gh issue list
+   --state open`) on the skills/project repository, address requested skill
+   fixes, visuals, or blog rewrites, rebuild `/docs`, commit cleanly, `git push`
+   so GitHub Pages stays continuously synchronized (never leave placeholder
+   comments on disk), and close resolved issues with commit references.

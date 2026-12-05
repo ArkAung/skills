@@ -119,6 +119,46 @@ def nested_cv_calibrate(
   return cal_oof, cal_te, improved_folds, len(uniq), cal_rmse - raw_rmse
 
 
+def nested_cv_piecewise_tail_calibrate(
+    oof: np.ndarray,
+    y_true: np.ndarray,
+    folds: np.ndarray,
+    test_pred: np.ndarray | None = None,
+    q_lo: float = 0.15,
+    q_hi: float = 0.85,
+    delta: float = 0.12,
+):
+  """Strictly nested-CV L2-regularized two-hinge piecewise tail stretch to fix D1/D10 attenuation bias."""
+  uniq = np.unique(folds)
+  cal_oof = np.zeros_like(oof, dtype=float)
+  cal_te = np.zeros_like(test_pred, dtype=float) if test_pred is not None else None
+  improved_folds = 0
+  for f in uniq:
+    tr, va = folds != f, folds == f
+    thr_lo = float(np.quantile(oof[tr], q_lo))
+    thr_hi = float(np.quantile(oof[tr], q_hi))
+
+    def _apply(arr, c_lo, c_hi):
+      return arr + c_lo * np.minimum(arr - thr_lo, 0.0) + c_hi * np.maximum(arr - thr_hi, 0.0)
+
+    def obj(params):
+      pred = _apply(oof[tr], params[0], params[1])
+      r = np.abs(y_true[tr] - pred)
+      h = np.mean(np.where(r <= delta, 0.5 * r * r, delta * (r - 0.5 * delta)))
+      return float(h + 0.08 * (params[0] ** 2 + params[1] ** 2))
+
+    res = minimize(obj, [0.0, 0.0], bounds=[(-0.20, 0.20), (-0.20, 0.20)], method="L-BFGS-B")
+    c_lo, c_hi = float(res.x[0]), float(res.x[1])
+    cal_oof[va] = _apply(oof[va], c_lo, c_hi)
+    if root_mean_squared_error(y_true[va], cal_oof[va]) < root_mean_squared_error(y_true[va], oof[va]):
+      improved_folds += 1
+    if test_pred is not None:
+      cal_te += _apply(test_pred, c_lo, c_hi) / len(uniq)
+  raw_rmse = float(root_mean_squared_error(y_true, oof))
+  cal_rmse = float(root_mean_squared_error(y_true, cal_oof))
+  return cal_oof, cal_te, improved_folds, len(uniq), cal_rmse - raw_rmse
+
+
 def run_coevolution_round(
     oof_pool: dict[str, np.ndarray],
     test_pool: dict[str, np.ndarray],

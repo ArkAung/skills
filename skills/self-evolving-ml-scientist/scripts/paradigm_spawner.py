@@ -169,3 +169,45 @@ def inner_oof_multi_target_encode(
         te[f"{col}_TE_{t_name}_iqr"] = s_te.map(sm_iqr_f).fillna(g_iqr).values
 
   return tr, va, te
+
+
+def soft_tail_guard(
+    pred_unbounded: np.ndarray,
+    pred_anchor: np.ndarray,
+    max_dev: float = 0.25,
+) -> np.ndarray:
+  """Smoothly bound extreme linear/neural tail extrapolations around a bounded tree anchor."""
+  anchor = np.asarray(pred_anchor, dtype=float)
+  diff = np.asarray(pred_unbounded, dtype=float) - anchor
+  scale = max(float(max_dev), 1e-6)
+  return anchor + scale * np.tanh(diff / scale)
+
+
+def tune_soft_tail_guard_oof(
+    raw_oof: np.ndarray,
+    raw_test: np.ndarray,
+    anchor_oof: np.ndarray,
+    anchor_test: np.ndarray,
+    y_true: np.ndarray,
+    folds: np.ndarray,
+    grid: tuple[float, ...] = (0.12, 0.16, 0.20, 0.24, 0.30),
+) -> tuple[np.ndarray, np.ndarray, list[float]]:
+  """Select tanh tail-guard max_dev strictly inside each outer training fold."""
+  uniq = np.unique(folds)
+  g_oof = np.zeros_like(raw_oof, dtype=float)
+  g_te = np.zeros_like(raw_test, dtype=float)
+  chosen = []
+  for f in uniq:
+    tr, va = folds != f, folds == f
+    best_d, best_rmse = float(grid[0]), float("inf")
+    for d in grid:
+      cand = soft_tail_guard(raw_oof[tr], anchor_oof[tr], max_dev=float(d))
+      sc = float(np.sqrt(np.mean((y_true[tr] - cand) ** 2)))
+      if sc < best_rmse:
+        best_rmse, best_d = sc, float(d)
+    chosen.append(best_d)
+    g_oof[va] = soft_tail_guard(raw_oof[va], anchor_oof[va], max_dev=best_d)
+    g_te += soft_tail_guard(raw_test, anchor_test, max_dev=best_d) / len(uniq)
+  return g_oof, g_te, chosen
+
+
