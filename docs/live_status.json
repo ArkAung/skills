@@ -1,0 +1,478 @@
+{
+  "meta": {
+    "updated_at_utc": "2026-12-05T21:15:12Z",
+    "cycle": "cycle5",
+    "phase": "wave1_cpu_running",
+    "status": "idle",
+    "accelerator": "Colab TPU v5e-1 + 24-vCPU",
+    "best_cv_rmse": 0.1104,
+    "prev_best_cv_rmse": 0.10943,
+    "best_lb_rmse": 0.1181,
+    "best_lb_rank": null,
+    "daily_submissions_used": 9,
+    "daily_submissions_limit": 10
+  },
+  "workers": {},
+  "models": {
+    "CB_All_OHE_5seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.1134,
+      "fold_std": 0.01759,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "CB_All_Huber_3seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "Huber log1p(Price)",
+      "cv_rmse": 0.11415,
+      "fold_std": 0.01917,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "CB_PPSF_OHE_3seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "log(Price/EffSF)",
+      "cv_rmse": 0.11606,
+      "fold_std": 0.02077,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "CB_Elast_OHE_3seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "y_elast (beta~0.705)",
+      "cv_rmse": 0.11347,
+      "fold_std": 0.01977,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "CB_All_NativeCTR_3seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.11492,
+      "fold_std": 0.0183,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "LGB_All_GBDT_5seed": {
+      "family": "LightGBM",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.1228,
+      "fold_std": 0.0207,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "LGB_All_ExtraTrees_5seed": {
+      "family": "LightGBM",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.12008,
+      "fold_std": 0.02136,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "LGB_All_CenteredDART_3seed": {
+      "family": "LightGBM",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.12414,
+      "fold_std": 0.02153,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "LGB_PPSF_GBDT_3seed": {
+      "family": "LightGBM",
+      "device": "24-vCPU",
+      "target_space": "log(Price/EffSF)",
+      "cv_rmse": 0.1245,
+      "fold_std": 0.02483,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "LGB_Elast_ExtraTrees_3seed": {
+      "family": "LightGBM",
+      "device": "24-vCPU",
+      "target_space": "y_elast (beta~0.705)",
+      "cv_rmse": 0.12008,
+      "fold_std": 0.02226,
+      "runtime_s": 12.1,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "LGB_SmoothNoTE_ET_5seed": {
+      "family": "LightGBM",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.12221,
+      "fold_std": 0.02339,
+      "runtime_s": 25.0,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "LGB_All_TukeyTrimean_2seed": {
+      "family": "LightGBM",
+      "device": "24-vCPU",
+      "target_space": "Quantile Trimean",
+      "cv_rmse": 0.12496,
+      "fold_std": 0.02359,
+      "runtime_s": 31.7,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "XGB_All_Depthwise_5seed": {
+      "family": "XGBoost",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.12,
+      "fold_std": 0.021,
+      "runtime_s": 52.6,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "XGB_All_CenteredPseudoHuber_3seed": {
+      "family": "XGBoost",
+      "device": "24-vCPU",
+      "target_space": "Huber log1p(Price)",
+      "cv_rmse": 0.12116,
+      "fold_std": 0.02225,
+      "runtime_s": 31.1,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "XGB_PPSF_Depthwise_3seed": {
+      "family": "XGBoost",
+      "device": "24-vCPU",
+      "target_space": "log(Price/EffSF)",
+      "cv_rmse": 0.12207,
+      "fold_std": 0.02475,
+      "runtime_s": 28.2,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_FC_SplineLasso": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.11152,
+      "fold_std": 0.01775,
+      "runtime_s": 44.1,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_FC_SplineElasticNet": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "y_elast (beta~0.705)",
+      "cv_rmse": 0.11149,
+      "fold_std": 0.01771,
+      "runtime_s": 73.8,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "Guard_FC_SplineRidge": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.11217,
+      "fold_std": 0.01766,
+      "runtime_s": 3.9,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "Guard_FC_SplineHuber": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "Huber log1p(Price)",
+      "cv_rmse": 0.11289,
+      "fold_std": 0.01709,
+      "runtime_s": 87.8,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "Guard_FC_SVR_RBF": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.11846,
+      "fold_std": 0.01964,
+      "runtime_s": 5.5,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_FC_KRR_Poly2": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.13954,
+      "fold_std": 0.01461,
+      "runtime_s": 2.1,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "Guard_Cauchy_SplineLasso": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.1104,
+      "fold_std": 0.01776,
+      "runtime_s": 25.9,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "Guard_Cauchy_SVR": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.11798,
+      "fold_std": 0.01957,
+      "runtime_s": 6.3,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_PPSF_FC_SplineLasso": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "log(Price/EffSF)",
+      "cv_rmse": 0.11124,
+      "fold_std": 0.01811,
+      "runtime_s": 39.2,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_PPSF_FC_SVR": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "log(Price/EffSF)",
+      "cv_rmse": 0.11639,
+      "fold_std": 0.0212,
+      "runtime_s": 5.2,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_Elast_FC_SplineLasso": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "y_elast (beta~0.705)",
+      "cv_rmse": 0.11118,
+      "fold_std": 0.01797,
+      "runtime_s": 47.2,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_Elast_FC_SVR": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "y_elast (beta~0.705)",
+      "cv_rmse": 0.11705,
+      "fold_std": 0.02123,
+      "runtime_s": 5.2,
+      "cycle": "cycle5",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    }
+  },
+  "pareto_frontier": {
+    "diversity_front": [],
+    "stability_front": [
+      {
+        "model": "Guard_Cauchy_SplineLasso",
+        "family": "Tail-Guarded Smooth/Kernel",
+        "device": "24-vCPU",
+        "cv_rmse": 0.1104,
+        "fold_std": 0.01776,
+        "elo": null
+      },
+      {
+        "model": "Guard_FC_SplineElasticNet",
+        "family": "Tail-Guarded Smooth/Kernel",
+        "device": "24-vCPU",
+        "cv_rmse": 0.11149,
+        "fold_std": 0.01771,
+        "elo": null
+      },
+      {
+        "model": "Guard_FC_SplineRidge",
+        "family": "Tail-Guarded Smooth/Kernel",
+        "device": "24-vCPU",
+        "cv_rmse": 0.11217,
+        "fold_std": 0.01766,
+        "elo": null
+      },
+      {
+        "model": "Guard_FC_SplineHuber",
+        "family": "Tail-Guarded Smooth/Kernel",
+        "device": "24-vCPU",
+        "cv_rmse": 0.11289,
+        "fold_std": 0.01709,
+        "elo": null
+      },
+      {
+        "model": "Guard_FC_KRR_Poly2",
+        "family": "Tail-Guarded Smooth/Kernel",
+        "device": "24-vCPU",
+        "cv_rmse": 0.13954,
+        "fold_std": 0.01461,
+        "elo": null
+      }
+    ]
+  },
+  "evolution": {
+    "ga_generations": [],
+    "map_elites_grid": {},
+    "es_tailguard": {},
+    "nsga2_front": []
+  },
+  "elo_arena": {
+    "n_models": 0,
+    "n_duels": 0,
+    "total_comparisons": 0,
+    "rankings": [],
+    "top_duel_matrix": {
+      "models": [],
+      "win_pct": []
+    }
+  },
+  "bandit": {
+    "algorithm": "ThompsonSampling+UCB",
+    "families": [],
+    "history": []
+  },
+  "residual_archaeology": {
+    "adv_auc": null,
+    "top1pct_mse_share": null,
+    "worst_pockets": [],
+    "decile_bias": []
+  },
+  "kaggle_submissions": [
+    {
+      "version": "v1",
+      "file_name": "submission_v1_baseline.csv",
+      "cv_rmse": 0.10478,
+      "public_lb": 0.12439,
+      "rank": 1590,
+      "timestamp_utc": "2026-12-05T03:10:00Z",
+      "notes": "1458 rows, early-stopping base leak + BayesianRidge + GarageYrBlt clip bug"
+    },
+    {
+      "version": "v2",
+      "file_name": "submission_v2_ga_regime.csv",
+      "cv_rmse": 0.10699,
+      "public_lb": 0.12121,
+      "rank": 895,
+      "timestamp_utc": "2026-12-05T04:15:00Z",
+      "notes": "1458 rows, fixed domain cleaning, boxcox1p, zero ES leak, GA Regime-Gated"
+    },
+    {
+      "version": "v3_all1460",
+      "file_name": "submission_v3_all1460.csv",
+      "cv_rmse": 0.11669,
+      "public_lb": 0.11959,
+      "rank": 556,
+      "timestamp_utc": "2026-12-05T05:10:00Z",
+      "notes": "All 1,460 rows, centered PseudoHuber, SLSQP Convex ELO #1"
+    },
+    {
+      "version": "v3_portfolio",
+      "file_name": "submission_v3_portfolio.csv",
+      "cv_rmse": 0.11669,
+      "public_lb": 0.11904,
+      "rank": 494,
+      "timestamp_utc": "2026-12-05T05:45:00Z",
+      "notes": "55% All-1460 ELO #1 + 30% v2 GA Regime-Gated + GBDT/ResNet-PLR"
+    },
+    {
+      "version": "v4",
+      "file_name": "submission_v4_cycle1.csv",
+      "cv_rmse": 0.11198,
+      "public_lb": 0.11923,
+      "rank": 516,
+      "timestamp_utc": "2026-12-05T06:55:00Z",
+      "notes": "4-axis paradigm spawner (PPSF, NativeCTR, Cauchy-IRLS, GA); unguarded spline tail"
+    },
+    {
+      "version": "v5",
+      "file_name": "submission_v5_cycle2.csv",
+      "cv_rmse": 0.11086,
+      "public_lb": 0.11895,
+      "rank": 483,
+      "timestamp_utc": "2026-12-05T08:10:00Z",
+      "notes": "Soft tanh tail guard + ResNet-PLR + Box-Cox + SLSQP ELO #1"
+    },
+    {
+      "version": "v6",
+      "file_name": "submission_v6_cycle3.csv",
+      "cv_rmse": 0.10977,
+      "public_lb": 0.11884,
+      "rank": 471,
+      "timestamp_utc": "2026-12-05T09:40:00Z",
+      "notes": "Decoupled tail-guarded linear/kernel + PPSF cross-axis + Caruana ELO #1"
+    },
+    {
+      "version": "v7",
+      "file_name": "submission_v7_grand_ensemble.csv",
+      "cv_rmse": 0.10977,
+      "public_lb": 0.11823,
+      "rank": 409,
+      "timestamp_utc": "2026-12-05T11:05:00Z",
+      "notes": "0.68 * v6 Cycle 3 + 0.32 * v3 Portfolio partial-sale hedge"
+    },
+    {
+      "version": "v8",
+      "file_name": "submission_v8_cycle5.csv",
+      "cv_rmse": 0.10943,
+      "public_lb": 0.1181,
+      "rank": 389,
+      "timestamp_utc": "2026-12-05T12:29:38Z",
+      "notes": "Cycle 5 preliminary hedge / ELO ensemble breakthrough"
+    }
+  ],
+  "events": [
+    {
+      "timestamp_utc": "2026-12-05T21:15:12Z",
+      "device": "24-vCPU",
+      "message": "Backfilled 27 Cycle 5 CPU contenders into live dashboard",
+      "formatted": "[2026-12-05T21:15:12Z] [24-vCPU] Backfilled 27 Cycle 5 CPU contenders"
+    }
+  ]
+}

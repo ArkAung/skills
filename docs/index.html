@@ -4,18 +4,21 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>How do you know whether your machine-learning model is actually getting better?</title>
-<meta name="description" content="An investigation into validation discipline, model diversity, regime-gated ensembles, slice-consistency duels, and tail-guarded generalization on Ames Housing and Kaggle." />
+<meta name="description" content="An investigation into validation discipline, model diversity, regime-gated ensembles, slice-consistency duels, TPU-native swarms, and tail-guarded generalization on Ames Housing and Kaggle." />
 <meta property="og:type" content="article" />
 <meta property="og:title" content="How do you know whether your machine-learning model is actually getting better?" />
-<meta property="og:description" content="An investigation into validation discipline, model diversity, regime-gated ensembles, slice-consistency duels, and tail-guarded generalization on Ames Housing and Kaggle." />
+<meta property="og:description" content="An investigation into validation discipline, model diversity, regime-gated ensembles, slice-consistency duels, TPU-native swarms, and tail-guarded generalization on Ames Housing and Kaggle." />
 <style>
   :root {
     --bg: #fcfcfa;
     --surface: #ffffff;
+    --surface-alt: #f7f9fc;
     --ink: #1a1d21;
     --muted: #5b636e;
     --accent: #006ba4;
     --accent2: #ff800e;
+    --accent-green: #1f8b4c;
+    --accent-purple: #6b4fbb;
     --border: #e4e7ec;
   }
   * { box-sizing: border-box; }
@@ -29,26 +32,117 @@
     -webkit-font-smoothing: antialiased;
   }
   .wrap {
-    max-width: 860px;
+    max-width: 960px;
     margin: 0 auto;
-    padding: 44px 24px 92px;
+    padding: 36px 24px 92px;
   }
   .topbar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    padding-bottom: 18px;
-    margin-bottom: 24px;
+    gap: 12px;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
     border-bottom: 1px solid var(--border);
     font-size: 14px;
     color: var(--muted);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
   }
   .topbar a {
     color: var(--accent);
     font-weight: 600;
+    text-decoration: none;
   }
+  .topbar a:hover { text-decoration: underline; }
+  .tabbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 26px;
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .tab-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { background: var(--surface-alt); color: var(--ink); }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .tab-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.2);
+    color: inherit;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .tab-btn:not(.active) .tab-pill {
+    background: #eef4fa;
+    color: var(--accent);
+  }
+  .tab-btn:not(.active) .tab-pill.live-running {
+    background: #fff1e5;
+    color: #c85600;
+  }
+  .live-meta-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    flex-wrap: wrap;
+  }
+  .btn-mini {
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn-mini:hover { background: #eaf0f7; }
+  .btn-mini.active { background: #e8f3fa; border-color: var(--accent); color: var(--accent); }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    background: #8c96a4;
+  }
+  .dot.running { background: #1f8b4c; box-shadow: 0 0 0 3px rgba(31,139,76,0.2); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Blog styles */
   .kicker {
     font-size: 13px;
     font-weight: 700;
@@ -56,9 +150,10 @@
     text-transform: uppercase;
     color: var(--accent);
     margin-bottom: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
   }
   h1 {
-    font-size: clamp(1.9rem, 4vw, 2.6rem);
+    font-size: clamp(1.9rem, 4vw, 2.55rem);
     line-height: 1.18;
     letter-spacing: -0.025em;
     margin: 0 0 22px;
@@ -138,45 +233,248 @@
   tr:last-child td { border-bottom: none; }
   ol, ul { margin: 0 0 18px; padding-left: 24px; }
   li { margin-bottom: 8px; }
-  hr {
-    border: 0;
-    border-top: 1px solid var(--border);
-    margin: 40px 0 24px;
+
+  /* Live Dashboard styles */
+  #panel-live {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+  }
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .kpi-val {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .live-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 18px;
+    margin-bottom: 20px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    margin-bottom: 20px;
+  }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0;
+  }
+  .card-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .worker-row {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: var(--surface-alt);
+  }
+  .worker-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .badge-tpu { background: #fff0e2; color: #c75300; }
+  .badge-cpu { background: #e8f3fa; color: #005887; }
+  .badge-run { background: #e6f5ec; color: #19743f; }
+  .badge-done { background: #eef1f4; color: #47505a; }
+  .badge-pareto { background: #f2edff; color: #5637b3; }
+  .prog-track {
+    height: 8px;
+    background: #e6ebf1;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+  .prog-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .prog-fill.tpu { background: var(--accent2); }
+  .event-feed {
+    max-height: 290px;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    background: #14181f;
+    color: #e4e8ee;
+    border-radius: 8px;
+    padding: 10px 12px;
+    line-height: 1.5;
+  }
+  .event-line { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 3px; }
+  .chart-box { position: relative; width: 100%; }
+  .chart-box svg { width: 100%; height: auto; display: block; }
+  .svg-tooltip {
+    position: fixed;
+    pointer-events: none;
+    background: rgba(20,24,31,0.95);
+    color: #fff;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    z-index: 9999;
+    display: none;
+    max-width: 280px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+  }
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .filter-input {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    min-width: 200px;
+  }
+  .data-table {
+    font-size: 13px;
+    margin: 0;
+  }
+  .data-table th {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .data-table th:hover { background: #e8eef6; }
+  .data-table td { white-space: nowrap; }
+  .empty-state {
+    padding: 20px;
+    text-align: center;
+    color: var(--muted);
+    background: var(--surface-alt);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .gallery-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--surface-alt);
+  }
+  .gallery-item img {
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+    display: block;
+  }
+  .gallery-cap {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+    text-align: center;
   }
 </style>
 </head>
 <body>
-<article class="wrap">
+<div class="wrap">
   <div class="topbar">
-    <span><a href="https://github.com/ArkAung/skills">ArkAung/skills</a> / Research Log</span>
-    <span><a href="./hill_climbing_ml_blog.md">Read Markdown</a> &middot; <a href="https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques">Kaggle Competition</a></span>
+    <span><a href="https://github.com/ArkAung/skills">ArkAung/skills</a> / Research &amp; Live Telemetry</span>
+    <span><a href="./hill_climbing_ml_blog.md">Read Markdown</a> &middot; <a href="./live_status.json">Live JSON</a> &middot; <a href="https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques">Kaggle Competition</a></span>
   </div>
-  <div class="kicker">Applied ML Research Note</div>
-  <h1>How do you know whether your machine-learning model is actually getting better?</h1>
-<p>On small, noisy tabular datasets, improving a machine-learning model is deceptively easy—at least on paper. Run enough feature ideas, tweak a few hyperparameters, or re-split your cross-validation folds, and your validation score will almost always drift downward. Yet when that same pipeline meets genuinely unseen data or a live competition leaderboard, those hard-won gains often evaporate overnight.</p>
-<p>This article documents an investigation into that gap using the 2,930-home Ames Housing dataset (<a href="https://doi.org/10.1080/10691898.2011.11889627">De Cock, 2011</a>) and the <a href="https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques">Kaggle House Prices competition</a>. With only 2,344 training properties in the local benchmark—and just 1,460 official rows on Kaggle—even a single badly predicted house or an uncleaned year typo can swing overall error more than switching gradient-boosting libraries.</p>
-<p>The central question is simple: <strong>how can we build an iterative experimentation loop that discovers genuinely stronger models—across trees, linear splines, kernel machines, Fourier neural networks, and adaptive ensembles—without fooling itself along the way?</strong> Every failure along that road turned a quick benchmarking script into the automated validation and model-evolution toolkit in <a href="https://github.com/ArkAung/skills"><code>ArkAung/skills</code></a>.</p>
-<hr />
-<h2>Before improving a model, learn to trust your measurements</h2>
-<p>The fastest way to manufacture fake progress on 2,344 rows is to change how you measure. Re-splitting cross-validation folds between experiments can manufacture <code>0.0005</code> RMSLE out of thin air—more than many genuine modeling improvements deliver. Worse still, when preprocessing scalers, target encoders, or early-stopping checkpoints peek across fold boundaries, validation scores fall even as out-of-sample generalization degrades.</p>
-<p>Before training Iteration 0 on the 2,930-home Ames Housing file, I locked down two experimental guardrails:</p>
+  <nav class="tabbar" aria-label="Views">
+    <div class="tab-buttons">
+      <button class="tab-btn active" id="tab-btn-blog" onclick="window.__swarmUI.switchTab('blog')">Research Blog</button>
+      <button class="tab-btn" id="tab-btn-live" onclick="window.__swarmUI.switchTab('live')">Live Swarm Monitor <span class="tab-pill" id="live-tab-pill">LIVE</span></button>
+    </div>
+    <div class="live-meta-bar">
+      <span class="dot" id="live-dot"></span>
+      <span id="live-updated-label">Updated: loading</span>
+      <button class="btn-mini active" onclick="window.__swarmUI.toggleAuto(this)">Auto 30s: ON</button>
+      <button class="btn-mini" onclick="window.__swarmUI.refresh()">Refresh Now</button>
+    </div>
+  </nav>
+  <article id="panel-blog" class="tab-panel active">
+    <div class="kicker">Applied ML Research Note</div>
+    <h1>How do you know whether your machine-learning model is actually getting better?</h1>
+    <p>On small tabular datasets, validation scores are easy to push down on paper. Run enough feature ideas, tune hyperparameters long enough, or reshuffle cross-validation folds, and the local metric drops. When that same pipeline meets unseen houses or a live competition test set, those apparent gains often vanish.</p>
+<p>This report tracks that gap on two benchmarks: the 2,930-home Ames Housing dataset (<a href="https://doi.org/10.1080/10691898.2011.11889627">De Cock, 2011</a>) and the <a href="https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques">Kaggle House Prices competition</a>. With 2,344 training homes in the local split and 1,460 official rows on Kaggle, one mispriced property or an uncleaned year typo shifts aggregate RMSLE more than changing gradient-boosting libraries.</p>
+<p>The goal was to run an iterative loop across decision trees, linear splines, kernel machines, Fourier neural networks, and adaptive ensembles without fooling the validation metric. Every bug or overfit fixed along the way became part of the reusable scripts in <a href="https://github.com/ArkAung/skills"><code>ArkAung/skills</code></a>.</p>
+<h2>Locking down validation before running experiments</h2>
+<p>The quickest way to fake progress on 2,344 rows is to change how you measure. Re-splitting cross-validation folds between runs can shift 5-fold RMSLE by <code>0.0005</code>, which is larger than many real modeling gains. Allowing scalers, target encoders, or early stopping to inspect validation folds creates the same illusion while hurting unseen accuracy.</p>
+<p>Before training Iteration 0 on the 2,930-home Ames Housing table, I put two constraints in place:</p>
 <ol>
-<li><strong>An untouched 20% holdout vault</strong>: I carved off a stratified 586-home test set at the very beginning and blocked every feature test, scaling choice, ensemble search, and ranking comparison from touching it until the entire investigation finished.</li>
-<li><strong>One frozen 5-fold split and an automated <code>KEEP</code> / <code>REVERT</code> gate</strong>: The remaining 2,344 homes went into a single 5-fold stratified split persisted at <code>cv_folds.npy</code> via <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/cv_and_ledger.py"><code>cv_and_ledger.py</code></a>. Every new hypothesis had to clear a two-condition acceptance gate (<code>min_delta = 1e-5</code>, <code>strong_delta = 4e-4</code> in the arena runner; <code>5e-4</code> default in the library) before entering the active pipeline:</li>
+<li>A locked 20% holdout set of 586 stratified homes, untouched by feature selection, scaling, ensemble optimization, and model ranking until the end of the Ames study.</li>
+<li>One frozen 5-fold stratified split saved to <code>cv_folds.npy</code> using <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/cv_and_ledger.py"><code>cv_and_ledger.py</code></a>, paired with an automated <code>KEEP</code> / <code>REVERT</code> gate (<code>min_delta = 1e-5</code>, <code>strong_delta = 4e-4</code> in the arena runner; <code>5e-4</code> default in the library):</li>
 </ol>
 <pre><code class="language-python">min_delta, strong_delta = 1e-5, 4e-4
 consistent = is_better(overall, self.best_score, min_delta) and folds_won &gt;= 3
 strong_low_var = is_better(overall, self.best_score, strong_delta) and (cv_std &lt;= self.best_std + 5e-4)
 decision = &quot;KEEP&quot; if (is_first or consistent or strong_low_var) else &quot;REVERT&quot;
 </code></pre>
-<p>Why insist on winning at least 3 of 5 folds rather than simply picking whichever change lowers mean CV? On a small dataset, a single lucky fold containing two unusual sales can pull the five-fold average down while making the model noisier everywhere else. That is exactly what happened when I tested PCA coordinates paired with Isolation Forest anomaly scores: mean 5-fold RMSLE nudged downward, yet the model improved on only 2 of 5 folds and pushed fold-to-fold standard deviation up by <code>+0.0020</code>. The gate automatically logged <code>REVERT</code> and stripped those features back out.</p>
+<p>Requiring at least 3 of 5 folds to improve prevents two unusual sales inside one fold from carrying a noisier feature set. When I tested PCA coordinates combined with Isolation Forest anomaly scores, mean 5-fold RMSLE dipped slightly, yet only 2 of 5 folds improved and fold standard deviation rose by <code>+0.0020</code>. The gate logged <code>REVERT</code> and removed those features automatically.</p>
 <figure><img alt="" src="./assets/anim_hill_climb.gif" loading="lazy" /><figcaption>Animation of 27 hill-climbing iterations showing KEEP breakthroughs vs REVERT dead-ends</figcaption></figure>
-<p>Across 27 logged hypotheses in <code>hill_climb_log.csv</code>, 19 were rejected. The flat runs of gray X markers in the replay above show how often plausible feature engineering improves an average slightly at the cost of fold instability, while true progress arrives in sharp steps only when target alignment, clean domain totals, model diversity, and robust ensembling clear the 3-of-5 fold bar.</p>
-<p>Once the measurements were trustworthy, we could finally look closely at what our baseline model was getting wrong—and why a seemingly decent average score can conceal serious failures on real houses.</p>
-<hr />
-<h2>Why a good average score can hide terrible predictions</h2>
-<p>Iteration 0 fit a clean default LightGBM model directly on raw dollar <code>SalePrice</code> and logged <code>0.12077</code> 5-fold CV RMSLE (<code>$23,633</code> out-of-fold dollar RMSE). On paper, that looks like a solid starting baseline. Pulling the worst 5% of out-of-fold residuals told a very different story.</p>
-<p>To keep error analysis concrete rather than abstract, I tracked three real houses from Iteration 0 through every later paradigm (the table below previews how later models fared on the exact same properties):</p>
+<p>Across 27 logged hypotheses in <code>hill_climb_log.csv</code>, 19 failed the gate. Feature ratios that nudged the overall mean down without cross-fold stability were dropped, leaving only changes from target scaling, domain size totals, model diversity, and regularized blending.</p>
+<h2>What an average RMSLE hides on individual homes</h2>
+<p>Iteration 0 fit default LightGBM directly on raw dollar <code>SalePrice</code> and scored <code>0.12077</code> 5-fold CV RMSLE (<code>$23,633</code> out-of-fold dollar RMSE). Inspecting the largest 5% of out-of-fold errors showed how uneven that average was across price tiers.</p>
+<p>Three properties illustrate how errors behaved from Iteration 0 through the later ensemble models:</p>
 <table>
 <thead>
 <tr>
@@ -215,28 +513,21 @@ decision = &quot;KEEP&quot; if (is_first or consistent or strong_low_var) else &
 </tr>
 </tbody>
 </table>
-<p>Each house exposed a distinct failure mode that an aggregate RMSLE hides:</p>
+<p>On Row 584, a 334-square-foot cottage that sold for <code>$39,300</code>, raw LightGBM predicted <code>$56,546</code>. Under squared dollar loss, a <code>$17,246</code> miss barely moves gradient updates relative to a <code>$70,000</code> miss on a mansion, even though <code>$17,246</code> on a <code>$39,300</code> cottage is a 44% relative error (<code>+0.364</code> log error). Switching the training target to <code>log1p(SalePrice)</code> in Iteration 1 matched tree splits directly to percentage error and cut fold-to-fold standard deviation nearly in half across 4 of 5 folds.</p>
+<p>Row 1112 (<code>$405,749</code>, <code>Partial</code> new build) showed the opposite issue: trees underestimated or overshot steep size and quality slopes near sparse upper-tail observations (<code>+$72,411</code> raw error). Pruning 25 noisy property ratios back to five appraisal totals (<code>TotalSF</code>, <code>TotalBath</code>, <code>HouseAge</code>, <code>RemodAge</code>, and <code>TotalPorchSF</code>) reduced variance across 4 of 5 folds, and blending brought the error down by two-thirds.</p>
+<p>Row 1413 (<code>2,358</code> sq ft, <code>OverallQual = 8</code>, built 1872 in <code>OldTown</code>, <code>$122,000</code>) resisted every model family. Even the best ensembles stayed above <code>$140,000</code> (<code>$140,491</code> for the GA blend, <code>$415</code> above the Huber stacker at <code>$140,076</code>). Standard tabular columns omit structural condition details for an 1872 house with no central air conditioning, no garage, and 205 square feet of low-quality basement finish.</p>
+<h2>How five model families behave on the same split</h2>
+<p>Different model architectures impose distinct functional forms between property attributes and log price:</p>
 <ul>
-<li><strong>Row 584 (relative error on low-priced homes)</strong>: On a 334-square-foot cottage worth <code>$39,300</code>, raw LightGBM predicted <code>$56,546</code>. Because squared dollar error treats a <code>$17,246</code> miss as negligible compared with a <code>$70,000</code> miss on a mansion, the raw-target tree barely bothered fitting the bottom tail—even though <code>$17,246</code> on a <code>$39,300</code> home is a massive <strong>44% relative overshoot</strong> (<code>+0.364</code> log error). Switching the training target to <code>log1p(SalePrice)</code> in Iteration 1 aligned gradient updates directly with percentage error, cutting fold-to-fold standard deviation nearly in half across 4 of 5 folds.</li>
-<li><strong>Row 1112 (luxury-tail stiffness)</strong>: On an upper-tier <code>Partial</code> new build worth <code>$405,749</code>, raw LightGBM overshot by <code>$72,411</code>. Trees struggle to extrapolate smoothly along steep size-and-quality gradients at the sparse top of the price distribution; pruning 25 noisy property ratios back down to five clean appraisal totals (<code>TotalSF</code>, <code>TotalBath</code>, <code>HouseAge</code>, <code>RemodAge</code>, and <code>TotalPorchSF</code>) reduced variance across 4 of 5 folds before multi-model blending cut that miss by two-thirds.</li>
-<li><strong>Row 1413 (structural blind spots in tabular features)</strong>: Unlike the other two properties, Row 1413 resisted <em>every</em> model family in the entire study. A 2,358-square-foot house with <code>OverallQual = 8</code> in <code>OldTown</code> kept every prediction above <code>$140,000</code> (<code>$140,491</code> for the final GA, <code>$415</code> behind the Huber stacker at <code>$140,076</code>). Standard tabular columns cannot easily price the compound discount of an 1872 antique with no central air conditioning, no garage, and 205 square feet of low-quality finish selling for <code>$122,000</code>—reminding us that some errors reflect missing physical context, not missing hyperparameters.</li>
+<li>Gradient-boosted and oblivious trees (LightGBM, XGBoost, HistGBDT, ExtraTrees, and symmetric oblivious trees in CatBoost; <a href="https://arxiv.org/abs/1706.09516">Prokhorenkova et al., 2018</a>) partition features into rectangular regions. They capture sharp category interactions well, but approximate continuous size-to-price diagonals with flat steps and cap out at extreme training leaf values.</li>
+<li>Regularized linear models (Ridge, Lasso, ElasticNet, and Huber regression fit on fold-safe Yeo-Johnson + <code>RobustScaler</code> features) learn smooth global slopes across square footage and quality, though they miss local neighborhood pockets without manual interaction terms.</li>
+<li>Kernel machines (RBF Support Vector Regression and degree-2 polynomial KernelRidge) weight smooth pairwise distances across homes without axis cuts.</li>
+<li>Periodic neural networks (a 2-block PyTorch Tabular ResNet with Fourier/Periodic numerical embeddings from <a href="https://arxiv.org/abs/2203.05556">Gorishniy et al., 2022</a>, implemented in <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/tabular_resnet_plr.py"><code>tabular_resnet_plr.py</code></a>) pass continuous variables through learned sine and cosine frequencies before residual linear layers.</li>
+<li>Two-stage residual hybrids fit Huber or ElasticNet regression on inner 4-fold out-of-fold predictions inside each training fold, then fit CatBoost or LightGBM on the linear residuals.</li>
 </ul>
-<p>Recognizing that tree splits struggled with smooth size slopes on Row 584 and Row 1112 raised a natural question: <strong>if axis-aligned decision trees make systematic errors on continuous price gradients, what happens when we pit fundamentally different model families against the exact same locked folds?</strong></p>
-<hr />
-<h2>Why different models make different mistakes</h2>
-<p>Every model family imposes a different geometric assumption—its <strong>inductive bias</strong>—on the relationship between house features and log price:</p>
-<ul>
-<li><strong>Gradient-boosted and oblivious trees</strong> (LightGBM, XGBoost, HistGBDT, ExtraTrees, and symmetric oblivious trees in CatBoost; <a href="https://arxiv.org/abs/1706.09516">Prokhorenkova et al., 2018</a>) carve feature space into rectangular, axis-aligned step functions. Those &quot;tree staircases&quot; capture sharp thresholds and categorical interactions naturally, yet approximate smooth diagonal size-versus-price trends with flat steps and cap out at extreme training leaves.</li>
-<li><strong>Regularized linear models</strong> (Ridge, Lasso, ElasticNet, and outlier-resistant Huber regression on fold-safe Yeo-Johnson + <code>RobustScaler</code> features) fit smooth global hyperplanes. They preserve continuous extrapolation along square footage and quality, though they cannot easily carve out localized neighborhood exceptions without explicit interactions.</li>
-<li><strong>Kernel machines</strong> (RBF Support Vector Regression and degree-2 polynomial KernelRidge) measure smooth pairwise similarity across houses without rectangular axis cuts.</li>
-<li><strong>Periodic neural networks</strong> (a 2-block PyTorch Tabular ResNet with Fourier/Periodic numerical embeddings from <a href="https://arxiv.org/abs/2203.05556">Gorishniy et al., 2022</a>, implemented in <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/tabular_resnet_plr.py"><code>tabular_resnet_plr.py</code></a>) project continuous inputs onto learned sine and cosine frequencies before residual linear layers, letting a neural network resolve sharp continuous thresholds smoothly rather than collapsing into low-frequency oversmoothing.</li>
-<li><strong>Two-stage residual hybrids</strong> first fit a global Huber or ElasticNet hyperplane strictly on inner 4-fold out-of-fold predictions inside each training fold, then train CatBoost or LightGBM solely on the remaining nonlinear residuals.</li>
-</ul>
-<p>Before comparing accuracy across all 17 engineered-feature contenders on the locked 5-fold split, running them on a 2-vCPU Colab runtime surfaced two concrete implementation failures that are easy to miss until a pipeline breaks silently:</p>
-<h3>Two CPU pitfalls that broke training before any ensemble ran</h3>
-<ol>
-<li><strong>Uncentered targets collapsing LightGBM DART (and XGBoost PseudoHuber)</strong>: My first LightGBM DART run returned <code>12.03</code> CV RMSLE—nearly identical to the mean of <code>log1p(SalePrice)</code>. Because DART drops trees stochastically during boosting, training on an uncentered target around <code>12.0</code> caused dropout shrinkage to decay predictions back toward zero faster than new trees rebuilt the intercept. Later during live Kaggle experiments, the exact same mechanism blew up XGBoost with <code>objective=&quot;reg:pseudohubererror&quot;</code> (<code>huber_slope=0.15</code>) to <code>75,128</code> RMSLE because tiny initial Hessians far from the <code>12.0</code> target mean exploded Newton leaf steps. Subtracting each training fold's mean <code>y_mu</code> (and setting <code>xgboost_dart_mode=True</code> or <code>base_score=0.0</code>) restored clean convergence immediately:</li>
-</ol>
+<p>Running 17 contenders on a 2-vCPU runtime uncovered two implementation traps before ensembling even began.</p>
+<h3>Two CPU training failures fixed early</h3>
+<p>First, uncentered targets collapsed LightGBM DART and XGBoost PseudoHuber. A naive LightGBM DART run scored <code>12.03</code> CV RMSLE (near predicting zero error on raw <code>log1p(SalePrice)</code>) because dropping trees during boosting decays predictions back toward zero faster than new trees rebuild a <code>12.0</code> intercept. Later on Kaggle, the same effect sent uncentered XGBoost with <code>objective=&quot;reg:pseudohubererror&quot;</code> (<code>huber_slope=0.15</code>) to <code>75,128</code> RMSLE because small initial Hessians far from <code>12.0</code> blew up Newton leaf steps. Subtracting the training fold mean <code>y_mu</code> (and setting <code>xgboost_dart_mode=True</code> or <code>base_score=0.0</code>) fixed convergence immediately:</p>
 <pre><code class="language-python">y_mu = float(y_log[tr_idx].mean())
 model = lgb.LGBMRegressor(
     boosting_type=&quot;dart&quot;, xgboost_dart_mode=True, n_estimators=420, learning_rate=0.055, drop_rate=0.08
@@ -244,16 +535,14 @@ model = lgb.LGBMRegressor(
 model.fit(X_tr, y_log[tr_idx] - y_mu)
 oof_pred[va_idx] = model.predict(X_va) + y_mu
 </code></pre>
-<ol start="2">
-<li><strong>CatBoost stalling on 43 raw string categoricals on 2 vCPUs</strong>: Feeding all 43 string columns directly into CatBoost with default settings triggered online 4-way CTR hashing (<code>max_ctr_complexity=4</code>), burning nearly four minutes for one 2-seed fit. Moving CatBoost onto the precomputed fold-safe Yeo-Johnson + one-hot matrix cut runtime by more than 10x and produced the strongest standalone contender (<code>0.11297</code>). Later Kaggle runs confirmed that when native ordered string combinations are helpful, capping <code>one_hot_max_size=12</code> and <code>max_ctr_complexity=2</code> yields brisk 72-second 10-fold fits on CPU:</li>
-</ol>
+<p>Second, passing 43 raw string categoricals into CatBoost with default settings triggered online 4-way CTR hashing (<code>max_ctr_complexity=4</code>), taking nearly four minutes for a single 2-seed fit on 2 vCPUs. Moving CatBoost onto the fold-safe Yeo-Johnson plus one-hot matrix cut runtime by over 10x and produced the best standalone score (<code>0.11297</code>). For native string combinations on later runs, setting <code>one_hot_max_size=12</code> and <code>max_ctr_complexity=2</code> kept 10-fold CPU training near 72 seconds:</p>
 <pre><code class="language-python">CatBoostRegressor(
     iterations=900, learning_rate=0.03, depth=5, subsample=0.80,
     rsm=0.50, one_hot_max_size=12, max_ctr_complexity=2, cat_features=cat_cols
 )
 </code></pre>
-<h3>Why weaker standalone models survive inside a convex blend</h3>
-<p>With every contender trained cleanly on the identical 5-fold split, symmetric oblivious trees (CatBoost) led standalone performance at <code>0.11297</code> CV RMSLE. Yet when <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/ensemble_climb.py"><code>ensemble_climb.py</code></a> optimized non-negative convex weights (SLSQP), models with substantially worse standalone CV earned real weight while stronger trees were zeroed out:</p>
+<h3>Why weaker standalone models earn real ensemble weight</h3>
+<p>CatBoost (<code>0.11297</code>) led single models on the locked 5-fold split. When <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/ensemble_climb.py"><code>ensemble_climb.py</code></a> solved for non-negative SLSQP convex weights, several slower or weaker contenders received nonzero allocations while stronger trees dropped to zero:</p>
 <table>
 <thead>
 <tr>
@@ -332,25 +621,21 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
 </tr>
 </tbody>
 </table>
-<p><em>(Seven additional contenders received 0.0% SLSQP weight and are omitted above: Ridge, Lasso, ElasticNet, polynomial KernelRidge, HistGBDT, lossguide XGBoost, and ExtraTrees bagging.)</em></p>
+<p>Seven remaining models received 0.0% SLSQP weight: Ridge, Lasso, ElasticNet, polynomial KernelRidge, HistGBDT, lossguide XGBoost, and ExtraTrees bagging.</p>
 <figure><img alt="" src="./assets/hill_climb_ensemble.png" loading="lazy" /><figcaption>OOF residual diversity heatmap and multi-family optimal convex blend weights</figcaption></figure>
-<p>Why did <code>SVR (RBF kernel)</code> at <code>0.12259</code> and <code>PyTorch ResNet-PLR</code> at <code>0.11994</code> take <code>9.7%</code> and <code>6.3%</code> weight ahead of <code>XGBoost (Depthwise 2-seed)</code> at <code>0.11536</code>? Panel A above reveals the geometry: tuned LightGBM and LightGBM ExtraTrees make almost the same mistakes (<code>r = 0.952</code> residual correlation), so adding another GBDT mainly duplicates errors the ensemble already has. SVR (<code>r = 0.831</code> vs LightGBM) and ResNet-PLR (<code>r = 0.850</code>), by contrast, make genuinely different errors—their smooth kernel and Fourier boundaries compensate where axis-aligned splits overshoot.</p>
-<p>Even more striking is why SLSQP assigned its single largest weight (<code>26.3%</code>) to the <code>Huber + CatBoost</code> residual hybrid (<code>0.11648</code> standalone) while giving standalone Huber linear <code>0.0%</code>: the residual hybrid shared <code>r = 0.9999</code> correlation with Huber's global hyperplane while sitting at <code>r = 0.83</code> to <code>0.88</code> against pure GBDTs, delivering both linear regularization and nonlinear tree corrections in one package. Replacing L2 meta-optimization with an outlier-resistant Huber stacker dropped 5-fold CV further from <code>0.11183</code> (SLSQP) to <code>0.11062</code>, pulling Row 1112 down from <code>$446,277</code> (single CatBoost) to <code>$431,874</code>.</p>
-<p>If different model families make complementary mistakes, combining them clearly helps. Yet a conventional ensemble still relies on one fixed recipe of weights across the entire market. Why should the exact same combination that stabilizes a <code>$39,300</code> cottage also be optimal for a <code>$405,749</code> luxury build?</p>
-<hr />
-<h2>What if the best model depends on the type of house?</h2>
-<p>Consider our two earlier edge cases side by side: <code>$39,300</code> Row 584 (<code>BrkSide</code>) and <code>$405,749</code> Row 1112 (<code>Somerst</code>). The small cottage suffers heavily from tree leaf overshooting, where a stiff global linear slope helps keep predictions grounded. The luxury custom build sits in a sparse upper tail dominated by nonlinear interactions between total square footage, basement finish, and high quality—where flexible trees, kernels, and Fourier networks carry far more nuance than a single hyperplane.</p>
-<p>Rather than forcing one static blend across both regimes, could we learn <strong>conditional combination rules</strong> that shift model weights depending on the property being predicted?</p>
-<p>Because regime thresholds, power means, and disagreement gates are non-convex and non-differentiable with respect to standard simplex solvers, I implemented a <strong>Genetic Algorithm multi-paradigm breeder</strong> in <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/genetic_breed.py"><code>genetic_breed.py</code></a> to search across six distinct combination formulas:</p>
+<p>Tuned LightGBM and LightGBM ExtraTrees share <code>r = 0.952</code> residual correlation, so XGBoost (<code>r &gt; 0.90</code> with both) added little independent signal. <code>SVR (RBF kernel)</code> at <code>0.12259</code> (<code>r = 0.831</code> vs LightGBM) and <code>PyTorch ResNet-PLR</code> at <code>0.11994</code> (<code>r = 0.850</code>) earned <code>9.7%</code> and <code>6.3%</code> weight because smooth kernel and Fourier boundaries corrected axis-aligned tree overshoots.</p>
+<p>SLSQP placed its largest weight (<code>26.3%</code>) on the <code>Huber + CatBoost</code> residual hybrid (<code>0.11648</code>), which sits at <code>r = 0.9999</code> with Huber's hyperplane while keeping <code>r = 0.83</code> to <code>0.88</code> correlation against pure trees. Switching meta-optimization from squared loss to an outlier-resistant Huber stacker cut 5-fold CV from <code>0.11183</code> down to <code>0.11062</code> and dropped Row 1112's predicted price from <code>$446,277</code> to <code>$431,874</code>.</p>
+<h2>Conditional ensembles across price brackets</h2>
+<p>A static blend forces identical weights across a <code>$39,300</code> cottage (Row 584) and a <code>$405,749</code> custom home (Row 1112). To search non-differentiable combination rules where weights depend on the property being predicted, I wrote a Genetic Algorithm breeder in <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/genetic_breed.py"><code>genetic_breed.py</code></a> spanning six combination formulas:</p>
 <ol>
-<li><strong>Arithmetic Blend</strong>: standard convex linear weighting.</li>
-<li><strong>Generalized Power-Mean</strong>: convex weights with an evolvable exponent <code>p</code> blending arithmetic, geometric, and harmonic averages.</li>
-<li><strong>USD-Log Transform Hybrid</strong>: interpolates predictions directly in dollar space vs log space (<code>expm1</code> / <code>log1p</code>).</li>
-<li><strong>Trimmed Outlier-Resistant Consensus</strong>: discards extreme per-row predictions before averaging the consensus core.</li>
-<li><strong>Regime-Gated Dual-Genome</strong>: evolves two separate weight vectors separated by a smooth sigmoid threshold over predicted price level.</li>
-<li><strong>Uncertainty-Gated Disagreement Blend</strong>: shifts weight dynamically between tree and linear sub-genomes whenever tree predictions disagree strongly on a row.</li>
+<li>Arithmetic convex linear weighting.</li>
+<li>Generalized power-mean blending with an evolved exponent <code>p</code>.</li>
+<li>USD-log transform interpolation between dollar space (<code>expm1</code>) and log space (<code>log1p</code>).</li>
+<li>Trimmed consensus discarding outlier base predictions per row before averaging.</li>
+<li>Regime-gated dual-genome blending with a smooth sigmoid threshold over predicted price level.</li>
+<li>Uncertainty-gated blending shifting weight between tree and linear sub-genomes when tree variance spikes.</li>
 </ol>
-<p>I ran the evolutionary search in two deliberate stages. First, an unconstrained 40-generation exploratory run across all six formulas (<code>allowed_modes=[0, 1, 2, 3, 4, 5]</code>, Huber loss <code>delta = 0.12</code>) watched how the strategies competed on the full OOF matrix. Second, because evolving flexible gates across all 2,344 rows at once risks meta-overfitting, I evaluated both the open multi-paradigm search and isolated single-paradigm species (<code>allowed_modes=[4]</code>, <code>[5]</code>, and <code>[2]</code>) strictly inside <strong>nested 5-fold CV</strong> (<code>32</code> generations, <code>pop_size = 50</code> per outer training fold):</p>
+<p>I tested evolution in two passes: an open 40-generation run across all six rules (<code>allowed_modes=[0, 1, 2, 3, 4, 5]</code>, Huber loss <code>delta = 0.12</code>) on full OOF, followed by strict nested 5-fold CV (<code>32</code> generations, <code>pop_size = 50</code> per outer training fold) for both the unconstrained search and single-rule species (<code>allowed_modes=[4]</code>, <code>[5]</code>, and <code>[2]</code>):</p>
 <pre><code class="language-python">for f in range(5):
   tr, va = folds != f, folds == f
   best_genome, _, _ = evolve_population(
@@ -360,19 +645,11 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
   nested_oof[va] = eval_genome(best_genome, P_oof[va], tree_idx, lin_idx, cons_oof[va])
 </code></pre>
 <figure><img alt="" src="./assets/anim_genetic_evolution.gif" loading="lazy" /><figcaption>Animation of Genetic Algorithm population fitness and paradigm natural selection across 40 generations</figcaption></figure>
-<p>Comparing the unconstrained replay above with strict nested CV exposed an instructive contrast. On full OOF, <code>Uncertainty-Gated</code> led early generations before <code>Trimmed Consensus</code> swept all 10 elite slots. Yet inside nested folds, the unconstrained multi-paradigm breeder slipped to <code>0.1110</code> OOF RMSLE due to higher search degrees of freedom, while locking evolution to <code>Regime-Gated Dual</code> (<code>allowed_modes=[4]</code>) transferred best out-of-fold at <strong><code>0.11023</code> CV RMSLE</strong>—winning 4 of 5 folds over every static blend and Huber stacker.</p>
-<p>Inspecting the five independently evolved fold genomes explained why that rule transferred so reliably. Across all five folds, the learned sigmoid threshold converged tightly between <code>log1p = 11.53</code> and <code>11.63</code>—a mean cutoff near <strong><code>$105,200</code></strong>, separating budget/distressed cottages from standard and luxury homes:</p>
-<ul>
-<li><strong>Below <code>$105,200</code> (economy sub-genome)</strong>: The algorithm allocated roughly <code>63%</code> of its total weight to linear models and linear-residual hybrids (<code>19.0%</code> ElasticNet+LightGBM hybrid, <code>18.9%</code> Huber+CatBoost hybrid, <code>9.9%</code> ElasticNet, <code>9.1%</code> Lasso, <code>6.1%</code> Huber linear, plus <code>11.6%</code> LightGBM ExtraTrees), constraining leaf overshoots and cutting Row 584 error from <code>+$17,246</code> (baseline) and <code>+$8,099</code> (Huber stacker) down to just <strong><code>+$1,045</code></strong> (<code>$40,345</code>).</li>
-<li><strong>Above <code>$105,200</code> (upper-tier sub-genome)</strong>: Weight shifted toward nonlinear trees, Fourier embeddings, and kernels (<code>21.8%</code> CatBoost, <code>21.7%</code> Huber+CatBoost hybrid, <code>11.2%</code> PyTorch ResNet-PLR, <code>9.4%</code> tuned LightGBM, <code>7.9%</code> LightGBM ExtraTrees, and <code>7.6%</code> SVR), bringing Row 1112 down further to <code>$429,759</code> (<code>+$24,010</code>).</li>
-</ul>
-<p>In short, the genetic algorithm did not merely find slightly sharper global weights—it independently discovered that linear anchoring and nonlinear flexibility belong to different price regimes. Still, a <code>0.0004</code> RMSLE edge (<code>0.11023</code> vs <code>0.11062</code> for the Huber stacker) is small enough that two unusual houses could swing it. How could we test whether <code>Regime-Gated Dual</code> wins consistently across market slices rather than riding a lucky outlier?</p>
-<hr />
-<h2>How can we compare models beyond a single score?</h2>
-<p>Aggregate RMSLE collapses 2,344 predictions into one average, which means a single dramatic error or lucky hit on a high-leverage outlier can outweigh dozens of modest improvements across ordinary homes. To measure <strong>slice-by-slice consistency</strong> across all 30 clean base models, stackers, and evolved combinations, I built a tournament arena in <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/elo_arena.py"><code>elo_arena.py</code></a> inspired by <a href="https://arxiv.org/abs/2403.04132">LMSYS Chatbot Arena (Chiang et al., 2024)</a>.</p>
-<p>In each tournament match, we draw a random 50% subsample of out-of-fold houses and evaluate every pair of models head-to-head on exact RMSLE—asking simply <em>&quot;which model beats the other on this slice of the market?&quot;</em> Repeating that across 300 random 50% subsamples produces <code>130,500</code> pairwise comparisons (<code>30 * 29 / 2 * 300</code>), from which we fit order-invariant Bradley-Terry maximum likelihood ratings centered at <code>1500</code> along with 80-bootstrap 95% confidence intervals (vectorizing the exact gradient inside <code>scipy.optimize</code> reduced bootstrap runtime from two minutes to under one second).</p>
-<figure><img alt="" src="./assets/anim_elo_arena.gif" loading="lazy" /><figcaption>Bar-chart race animation of models climbing and falling in the ELO Model Duel Arena</figcaption></figure>
-<p>An important statistical caveat is essential here: <strong>130,500 pairwise duels across 300 overlapping 50% subsamples of 2,344 rows are not 130,500 independent statistical experiments.</strong> Because the subsamples share roughly half their rows on average, paired subsampling specifically measures <strong>dominance consistency across dataset slices</strong>—exaggerating ELO rating gaps (<code>2,375</code> vs <code>2,190</code> for a <code>0.0004</code> RMSLE difference) and yielding tighter bootstrap intervals than 300 disjoint holdout draws would.</p>
+<p>On full OOF, <code>Trimmed Consensus</code> captured all 10 elite slots after trailing <code>Uncertainty-Gated</code> early on. Inside nested 5-fold CV, however, evolving all six rules simultaneously overfit to <code>0.1110</code>, whereas constraining evolution to <code>Regime-Gated Dual</code> (<code>allowed_modes=[4]</code>) generalized out-of-fold at <code>0.11023</code> CV RMSLE and beat every static blend on 4 of 5 folds.</p>
+<p>Across all five independently trained folds, the evolved cutoff settled tightly between <code>log1p = 11.53</code> and <code>11.63</code> (near <code>$105,200</code>). Below <code>$105,200</code>, the economy sub-genome gave roughly <code>63%</code> weight to linear models and linear hybrids (<code>19.0%</code> ElasticNet+LightGBM hybrid, <code>18.9%</code> Huber+CatBoost hybrid, <code>9.9%</code> ElasticNet, <code>9.1%</code> Lasso, <code>6.1%</code> Huber linear, plus <code>11.6%</code> LightGBM ExtraTrees), cutting Row 584 error from <code>+$17,246</code> (baseline) and <code>+$8,099</code> (Huber stacker) to <code>+$1,045</code> (<code>$40,345</code>). Above <code>$105,200</code>, weights moved to nonlinear trees, Fourier networks, and kernels (<code>21.8%</code> CatBoost, <code>21.7%</code> Huber+CatBoost hybrid, <code>11.2%</code> PyTorch ResNet-PLR, <code>9.4%</code> tuned LightGBM, <code>7.9%</code> LightGBM ExtraTrees, and <code>7.6%</code> SVR), pulling Row 1112 down to <code>$429,759</code> (<code>+$24,010</code>).</p>
+<h2>Slice-by-slice comparison in the ELO arena</h2>
+<p>A <code>0.0004</code> RMSLE difference (<code>0.11023</code> vs <code>0.11062</code> for the Huber stacker) across 2,344 rows can hinge on two unusual sales. To check consistency across subsets, <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/elo_arena.py"><code>elo_arena.py</code></a> adapts Bradley-Terry ELO scoring from <a href="https://arxiv.org/abs/2403.04132">LMSYS Chatbot Arena (Chiang et al., 2024)</a>: we draw 300 random 50% out-of-fold subsamples across all 30 clean models and ensembles, score all <code>130,500</code> pairwise duels (<code>30 * 29 / 2 * 300</code>) by exact RMSLE, and estimate order-invariant ratings with 80-bootstrap 95% confidence intervals (vectorizing exact gradients inside <code>scipy.optimize</code> drops runtime under one second).</p>
+<p>Because 300 random 50% subsamples of 2,344 rows overlap by about half their data, these duels measure slice consistency instead of 300 independent holdout experiments, which stretches ELO spreads (<code>2,375</code> vs <code>2,190</code> for <code>0.0004</code> RMSLE) and narrows bootstrap CIs relative to disjoint splits.</p>
 <table>
 <thead>
 <tr>
@@ -443,14 +720,13 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
 </tr>
 </tbody>
 </table>
-<p>Even with that caveat in mind, the directional signal is clear: <code>GA: Regime-Gated Dual</code> achieves a <code>95.7%</code> overall win rate, outscoring the Huber stacker in <code>77%</code> of subsamples and <a href="https://www.cs.cornell.edu/~caruana/ctp/ct.papers/caruana.icml04.icdm06long.pdf">Caruana greedy</a>/SLSQP convex blends in <code>97%</code>.</p>
+<figure><img alt="" src="./assets/anim_elo_arena.gif" loading="lazy" /><figcaption>Bar-chart race animation of models climbing and falling in the ELO Model Duel Arena</figcaption></figure>
+<p><code>GA: Regime-Gated Dual</code> wins <code>95.7%</code> of all matches, beating the Huber stacker in <code>77%</code> of slices, Rank 2 (<code>Apex Genetic Super-Ensemble</code>) in <code>86%</code> of slices, and <a href="https://www.cs.cornell.edu/~caruana/ctp/ct.papers/caruana.icml04.icdm06long.pdf">Caruana greedy</a>/SLSQP convex blends in <code>97%</code>.</p>
 <figure><img alt="" src="./assets/elo_arena_duels.png" loading="lazy" /><figcaption>Head-to-head pairwise model duel win matrix and price-regime mastery chart</figcaption></figure>
-<p>Panel B above adds why that consistency held up: <code>GA: Regime-Gated Dual</code> beats Rank 2 (<code>Apex Genetic Super-Ensemble</code>) in <code>86%</code> of subsamples and wins across economy, mid-market, and luxury price thirds alike rather than sacrificing one segment of the market for another.</p>
-<p>Still, every number reported so far—including nested CV and ELO slice duels—came from recycling the same 2,344 training rows. The real moment of truth sat untouched inside the 586-home holdout vault.</p>
-<hr />
-<h2>Does the improvement survive genuinely unseen data?</h2>
-<p>When I unlocked the 586-home vault once at the end of the Ames study, every model's RMSLE jumped upward by roughly <code>+0.018</code> relative to 5-fold CV. That jump was not overfitting; it happened because the initial 20% stratified split trapped Ames Housing's two harshest non-market records inside the vault—a <code>$12,789</code> distress sale and a <code>5,642</code>-square-foot partial sale that closed at <code>$160,000</code>.</p>
-<p>Even under that tough split, the progression held cleanly from baseline to single champion to evolved ensemble:</p>
+<p>Across price thirds, the regime-gated blend beats Rank 2 inside the economy, mid-market, and luxury segments separately.</p>
+<h2>Results on the locked 586-home holdout</h2>
+<p>Opening the untouched 20% vault once at the end of the Ames study shifted every model's RMSLE up by about <code>+0.018</code> over 5-fold CV because the initial stratified split placed two severe non-market records inside the holdout: a <code>$12,789</code> distress sale and a <code>5,642</code>-square-foot partial sale that closed at <code>$160,000</code>.</p>
+<p>The ranking held across both overall holdout and normal-market subsets:</p>
 <table>
 <thead>
 <tr>
@@ -481,40 +757,35 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
 </tr>
 </tbody>
 </table>
-<p>Across all 586 unseen homes, <code>GA: Regime-Gated Dual</code> lowered MAE from <code>$13,677</code> down to <code>$12,352</code>, reached a <code>$7,445</code> median dollar error (<code>R² = 0.9060</code>), and achieved <code>0.10333</code> RMSLE across the 584 normal market sales.</p>
-<p>Look closely at Row 2 of the table, however: <strong>standalone CatBoost beat the GA ensemble on raw dollar RMSE (<code>$22,937</code> vs <code>$23,700</code>) even while losing on RMSLE (<code>0.12912</code> vs <code>0.12819</code>).</strong> That divergence illustrates metric geometry in practice: optimizing log-space error weights a 10% miss on a <code>$40,000</code> cottage identically to a 10% miss on a <code>$500,000</code> house, so <code>Regime-Gated Dual</code> traded slightly larger dollar residuals on sparse luxury outliers in exchange for tighter percentage accuracy across modest properties.</p>
+<p><code>GA: Regime-Gated Dual</code> lowered unseen MAE from <code>$13,677</code> to <code>$12,352</code>, hit a <code>$7,445</code> median error (<code>R² = 0.9060</code>), and scored <code>0.10333</code> RMSLE on the 584 normal market homes. Notice that single CatBoost achieved lower raw dollar RMSE (<code>$22,937</code> vs <code>$23,700</code>) while losing on RMSLE (<code>0.12912</code> vs <code>0.12819</code>), because optimizing log error trades slightly larger dollar errors on sparse high-priced outliers for tighter percentage accuracy on smaller homes.</p>
 <figure><img alt="" src="./assets/hill_climb_diagnostics.png" loading="lazy" /><figcaption>Untouched test fit, error compression across every price decile D1 to D10, and dollar error distribution</figcaption></figure>
-<p>On the holdout diagnostic panels above, predictions hug the <code>y = x</code> diagonal cleanly up to <code>$500,000</code>, cutting baseline error spikes at both the distress bottom decile (<code>D1</code>) and the luxury top decile (<code>D10</code>).</p>
-<p>Passing an internal holdout drawn from the same clean table confirmed the architecture worked in the lab. Real competitions, however, come with smaller official training splits, uncleaned test files, and distribution quirks that never show up in a textbook split.</p>
-<hr />
-<h2>When the real competition disagrees with your experiments</h2>
-<p>Kaggle's live <a href="https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques">House Prices competition</a> gives competitors only <code>1,460</code> official rows in <code>train.csv</code> and evaluates blind predictions on <code>1,459</code> rows in <code>test.csv</code>. Two caveats matter when reading any score on this public leaderboard: roughly 88 entries below <code>0.105</code> (down to <code>0.0000</code>) use public Ames dataset lookups rather than predictive models, placing legitimate Top 10% near <code>0.1195</code> and Top 5% near <code>0.1165</code>; furthermore, public LB scores are computed on a finite test subset rather than an infinite oracle.</p>
-<p>My first submission (<code>v1</code>) followed conventional Kaggle advice by dropping the two famous <code>GrLivArea &gt; 4000</code> partial-sale outliers from <code>train.csv</code> (leaving <code>1,458</code> rows) and stacking 16 diverse models with <code>BayesianRidge</code>. On local 10-fold CV, it scored a dazzling <strong><code>0.10478</code></strong>. On Kaggle's public leaderboard, it crashed to <strong><code>0.12439</code></strong> (Rank <code>#1,590</code>, bottom third of legitimate entries).</p>
-<p>Why did <code>0.10478</code> local CV fail so badly on blind data? Inspecting <code>test.csv</code> feature distributions without ever touching test labels—a diagnostic suite I automated in <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/oof_diagnostics.py"><code>oof_diagnostics.py</code></a>—exposed four compounding bugs inside 90 seconds:</p>
+<p>Predictions track the <code>y = x</code> diagonal closely up to <code>$500,000</code>, cutting baseline error spikes across both bottom decile <code>D1</code> and top decile <code>D10</code>.</p>
+<h2>Live Kaggle House Prices competition iterations</h2>
+<p>Kaggle's live <a href="https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques">House Prices competition</a> gives <code>1,460</code> official rows in <code>train.csv</code> and scores blind predictions on <code>1,459</code> rows in <code>test.csv</code>. About 88 entries on the public leaderboard below <code>0.105</code> (down to <code>0.0000</code>) copy answers from public Ames releases instead of predicting from features, putting legitimate Top 10% near <code>0.1195</code> and Top 5% near <code>0.1165</code>.</p>
+<p>Submission 1 (<code>v1</code>) followed common Kaggle advice by removing the two <code>GrLivArea &gt; 4000</code> partial-sale outliers from <code>train.csv</code> (<code>1,458</code> rows) and stacking 16 base models with <code>BayesianRidge</code>. It scored <code>0.10478</code> on local 10-fold CV and crashed to <code>0.12439</code> on Kaggle (Rank <code>#1,590</code>). Inspecting <code>test.csv</code> feature distributions through <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/oof_diagnostics.py"><code>oof_diagnostics.py</code></a> caught four compounding bugs:</p>
 <ol>
-<li><strong>Silent scaler boundary pileups</strong>: Imputing missing <code>GarageYrBlt</code> values with <code>0.0</code>, combined with an actual <code>GarageYrBlt = 2207</code> typo in <code>test.csv</code>, threw 78 test rows out onto the <code>±8.0</code> Yeo-Johnson clipping ceiling.</li>
-<li><strong>Dropped rare test regimes</strong>: <code>OneHotEncoder(min_frequency=3)</code> silently erased rare commercial-zone levels (<code>MSZoning = C (all)</code>, affecting 15 test homes), while global mode fills broke <code>MSSubClass</code> zoning and <code>&quot;Typ&quot;</code> <code>Functional</code> defaults.</li>
-<li><strong>Outer-fold early-stopping leakage</strong>: Passing <code>(X_va, y_va)</code> into base-model early stopping across tiny 146-row folds made Level-1 OOF predictions mildly optimistic relative to <code>test.csv</code>.</li>
-<li><strong>Collinear variance inflation</strong>: <code>BayesianRidge</code> assigned negative and amplified weights across those leaky, <code>r &gt; 0.98</code> collinear inputs, pushing <code>std(test_pred)</code> above <code>std(y_train)</code>.</li>
+<li>Imputing missing <code>GarageYrBlt</code> values with <code>0.0</code>, paired with a <code>GarageYrBlt = 2207</code> typo in <code>test.csv</code>, threw 78 test rows onto the <code>±8.0</code> Yeo-Johnson clipping ceiling.</li>
+<li><code>OneHotEncoder(min_frequency=3)</code> dropped rare commercial zoning levels (<code>MSZoning = C (all)</code>, 15 test rows), while global mode imputation broke zoning-specific <code>MSSubClass</code> and <code>&quot;Typ&quot;</code> <code>Functional</code> defaults.</li>
+<li>Passing <code>(X_va, y_va)</code> into base-model early stopping across 146-row folds made Level-1 OOF predictions optimistic compared with <code>test.csv</code>.</li>
+<li>Fitting unconstrained <code>BayesianRidge</code> on collinear (<code>r &gt; 0.98</code>) leaky predictions assigned negative weights and pushed <code>std(test_pred)</code> above <code>std(y_train)</code>.</li>
 </ol>
-<p>Fixing those four leaks on the <code>1,458</code>-row split in Submission 2 (<code>v2</code>: domain NA rules, <code>boxcox1p(0.15)</code> with safe <code>IQR &gt; 1e-6</code> scaling, zero outer-validation early stopping, and non-negative convex GA) raised CV slightly from the leaky <code>0.10478</code> to an honest <code>0.10699</code>, while cutting public LB error sharply from <code>0.12439</code> to <strong><code>0.12121</code></strong> (<code>+695</code> places to <code>#895</code>).</p>
-<h3>The extrapolation trap on <code>Id = 2550</code></h3>
-<p>Auditing <code>test.csv</code> extremes uncovered a fifth failure that cleaning alone could not fix: <code>Id = 2550</code>, a <code>5,095</code>-square-foot partial sale in <code>Edwards</code>. Because <code>v2</code> deleted the two <code>GrLivArea &gt; 4000</code> partial sales from <code>train.csv</code>, its linear and kernel models had never seen an oversized partial sale and extrapolated <code>Id = 2550</code> up to <strong><code>$953,000</code></strong>, whereas trees stayed bounded near <code>$575,000</code>. Restoring all <code>1,460</code> official training rows (<code>v3 All-1460</code>, <code>0.11669</code> honest CV) dropped LB error to <code>0.11959</code> (<code>#556</code>, inside the legitimate Top 10%), and blending that all-rows champion with <code>v2</code> (<code>v3 Portfolio</code>: <code>55%</code> All-1460 SLSQP + <code>30%</code> <code>v2</code> GA Regime-Gated + diverse GBDT/ResNet-PLR) reached <strong><code>0.11904</code></strong> (<code>#494</code>).</p>
-<h3>Automated Residual Archaeology—and why Cycle 1 still slipped backward</h3>
-<p>Instead of guessing what All-1,460 still missed, I built <a href="https://github.com/ArkAung/skills/tree/main/skills/self-evolving-ml-scientist"><code>self-evolving-ml-scientist</code></a> to scan errors systematically via <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/residual_archaeology.py"><code>residual_archaeology.py</code></a>. Adversarial train-vs-test validation returned <code>ROC-AUC = 0.5116</code> (confirming almost no overall covariate shift), while error slicing pinpointed four blind spots on all 1,460 rows: the worst <code>1%</code> of houses drove <strong><code>30.1%</code> of total MSE</strong>, homes lacking central air (<code>CentralAir = N</code>) carried <code>1.75x</code> average RMSE (<code>0.212</code> RMSLE), <code>SaleCondition = Abnorml</code> carried a <code>-0.0529</code> bias, and price deciles suffered classic shrinkage (<code>D1</code> <code>-0.0870</code>, <code>D10</code> <code>+0.0533</code>).</p>
-<p>Cycle 1 (<code>v4</code>) responded via <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/paradigm_spawner.py"><code>paradigm_spawner.py</code></a> by generating models across four orthogonal axes: predicting <code>log(SalePrice / EffectiveSF)</code> and multiplying footprint back out (cutting target standard deviation by <code>42%</code> and curing tree upper-tail ceilings), fitting B-splines with smooth Cauchy-IRLS sample weights to downweight extreme residuals without deleting rows, training ordered CatBoost (<code>max_ctr_complexity=2</code>) with targeted quality/age/AC interactions, and adding a Tukey trimean quantile LightGBM (<code>0.25*Q25 + 0.50*Q50 + 0.25*Q75</code>) plus bidirectional hybrids.</p>
-<p>Combined in <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_coevolution.py"><code>meta_coevolution.py</code></a>, honest All-1,460 10-fold CV fell dramatically from <code>0.11669</code> down to <strong><code>0.11198</code></strong>—yet live Kaggle error <strong>worsened</strong> to <strong><code>0.11923</code></strong> (<code>#516</code>), slipping 22 spots behind <code>v3 Portfolio</code>. Calibration diagnostics logged by <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_memory.py"><code>meta_memory.py</code></a> showed why: fold-cleaned linear splines in the pool were still extrapolating past <strong><code>$1,033,943</code></strong> on out-of-range test rows.</p>
-<h3>Taming unbounded tails (<code>v5</code>, <code>v6</code>) and pruning Cycle 4 (<code>v8a</code>)</h3>
-<p>Cycle 2 (<code>v5</code>) solved that extrapolation failure directly without giving up linear slope accuracy. Wrapping unbounded clean-slope linear and ResNet-PLR predictions in a smooth <code>tanh</code> guardrail anchored around the All-1,460 oblivious-tree median left interior predictions intact while capping extreme test deviations:</p>
+<p>Fixing all four bugs on the <code>1,458</code>-row split in <code>v2</code> (domain NA rules, <code>boxcox1p(0.15)</code> with <code>IQR &gt; 1e-6</code> guards, zero outer-fold early stopping, and non-negative convex GA) moved CV from leaky <code>0.10478</code> to an honest <code>0.10699</code> while dropping public LB error from <code>0.12439</code> to <code>0.12121</code> (<code>+695</code> ranks to <code>#895</code>).</p>
+<h3>Out-of-range test extrapolation on <code>Id = 2550</code></h3>
+<p>Auditing extreme <code>test.csv</code> predictions caught <code>Id = 2550</code>, a <code>5,095</code>-square-foot partial sale in <code>Edwards</code>. Because <code>v2</code> excluded both <code>GrLivArea &gt; 4000</code> homes from training, its linear and kernel models extrapolated <code>Id = 2550</code> to <code>$953,000</code>, while tree models stayed near <code>$575,000</code>. Restoring all <code>1,460</code> official rows (<code>v3 All-1460</code>, <code>0.11669</code> CV) lowered LB error to <code>0.11959</code> (<code>#556</code>), and blending it with <code>v2</code> (<code>v3 Portfolio</code>: <code>55%</code> All-1460 SLSQP + <code>30%</code> <code>v2</code> GA Regime-Gated + diverse GBDT/ResNet-PLR) reached <code>0.11904</code> (<code>#494</code>).</p>
+<h3>Residual archaeology and why Cycle 1 regressed</h3>
+<p>To systematically map what All-1,460 models still missed, <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/residual_archaeology.py"><code>residual_archaeology.py</code></a> ran adversarial validation (<code>ROC-AUC = 0.5116</code>, little covariate shift) and sliced errors by category and decile: the worst <code>1%</code> of rows accounted for <code>30.1%</code> of total MSE, <code>CentralAir = N</code> houses carried <code>1.75x</code> average RMSE (<code>0.212</code> RMSLE), <code>SaleCondition = Abnorml</code> carried <code>-0.0529</code> mean residual, and price deciles compressed toward the mean (<code>D1</code> <code>-0.0870</code>, <code>D10</code> <code>+0.0533</code>).</p>
+<p>Cycle 1 (<code>v4</code>) spawned models via <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/paradigm_spawner.py"><code>paradigm_spawner.py</code></a> along four axes: <code>log(SalePrice / EffectiveSF)</code> decomposition (cutting target standard deviation by <code>42%</code> and removing tree upper ceilings), B-splines with Cauchy-IRLS weights, ordered native-CTR CatBoost (<code>max_ctr_complexity=2</code>), and Tukey trimean quantile LightGBM (<code>0.25*Q25 + 0.50*Q50 + 0.25*Q75</code>) plus bidirectional hybrids. Combined inside <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_coevolution.py"><code>meta_coevolution.py</code></a>, honest All-1,460 10-fold CV fell from <code>0.11669</code> to <code>0.11198</code>, yet live Kaggle LB rose backward to <code>0.11923</code> (<code>#516</code>). Logs in <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_memory.py"><code>meta_memory.py</code></a> traced the drop to unguarded fold-cleaned linear splines extrapolating past <code>$1,033,943</code> on test outliers.</p>
+<h3>Capping linear tails (<code>v5</code>, <code>v6</code>), pruning Cycle 4, and reaching <code>0.11810</code> (<code>v8</code>)</h3>
+<p>Cycle 2 (<code>v5</code>) fixed spline extrapolation by compressing large deviations from the bounded tree anchor with a smooth <code>tanh</code> bound:</p>
 <pre><code class="language-python">def soft_tail_guard(pred_unbounded: np.ndarray, pred_anchor: np.ndarray, max_dev: float = 0.25) -&gt; np.ndarray:
   diff = np.asarray(pred_unbounded, dtype=float) - np.asarray(pred_anchor, dtype=float)
   scale = max(float(max_dev), 1e-6)
   return np.asarray(pred_anchor, dtype=float) + scale * np.tanh(diff / scale)
 </code></pre>
-<p>With <code>max_dev</code> tuned strictly inside each outer training fold (<code>0.16</code>), <code>soft_tail_guard</code> cut the fold-cleaned spline model's honest All-1,460 10-fold error from <code>0.1276</code> to <code>0.11155</code> in zero extra training time. Adding tail-guarded ResNet-PLR, fold-wise MLE Box-Cox, and seed-bagged CatBoost pushed Cycle 2 (<code>v5</code>) to <code>0.11086</code> CV and broke below <code>0.1190</code> on Kaggle (<code>0.11895</code>, <code>#483</code>). Cycle 3 (<code>v6</code>) then decoupled tail-guarded Lasso, ElasticNet, RBF SVR, and KernelRidge independently and crossed <code>Price / EffectiveSF</code> ratio targets with tail-guarded splines (<code>PPSF_FoldClean_Guard_SplineLassoSVR</code>, <code>0.11056</code> solo CV!), lifting Caruana greedy / regularized SLSQP to <code>0.10977</code> honest CV with zero <code>oof_diagnostics.py</code> warnings (automatically rejecting piecewise tail stretching when it improved only 7 of 10 folds) and <strong><code>0.11884</code> LB</strong> (<code>#471</code>).</p>
-<p>A post-submission Cycle 4 study (<code>v8a</code>) pushed error analysis even deeper into rare regimes—uncovering systematic underprediction on commercial zoning (<code>MSZoning = C (all)</code>, <code>-0.1206</code> across 10 train and 15 test rows), defective <code>Functional = Maj2</code> (<code>-0.0960</code>), <code>OverallCond = 3</code> (<code>-0.0586</code>), and railway proximity (<code>Condition1 = RRAe</code>, <code>-0.0613</code>)—and observed that naive <code>Price / EffectiveSF</code> assumes unit living-area elasticity (<code>1.0</code>) when the true partial elasticity after controlling for quality, condition, and age is <code>0.5819</code>. Cycle 4 tested three new primitives in <code>paradigm_spawner.py</code> with low-smoothing (<code>smoothing = 2.5</code>) rare-regime encoding: a clipped structural Huber hedonic index (<code>HedonicIndexDecomposer</code>, compressing residual std from <code>0.3993</code> to <code>0.1372</code>), exact Cholesky Gaussian Process regression (<code>fit_predict_gpr_oof</code> with Matérn 3/2 + dot-product kernels), and an 18-neighbor comparable-sales adjuster (<code>LocalCompAppraiser</code>). Dumping every Cycle 4 run unpruned into a 24-model arena <strong>degraded</strong> ensemble CV from <code>0.1098</code> to <code>0.1102</code> because axis-aligned GBDTs struggled on dense hedonic residuals (<code>0.1158</code> vs <code>0.1129</code> for direct CatBoost). Running marginal nested-CV pruning fixed that mistake: dropping the comparable-sales adjuster and hedonic trees while keeping Cholesky GPR (<code>0.1151</code> solo, <code>11.3%</code> weight) and the updated ratio spline (<code>0.1114</code> solo, <code>14.8%</code> weight) set a new All-1,460 honest CV low of <strong><code>0.1097</code></strong>.</p>
+<p>With <code>max_dev</code> selected inside each outer training fold (<code>0.16</code>), <code>soft_tail_guard</code> lowered the fold-cleaned spline model's honest All-1,460 10-fold CV from <code>0.1276</code> to <code>0.11155</code>. Adding tail-guarded ResNet-PLR, fold-wise MLE Box-Cox, and seed-bagged CatBoost pushed Cycle 2 (<code>v5</code>) to <code>0.11086</code> CV and <code>0.11895</code> LB (<code>#483</code>). Cycle 3 (<code>v6</code>) then decoupled tail-guarded Lasso, ElasticNet, RBF SVR, and KernelRidge independently and crossed <code>Price / EffectiveSF</code> targets with splines (<code>PPSF_FoldClean_Guard_SplineLassoSVR</code>, <code>0.11056</code> solo CV), pushing Caruana/SLSQP to <code>0.10977</code> honest CV with clean <code>oof_diagnostics.py</code> checks (rejecting piecewise tail stretching when only 7 of 10 folds improved) and <code>0.11884</code> LB (<code>#471</code>).</p>
+<p>Cycle 4 inspected rare categories with low-smoothing target encoding (<code>smoothing = 2.5</code>) after finding systematic underprediction on <code>MSZoning = C (all)</code> (<code>-0.1206</code> across 10 train and 15 test rows), <code>Functional = Maj2</code> (<code>-0.0960</code>), <code>OverallCond = 3</code> (<code>-0.0586</code>), and <code>Condition1 = RRAe</code> (<code>-0.0613</code>). It also replaced unit-elasticity <code>Price / EffectiveSF</code> (<code>1.0</code>) with the learned partial area elasticity (<code>0.5819</code> on smooth features, <code>~0.705</code> across full fold-0 trees), fit a Huber hedonic baseline (<code>HedonicIndexDecomposer</code>, reducing target std from <code>0.3993</code> to <code>0.1372</code>), ran Cholesky Gaussian Process regression (<code>fit_predict_gpr_oof</code> with Matern 3/2 plus dot-product kernels), and tested an 18-neighbor comparable-sales model (<code>LocalCompAppraiser</code>). Pooling all 24 Cycle 4 runs without pruning degraded ensemble CV from <code>0.1098</code> to <code>0.1102</code> because axis-aligned trees struggled on dense hedonic residuals (<code>0.1158</code> vs <code>0.1129</code>). Greedy nested-CV marginal pruning dropped hedonic trees and the kNN appraiser while keeping Cholesky GPR (<code>0.1151</code> solo, <code>11.3%</code> weight) and updated ratio splines (<code>0.1114</code> solo, <code>14.8%</code> weight), trimming CV to <code>0.1097</code>.</p>
+<p>Before Submission 8, <code>test.csv</code> comparisons between All-1,460 (<code>v6</code>) and <code>v3_portfolio</code> showed a <code>0.0270</code> log RMSD split driven by anomalous partial sales like <code>Id = 2550</code> (<code>$274,908</code> vs <code>$462,239</code>). Hedging them at <code>0.68 * v6 + 0.32 * v3_portfolio</code> (<code>v7</code>, <code>pred_log_std = 0.3953</code> vs <code>y_train_std = 0.3994</code>) lowered Kaggle Public LB to <code>0.11823</code> (Rank <code>#409</code>), and early Cycle 5 hedging (<code>v8</code>) improved further to <code>0.10943</code> CV and <code>0.11810</code> Public LB (<code>#389</code> overall).</p>
 <figure><img alt="" src="./assets/residual_archaeology_and_paradigms.png" loading="lazy" /><figcaption>Residual archaeology diagnostic pockets and 4-axis paradigm CV progression across cycles</figcaption></figure>
-<p>Before making Submission 8, comparing <code>test.csv</code> predictions between the All-1,460 Cycle 3 champion (<code>v6</code>) and the multi-regime portfolio (<code>v3_portfolio</code>) revealed a <code>0.0270</code> log RMSD disagreement concentrated on anomalous partial sales such as <code>Id = 2550</code> (<code>$274,908</code> from <code>v6</code> vs <code>$462,239</code> from <code>v3_portfolio</code>). Bridging them at <code>0.68 * v6 + 0.32 * v3_portfolio</code> (<code>v7</code>, <code>pred_log_std = 0.3953</code> vs <code>y_train_std = 0.3994</code>) hedged that tail ambiguity and lowered live Kaggle error to <strong><code>0.11823</code></strong> (<strong>Rank <code>#409</code></strong> overall, <code>#321</code> of <code>4,548</code> legitimate entries, <strong>Top <code>7.1%</code></strong>):</p>
 <table>
 <thead>
 <tr>
@@ -579,30 +850,721 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
 <td style="text-align:left">Sub 8 (<code>v7 Grand Ensemble</code>)</td>
 <td style="text-align:left"><code>0.68 * v6 Cycle 3 + 0.32 * v3 Portfolio</code> cross-pipeline partial-sale hedge</td>
 <td style="text-align:center"><code>0.10977</code></td>
-<td style="text-align:center"><strong><code>0.11823</code></strong></td>
-<td style="text-align:center"><strong><code>#409</code> (Top 7.1% legit)</strong></td>
+<td style="text-align:center"><code>0.11823</code></td>
+<td style="text-align:center"><code>#409</code> (Top 7.1% legit)</td>
+</tr>
+<tr>
+<td style="text-align:left">Sub 9 (<code>v8 Cycle 5</code>)</td>
+<td style="text-align:left">Early Cycle 5 evolutionary swarm + portfolio hedge</td>
+<td style="text-align:center"><code>0.10943</code></td>
+<td style="text-align:center"><code>0.11810</code></td>
+<td style="text-align:center"><code>#389</code> (Top 6.6% legit)</td>
 </tr>
 </tbody>
 </table>
-<figure><img alt="" src="./assets/kaggle_live_climb.png" loading="lazy" /><figcaption>Live Kaggle House Prices public leaderboard progression across all eight submissions</figcaption></figure>
-<figure><img alt="" src="./assets/anim_kaggle_evolution.gif" loading="lazy" /><figcaption>Step-by-step replay of all eight live Kaggle submissions from leaky stacker to cross-pipeline ensemble</figcaption></figure>
-<p>Plotting the eight submissions side by side makes the turning point unmistakable: the first 695 ranks came from repairing silent data bugs and validation leaks (<code>v1 -&gt; v2</code>), while target decomposition, smooth <code>tanh</code> tail-guarding, and cross-pipeline hedging earned the remaining 486 places inside the top decile.</p>
-<hr />
-<h2>What did the experiments actually teach us?</h2>
-<p>Looking back across both the 2,930-home Ames split and Kaggle's blind test file, four practical lessons stand out—and they apply well beyond house prices:</p>
+<figure><img alt="" src="./assets/kaggle_live_climb.png" loading="lazy" /><figcaption>Live Kaggle House Prices public leaderboard progression across live submissions</figcaption></figure>
+<figure><img alt="" src="./assets/anim_kaggle_evolution.gif" loading="lazy" /><figcaption>Step-by-step replay of live Kaggle submissions from leaky stacker to cross-pipeline ensemble</figcaption></figure>
+<p>Cleaning the <code>GarageYrBlt = 2207</code> bug, halting outer-fold early-stopping leakage, and removing unconstrained negative meta-weights drove the first 695-rank jump (<code>v1</code> to <code>v2</code>), while target ratio/elasticity transforms, <code>tanh</code> tail bounds, and cross-pipeline hedging earned the subsequent 506 places inside the top 7%.</p>
+<h2>Lessons across Ames and Kaggle</h2>
+<p>Four patterns showed up across both the 2,930-home Ames split and Kaggle's blind test file:</p>
 <ol>
-<li><strong>Local CV, an untouched holdout, and a live leaderboard fail in completely different ways.</strong> Local CV (<code>0.10478</code> vs <code>0.10699</code>) missed outer-fold early-stopping leakage and collinear meta-variance; the internal holdout (<code>+0.018</code> shift) tested rare distress outliers inside the same clean schema; and Kaggle's unseen <code>test.csv</code> punished zero-filled <code>GarageYrBlt</code> typos, dropped rare <code>MSZoning</code> categories, and out-of-range spline extrapolation on <code>Id = 2550</code>.</li>
-<li><strong>Data hygiene and extrapolation control beat architectural novelty on small datasets.</strong> Even with six genetic combination formulas, Fourier embeddings, Gaussian processes, and 130,500 slice comparisons in the loop, fixing <code>GarageYrBlt = 2207</code>, stopping outer-fold early-stopping leakage, bounding prediction variance (<code>std(test_pred) &lt;= std(y_train)</code>), and capping linear tails with <code>soft_tail_guard</code> drove far more real-world leaderboard progress (<code>0.12439 -&gt; 0.11823</code>, <code>+1,181</code> places) than any single neural or GBDT architecture change.</li>
-<li><strong>Sophisticated ideas must prove marginal lift—and earn pruning when they don't.</strong> Cycle 1's <code>0.11198</code> CV degraded live LB because unguarded splines exploded; Cycle 4's hedonic trees and comparable-sales adjuster hurt ensemble CV when dumped unpruned into the pool. Automated hypotheses only become reliable when paired with strict nested-CV pruning and pre-submission distribution audits.</li>
-<li><strong>Diversity and regime conditioning matter most once measurements are honest.</strong> Once leaks and tail blowups were controlled, combining genuinely distinct inductive biases—oblivious trees, smooth splines, RBF kernels, Gaussian processes, and Fourier neural networks—and letting the ensemble adapt across price regimes (<code>$105,200</code> cutoff) delivered consistent gains across CV, unseen holdout, and live competition slices alike.</li>
+<li>Local CV, an internal holdout, and a live competition set expose distinct failure modes. Local CV missed early-stopping leakage and collinear meta-variance; the internal holdout (<code>+0.018</code> shift) tested extreme distress sales under the same schema; Kaggle's test set broke uncleaned <code>GarageYrBlt = 2207</code> typos, rare <code>MSZoning</code> categories, and out-of-range <code>Id = 2550</code> splines.</li>
+<li>Data hygiene and extrapolation bounds beat model architecture swaps on 1,460 rows. Fixing imputations, keeping prediction standard deviation below <code>std(y_train)</code>, and bounding linear deviations with <code>soft_tail_guard</code> delivered far larger LB gains (<code>0.12439</code> down to <code>0.11810</code>) than swapping tree libraries.</li>
+<li>Unpruned hypotheses add noise. Cycle 1 failed on LB because splines extrapolated past <code>$1M</code>, and Cycle 4 degraded ensemble CV until marginal nested-CV selection removed hedonic trees and kNN comparables.</li>
+<li>Once leakage and tails are controlled, combining trees, splines, RBF kernels, Gaussian processes, and TPU neural networks with regime-conditioned weights consistently lowers error across slices.</li>
 </ol>
-<hr />
 <h3>Code and reproducibility</h3>
-<p>Install the reusable skills plugin with <code>agy plugin install https://github.com/ArkAung/skills.git</code> or browse <a href="https://github.com/ArkAung/skills"><code>github.com/ArkAung/skills</code></a>:</p>
+<p>Install the skills plugin via <code>agy plugin install https://github.com/ArkAung/skills.git</code> or browse <a href="https://github.com/ArkAung/skills"><code>github.com/ArkAung/skills</code></a>:</p>
 <ul>
 <li><code>hill-climb-ml-model</code>: <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/cv_and_ledger.py"><code>cv_and_ledger.py</code></a>, <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/tabular_resnet_plr.py"><code>tabular_resnet_plr.py</code></a>, <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/ensemble_climb.py"><code>ensemble_climb.py</code></a>, <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/genetic_breed.py"><code>genetic_breed.py</code></a>, <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/elo_arena.py"><code>elo_arena.py</code></a>, and <a href="https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/oof_diagnostics.py"><code>oof_diagnostics.py</code></a>.</li>
-<li><code>self-evolving-ml-scientist</code>: <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/residual_archaeology.py"><code>residual_archaeology.py</code></a>, <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/paradigm_spawner.py"><code>paradigm_spawner.py</code></a>, <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_coevolution.py"><code>meta_coevolution.py</code></a>, and <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_memory.py"><code>meta_memory.py</code></a>.</li>
+<li><code>self-evolving-ml-scientist</code>: <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/residual_archaeology.py"><code>residual_archaeology.py</code></a>, <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/paradigm_spawner.py"><code>paradigm_spawner.py</code></a>, <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_coevolution.py"><code>meta_coevolution.py</code></a>, <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_memory.py"><code>meta_memory.py</code></a>, <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/tpu_swarm_scientist.py"><code>tpu_swarm_scientist.py</code></a>, and <a href="https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/live_telemetry.py"><code>live_telemetry.py</code></a>.</li>
 </ul>
-</article>
+
+  </article>
+  
+<section id="panel-live" class="tab-panel" aria-labelledby="tab-btn-live">
+  <div class="kpi-grid" id="live-kpis"></div>
+
+  <div class="live-grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">Parallel Compute Workers</h3>
+        <span class="card-sub" id="worker-phase-label">Cycle 5 / 6</span>
+      </div>
+      <div id="live-workers"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">Live Swarm Event Log</h3>
+        <span class="card-sub" id="event-count-label">Latest updates</span>
+      </div>
+      <div class="event-feed" id="live-events"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3 class="card-title">Pareto Frontier: Accuracy vs Diversity &amp; Fold Stability</h3>
+        <span class="card-sub">Non-dominated frontier across CPU &amp; TPU v5e-1 contenders (hover points for details)</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-mini active" id="pareto-mode-div" onclick="window.__swarmUI.setParetoMode('diversity')">Accuracy vs Diversity</button>
+        <button class="btn-mini" id="pareto-mode-stab" onclick="window.__swarmUI.setParetoMode('stability')">Accuracy vs Fold Std</button>
+      </div>
+    </div>
+    <div class="chart-box" id="pareto-chart"></div>
+    <div id="pareto-table-wrap" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="live-grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">ELO Arena Leaderboard (Top 14)</h3>
+        <span class="card-sub" id="elo-summary-label">Bootstrap 95% CI</span>
+      </div>
+      <div class="chart-box" id="elo-chart"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">Pairwise Duel Win Matrix (%)</h3>
+        <span class="card-sub">Row contender win rate vs column contender</span>
+      </div>
+      <div class="chart-box" id="duel-matrix-chart"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3 class="card-title">Evolutionary Search: GA / Tail-Guard ES Trajectory &amp; MAP-Elites QD Grid</h3>
+      <span class="card-sub" id="evo-summary-label">Genetic breeding, Quality-Diversity niches &amp; Joint ES radii</span>
+    </div>
+    <div class="live-grid-2" style="margin-bottom:0;">
+      <div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px;">Evolutionary Fitness &amp; CV Curve</div>
+        <div class="chart-box" id="evo-curve-chart"></div>
+      </div>
+      <div>
+        <div style="font-size:13px;font-weight:600;margin-bottom:6px;">2D MAP-Elites Niche Heatmap &amp; Joint ES Weights</div>
+        <div class="chart-box" id="map-elites-chart"></div>
+      </div>
+    </div>
+    <div id="es-weights-wrap" style="margin-top:14px;"></div>
+  </div>
+
+  <div class="live-grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">RL Thompson Sampling + UCB Bandit</h3>
+        <span class="card-sub" id="bandit-algo-label">Posterior reward per paradigm</span>
+      </div>
+      <div class="chart-box" id="bandit-chart"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">Kaggle LB vs Honest 10-Fold CV</h3>
+        <span class="card-sub">Submission trajectory across v1 through latest</span>
+      </div>
+      <div class="chart-box" id="kaggle-chart"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3 class="card-title">Residual Archaeology Hotspots</h3>
+      <span class="card-sub" id="arch-summary-label">Error concentration &amp; adversarial shift</span>
+    </div>
+    <div id="arch-content"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3 class="card-title">Full Swarm Contender Leaderboard</h3>
+      <span class="card-sub" id="models-count-label">All models across backends</span>
+    </div>
+    <div class="filter-bar">
+      <input type="search" class="filter-input" id="model-search" placeholder="Filter by model or family..." />
+      <button class="btn-mini active" data-dev="ALL" onclick="window.__swarmUI.setDevFilter('ALL', this)">All Backends</button>
+      <button class="btn-mini" data-dev="TPU" onclick="window.__swarmUI.setDevFilter('TPU', this)">TPU v5e-1 Only</button>
+      <button class="btn-mini" data-dev="CPU" onclick="window.__swarmUI.setDevFilter('CPU', this)">CPU Only</button>
+      <button class="btn-mini" id="pareto-only-btn" onclick="window.__swarmUI.toggleParetoOnly(this)">Pareto Optimal Only</button>
+    </div>
+    <div id="models-table-wrap"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3 class="card-title">Visualizations &amp; Swarm Plots Gallery</h3>
+      <span class="card-sub">Generated charts from TPU/CPU runs</span>
+    </div>
+    <div class="gallery-grid" id="live-gallery"></div>
+  </div>
+</section>
+<div class="svg-tooltip" id="swarm-tooltip"></div>
+
+</div>
+<script id="embedded-live-data" type="application/json">{"meta": {"updated_at_utc": "2026-12-05T21:15:12Z", "cycle": "cycle5", "phase": "wave1_cpu_running", "status": "idle", "accelerator": "Colab TPU v5e-1 + 24-vCPU", "best_cv_rmse": 0.1104, "prev_best_cv_rmse": 0.10943, "best_lb_rmse": 0.1181, "best_lb_rank": null, "daily_submissions_used": 9, "daily_submissions_limit": 10}, "workers": {}, "models": {"CB_All_OHE_5seed": {"family": "CatBoost Oblivious", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.1134, "fold_std": 0.01759, "runtime_s": 0.0, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "CB_All_Huber_3seed": {"family": "CatBoost Oblivious", "device": "24-vCPU", "target_space": "Huber log1p(Price)", "cv_rmse": 0.11415, "fold_std": 0.01917, "runtime_s": 0.0, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "CB_PPSF_OHE_3seed": {"family": "CatBoost Oblivious", "device": "24-vCPU", "target_space": "log(Price/EffSF)", "cv_rmse": 0.11606, "fold_std": 0.02077, "runtime_s": 0.0, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "CB_Elast_OHE_3seed": {"family": "CatBoost Oblivious", "device": "24-vCPU", "target_space": "y_elast (beta~0.705)", "cv_rmse": 0.11347, "fold_std": 0.01977, "runtime_s": 0.0, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "CB_All_NativeCTR_3seed": {"family": "CatBoost Oblivious", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.11492, "fold_std": 0.0183, "runtime_s": 0.0, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "LGB_All_GBDT_5seed": {"family": "LightGBM", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.1228, "fold_std": 0.0207, "runtime_s": 0.0, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "LGB_All_ExtraTrees_5seed": {"family": "LightGBM", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.12008, "fold_std": 0.02136, "runtime_s": 0.0, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "LGB_All_CenteredDART_3seed": {"family": "LightGBM", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.12414, "fold_std": 0.02153, "runtime_s": 0.0, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "LGB_PPSF_GBDT_3seed": {"family": "LightGBM", "device": "24-vCPU", "target_space": "log(Price/EffSF)", "cv_rmse": 0.1245, "fold_std": 0.02483, "runtime_s": 0.0, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "LGB_Elast_ExtraTrees_3seed": {"family": "LightGBM", "device": "24-vCPU", "target_space": "y_elast (beta~0.705)", "cv_rmse": 0.12008, "fold_std": 0.02226, "runtime_s": 12.1, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "LGB_SmoothNoTE_ET_5seed": {"family": "LightGBM", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.12221, "fold_std": 0.02339, "runtime_s": 25.0, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "LGB_All_TukeyTrimean_2seed": {"family": "LightGBM", "device": "24-vCPU", "target_space": "Quantile Trimean", "cv_rmse": 0.12496, "fold_std": 0.02359, "runtime_s": 31.7, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "XGB_All_Depthwise_5seed": {"family": "XGBoost", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.12, "fold_std": 0.021, "runtime_s": 52.6, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "XGB_All_CenteredPseudoHuber_3seed": {"family": "XGBoost", "device": "24-vCPU", "target_space": "Huber log1p(Price)", "cv_rmse": 0.12116, "fold_std": 0.02225, "runtime_s": 31.1, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "XGB_PPSF_Depthwise_3seed": {"family": "XGBoost", "device": "24-vCPU", "target_space": "log(Price/EffSF)", "cv_rmse": 0.12207, "fold_std": 0.02475, "runtime_s": 28.2, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "Guard_FC_SplineLasso": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.11152, "fold_std": 0.01775, "runtime_s": 44.1, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "Guard_FC_SplineElasticNet": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "y_elast (beta~0.705)", "cv_rmse": 0.11149, "fold_std": 0.01771, "runtime_s": 73.8, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": true}, "Guard_FC_SplineRidge": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.11217, "fold_std": 0.01766, "runtime_s": 3.9, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": true}, "Guard_FC_SplineHuber": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "Huber log1p(Price)", "cv_rmse": 0.11289, "fold_std": 0.01709, "runtime_s": 87.8, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": true}, "Guard_FC_SVR_RBF": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.11846, "fold_std": 0.01964, "runtime_s": 5.5, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "Guard_FC_KRR_Poly2": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.13954, "fold_std": 0.01461, "runtime_s": 2.1, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": true}, "Guard_Cauchy_SplineLasso": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.1104, "fold_std": 0.01776, "runtime_s": 25.9, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": true}, "Guard_Cauchy_SVR": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "log1p(Price)", "cv_rmse": 0.11798, "fold_std": 0.01957, "runtime_s": 6.3, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "Guard_PPSF_FC_SplineLasso": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "log(Price/EffSF)", "cv_rmse": 0.11124, "fold_std": 0.01811, "runtime_s": 39.2, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "Guard_PPSF_FC_SVR": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "log(Price/EffSF)", "cv_rmse": 0.11639, "fold_std": 0.0212, "runtime_s": 5.2, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "Guard_Elast_FC_SplineLasso": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "y_elast (beta~0.705)", "cv_rmse": 0.11118, "fold_std": 0.01797, "runtime_s": 47.2, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}, "Guard_Elast_FC_SVR": {"family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "target_space": "y_elast (beta~0.705)", "cv_rmse": 0.11705, "fold_std": 0.02123, "runtime_s": 5.2, "cycle": "cycle5", "is_pareto_diversity": false, "is_pareto_stability": false}}, "pareto_frontier": {"diversity_front": [], "stability_front": [{"model": "Guard_Cauchy_SplineLasso", "family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "cv_rmse": 0.1104, "fold_std": 0.01776, "elo": null}, {"model": "Guard_FC_SplineElasticNet", "family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "cv_rmse": 0.11149, "fold_std": 0.01771, "elo": null}, {"model": "Guard_FC_SplineRidge", "family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "cv_rmse": 0.11217, "fold_std": 0.01766, "elo": null}, {"model": "Guard_FC_SplineHuber", "family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "cv_rmse": 0.11289, "fold_std": 0.01709, "elo": null}, {"model": "Guard_FC_KRR_Poly2", "family": "Tail-Guarded Smooth/Kernel", "device": "24-vCPU", "cv_rmse": 0.13954, "fold_std": 0.01461, "elo": null}]}, "evolution": {"ga_generations": [], "map_elites_grid": {}, "es_tailguard": {}, "nsga2_front": []}, "elo_arena": {"n_models": 0, "n_duels": 0, "total_comparisons": 0, "rankings": [], "top_duel_matrix": {"models": [], "win_pct": []}}, "bandit": {"algorithm": "ThompsonSampling+UCB", "families": [], "history": []}, "residual_archaeology": {"adv_auc": null, "top1pct_mse_share": null, "worst_pockets": [], "decile_bias": []}, "kaggle_submissions": [{"version": "v1", "file_name": "submission_v1_baseline.csv", "cv_rmse": 0.10478, "public_lb": 0.12439, "rank": 1590, "timestamp_utc": "2026-12-05T03:10:00Z", "notes": "1458 rows, early-stopping base leak + BayesianRidge + GarageYrBlt clip bug"}, {"version": "v2", "file_name": "submission_v2_ga_regime.csv", "cv_rmse": 0.10699, "public_lb": 0.12121, "rank": 895, "timestamp_utc": "2026-12-05T04:15:00Z", "notes": "1458 rows, fixed domain cleaning, boxcox1p, zero ES leak, GA Regime-Gated"}, {"version": "v3_all1460", "file_name": "submission_v3_all1460.csv", "cv_rmse": 0.11669, "public_lb": 0.11959, "rank": 556, "timestamp_utc": "2026-12-05T05:10:00Z", "notes": "All 1,460 rows, centered PseudoHuber, SLSQP Convex ELO #1"}, {"version": "v3_portfolio", "file_name": "submission_v3_portfolio.csv", "cv_rmse": 0.11669, "public_lb": 0.11904, "rank": 494, "timestamp_utc": "2026-12-05T05:45:00Z", "notes": "55% All-1460 ELO #1 + 30% v2 GA Regime-Gated + GBDT/ResNet-PLR"}, {"version": "v4", "file_name": "submission_v4_cycle1.csv", "cv_rmse": 0.11198, "public_lb": 0.11923, "rank": 516, "timestamp_utc": "2026-12-05T06:55:00Z", "notes": "4-axis paradigm spawner (PPSF, NativeCTR, Cauchy-IRLS, GA); unguarded spline tail"}, {"version": "v5", "file_name": "submission_v5_cycle2.csv", "cv_rmse": 0.11086, "public_lb": 0.11895, "rank": 483, "timestamp_utc": "2026-12-05T08:10:00Z", "notes": "Soft tanh tail guard + ResNet-PLR + Box-Cox + SLSQP ELO #1"}, {"version": "v6", "file_name": "submission_v6_cycle3.csv", "cv_rmse": 0.10977, "public_lb": 0.11884, "rank": 471, "timestamp_utc": "2026-12-05T09:40:00Z", "notes": "Decoupled tail-guarded linear/kernel + PPSF cross-axis + Caruana ELO #1"}, {"version": "v7", "file_name": "submission_v7_grand_ensemble.csv", "cv_rmse": 0.10977, "public_lb": 0.11823, "rank": 409, "timestamp_utc": "2026-12-05T11:05:00Z", "notes": "0.68 * v6 Cycle 3 + 0.32 * v3 Portfolio partial-sale hedge"}, {"version": "v8", "file_name": "submission_v8_cycle5.csv", "cv_rmse": 0.10943, "public_lb": 0.1181, "rank": 389, "timestamp_utc": "2026-12-05T12:29:38Z", "notes": "Cycle 5 preliminary hedge / ELO ensemble breakthrough"}], "events": [{"timestamp_utc": "2026-12-05T21:15:12Z", "device": "24-vCPU", "message": "Backfilled 27 Cycle 5 CPU contenders into live dashboard", "formatted": "[2026-12-05T21:15:12Z] [24-vCPU] Backfilled 27 Cycle 5 CPU contenders"}]}</script>
+
+<script>
+(function() {
+  const tip = document.getElementById("swarm-tooltip");
+  let DATA = JSON.parse(document.getElementById("embedded-live-data").textContent || "{}");
+  let paretoMode = "diversity";
+  let devFilter = "ALL";
+  let paretoOnly = false;
+  let searchQ = "";
+  let sortCol = "cv_rmse";
+  let sortAsc = true;
+  let autoTimer = null;
+  let autoOn = true;
+
+  const FAM_COLORS = {
+    "TPU TabM-PLE-PLR": "#ff800e",
+    "TPU Oblivious Neural": "#e6550d",
+    "TPU Retrieval": "#fd8d3c",
+    "TPU ARD/Spectral Kernel": "#d94801",
+    "TPU NAM Pairwise-Attn": "#f16913",
+    "TPU Pocket MoE": "#a63603",
+    "TPU Transductive Graph": "#fdae6b",
+    "TPU QD Swarm": "#ff800e",
+    "CatBoost Oblivious": "#006ba4",
+    "LightGBM": "#2b8cbe",
+    "XGBoost": "#529bcc",
+    "Semi-Supervised Distill": "#1f8b4c",
+    "Cholesky GPR": "#6b4fbb",
+    "Tail-Guarded Smooth/Kernel": "#807dba",
+    "Residual Hybrid": "#31a354",
+    "PyTorch ResNet-PLR SWA": "#756bb1",
+    "Full Meta": "#111827",
+    "Elite Meta": "#111827"
+  };
+
+  function famColor(fam, dev) {
+    if (FAM_COLORS[fam]) return FAM_COLORS[fam];
+    return String(dev || "").includes("TPU") ? "#ff800e" : "#006ba4";
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function fmt(v, d) {
+    if (v == null || Number.isNaN(Number(v))) return "—";
+    return Number(v).toFixed(d == null ? 5 : d);
+  }
+
+  function showTip(evt, htmlStr) {
+    tip.innerHTML = htmlStr;
+    tip.style.display = "block";
+    tip.style.left = Math.min(window.innerWidth - 290, evt.clientX + 14) + "px";
+    tip.style.top = Math.min(window.innerHeight - 130, evt.clientY + 14) + "px";
+  }
+  function hideTip() { tip.style.display = "none"; }
+
+  function renderKPIs() {
+    const meta = DATA.meta || {};
+    const models = Object.entries(DATA.models || {});
+    const workers = Object.values(DATA.workers || {});
+    const runningW = workers.filter(w => w.state === "running").length;
+    const eloTop = (DATA.elo_arena && DATA.elo_arena.rankings && DATA.elo_arena.rankings[0]) || null;
+    const bestCv = meta.best_cv_rmse != null ? fmt(meta.best_cv_rmse, 5) : (models.length ? fmt(Math.min(...models.map(x => x[1].cv_rmse || 999)), 5) : "n/a");
+    const cards = [
+      { label: "Best Honest 10F CV", val: bestCv, sub: "Prev benchmark: " + fmt(meta.prev_best_cv_rmse || 0.10943, 5) },
+      { label: "Best Kaggle LB", val: fmt(meta.best_lb_rmse || 0.11810, 5), sub: (meta.best_lb_rank ? ("Rank #" + meta.best_lb_rank) : "v8_cycle5 verified") },
+      { label: "Models Logged", val: String(models.length), sub: models.filter(x => String(x[1].device).includes("TPU")).length + " TPU / " + models.filter(x => !String(x[1].device).includes("TPU")).length + " CPU" },
+      { label: "Active Workers", val: runningW + " / " + Math.max(workers.length, runningW), sub: "Cycle: " + esc(meta.cycle || "cycle5") },
+      { label: "ELO Champion", val: eloTop ? fmt(eloTop.elo, 0) : "Pending", sub: eloTop ? esc(eloTop.model) : "Awaiting ELO Arena" },
+      { label: "Kaggle Quota", val: (meta.daily_submissions_used || 9) + " / " + (meta.daily_submissions_limit || 10), sub: "Sub #10 reserved for Wave 2" }
+    ];
+    document.getElementById("live-kpis").innerHTML = cards.map(c =>
+      `<div class="kpi-card"><div class="kpi-label">${c.label}</div><div class="kpi-val">${c.val}</div><div class="kpi-sub">${c.sub}</div></div>`
+    ).join("");
+
+    const pill = document.getElementById("live-tab-pill");
+    const status = (meta.status || "idle").toLowerCase();
+    pill.textContent = status === "running" ? "LIVE" : status.toUpperCase();
+    pill.className = "tab-pill" + (status === "running" ? " live-running" : "");
+
+    const dot = document.getElementById("live-dot");
+    dot.className = "dot" + (status === "running" ? " running" : "");
+    document.getElementById("live-updated-label").textContent = "Updated: " + (meta.updated_at_utc || "unknown");
+    document.getElementById("worker-phase-label").textContent = (meta.cycle || "") + " / " + (meta.phase || "");
+  }
+
+  function renderWorkersAndEvents() {
+    const workers = Object.entries(DATA.workers || {});
+    const wEl = document.getElementById("live-workers");
+    if (!workers.length) {
+      wEl.innerHTML = '<div class="empty-state">Waiting for instrumented TPU/CPU workers to report telemetry. CPU backfill models are already listed below.</div>';
+    } else {
+      wEl.innerHTML = workers.map(([id, w]) => {
+        const pct = Math.min(100, Math.round(100 * (w.done || 0) / Math.max(1, w.total || 1)));
+        const isTpu = String(w.device || "").includes("TPU");
+        return `<div class="worker-row">
+          <div class="worker-top">
+            <span>${esc(w.name || id)} <span class="badge ${isTpu ? 'badge-tpu' : 'badge-cpu'}">${esc(w.device)}</span></span>
+            <span><span class="badge ${w.state === 'running' ? 'badge-run' : 'badge-done'}">${esc(w.state)}</span> ${pct}% (${w.done}/${w.total}) &middot; ${fmt(w.elapsed_s, 0)}s</span>
+          </div>
+          <div class="prog-track"><div class="prog-fill ${isTpu ? 'tpu' : ''}" style="width:${pct}%"></div></div>
+          <div style="font-size:12px;color:#5b636e;">${esc(w.current_step || '')}${w.last_metric != null ? ' &middot; <b>' + esc(w.last_metric) + '</b>' : ''}</div>
+        </div>`;
+      }).join("");
+    }
+
+    const evs = (DATA.events || []).slice().reverse();
+    document.getElementById("event-count-label").textContent = evs.length + " recent events";
+    const evEl = document.getElementById("live-events");
+    evEl.innerHTML = evs.length ? evs.map(e =>
+      `<div class="event-line">${esc(e.formatted || ("[" + e.timestamp_utc + "] [" + e.device + "] " + e.message))}</div>`
+    ).join("") : '<div style="color:#9aa3b2">No live events yet.</div>';
+  }
+
+  function renderPareto() {
+    const models = Object.entries(DATA.models || {}).map(([name, m]) => Object.assign({ model: name }, m));
+    const yKey = paretoMode === "diversity" ? "res_corr_vs_best_gbdt" : "fold_std";
+    const yLabel = paretoMode === "diversity" ? "Residual Correlation vs Best GBDT (lower = more diverse)" : "10-Fold CV Std Dev (lower = more stable)";
+    const pts = models.filter(m => m.cv_rmse != null && m[yKey] != null);
+    const chartEl = document.getElementById("pareto-chart");
+    const tblEl = document.getElementById("pareto-table-wrap");
+
+    if (!pts.length) {
+      chartEl.innerHTML = `<div class="empty-state">Pareto plot populates as soon as ${paretoMode === "diversity" ? "residual correlations (Arena step)" : "fold std values"} are recorded.</div>`;
+      tblEl.innerHTML = "";
+      return;
+    }
+
+    const W = 860, H = 360, PL = 68, PR = 28, PT = 22, PB = 48;
+    const xs = pts.map(p => p.cv_rmse), ys = pts.map(p => p[yKey]);
+    let xmin = Math.min(...xs), xmax = Math.max(...xs);
+    let ymin = Math.min(...ys), ymax = Math.max(...ys);
+    const xpad = Math.max((xmax - xmin) * 0.08, 0.0005), ypad = Math.max((ymax - ymin) * 0.12, 0.002);
+    xmin -= xpad; xmax += xpad; ymin -= ypad; ymax += ypad;
+    const sx = v => PL + ((v - xmin) / (xmax - xmin)) * (W - PL - PR);
+    const sy = v => H - PB - ((v - ymin) / (ymax - ymin)) * (H - PT - PB);
+
+    // Non-dominated front computation
+    const sorted = pts.slice().sort((a, b) => a.cv_rmse - b.cv_rmse || a[yKey] - b[yKey]);
+    const front = [];
+    let bestY = Infinity;
+    for (const r of sorted) {
+      if (r[yKey] < bestY - 1e-12) {
+        front.push(r);
+        bestY = r[yKey];
+      }
+    }
+    const frontSet = new Set(front.map(f => f.model));
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+    for (let i = 0; i <= 4; i++) {
+      const xv = xmin + (i / 4) * (xmax - xmin);
+      const yv = ymin + (i / 4) * (ymax - ymin);
+      svg += `<line x1="${sx(xv)}" y1="${PT}" x2="${sx(xv)}" y2="${H-PB}" stroke="#eef1f5" />`;
+      svg += `<text x="${sx(xv)}" y="${H-PB+18}" text-anchor="middle" font-size="11" fill="#5b636e">${xv.toFixed(4)}</text>`;
+      svg += `<line x1="${PL}" y1="${sy(yv)}" x2="${W-PR}" y2="${sy(yv)}" stroke="#eef1f5" />`;
+      svg += `<text x="${PL-8}" y="${sy(yv)+4}" text-anchor="end" font-size="11" fill="#5b636e">${yv.toFixed(3)}</text>`;
+    }
+    svg += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${H-PB}" stroke="#cbd5e1" />`;
+    svg += `<line x1="${PL}" y1="${H-PB}" x2="${W-PR}" y2="${H-PB}" stroke="#cbd5e1" />`;
+    svg += `<text x="${(PL+W-PR)/2}" y="${H-10}" text-anchor="middle" font-size="12" font-weight="600" fill="#1a1d21">10-Fold CV RMSLE (lower is better)</text>`;
+    svg += `<text x="16" y="${(PT+H-PB)/2}" text-anchor="middle" font-size="12" font-weight="600" fill="#1a1d21" transform="rotate(-90 16 ${(PT+H-PB)/2})">${yLabel}</text>`;
+
+    if (front.length >= 2) {
+      const pathPts = front.map(f => `${sx(f.cv_rmse).toFixed(1)},${sy(f[yKey]).toFixed(1)}`).join(" L ");
+      svg += `<path d="M ${pathPts}" fill="none" stroke="#6b4fbb" stroke-width="2" stroke-dasharray="5,4" />`;
+    }
+
+    for (const p of pts) {
+      const cx = sx(p.cv_rmse), cy = sy(p[yKey]);
+      const col = famColor(p.family, p.device);
+      const isPar = frontSet.has(p.model);
+      const isTpu = String(p.device || "").includes("TPU");
+      const tipHtml = `<b>${esc(p.model)}</b><br/>Family: ${esc(p.family)} (${esc(p.device)})<br/>CV: ${fmt(p.cv_rmse,5)}<br/>${paretoMode==='diversity'?'Res Corr':'Fold Std'}: ${fmt(p[yKey],4)}${p.elo?'<br/>ELO: '+fmt(p.elo,0):''}${isPar?'<br/><b>Pareto Optimal</b>':''}`;
+      if (isPar) {
+        svg += `<circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="#6b4fbb" stroke-width="2" opacity="0.85"/>`;
+      }
+      if (isTpu) {
+        svg += `<polygon points="${cx},${cy-6.5} ${cx+6.5},${cy} ${cx},${cy+6.5} ${cx-6.5},${cy}" fill="${col}" stroke="#fff" stroke-width="1.2" class="pt-hover" data-tip="${esc(tipHtml)}" />`;
+      } else {
+        svg += `<circle cx="${cx}" cy="${cy}" r="5.2" fill="${col}" stroke="#fff" stroke-width="1.2" opacity="0.9" class="pt-hover" data-tip="${esc(tipHtml)}" />`;
+      }
+      if (isPar) {
+        svg += `<text x="${cx+9}" y="${cy-6}" font-size="10.5" font-weight="600" fill="#1a1d21">${esc(p.model)}</text>`;
+      }
+    }
+    svg += `</svg>`;
+    chartEl.innerHTML = svg;
+    chartEl.querySelectorAll(".pt-hover").forEach(el => {
+      el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+      el.addEventListener("mouseleave", hideTip);
+    });
+
+    tblEl.innerHTML = `<table class="data-table"><thead><tr><th>Pareto Optimal Contender</th><th>Family</th><th>Backend</th><th>CV RMSLE</th><th>${paretoMode==='diversity'?'Res Corr vs GBDT':'Fold Std'}</th></tr></thead><tbody>` +
+      front.map(f => `<tr><td><b>${esc(f.model)}</b></td><td>${esc(f.family)}</td><td>${esc(f.device)}</td><td>${fmt(f.cv_rmse,5)}</td><td>${fmt(f[yKey],4)}</td></tr>`).join("") +
+      `</tbody></table>`;
+  }
+
+  function renderELO() {
+    const elo = DATA.elo_arena || {};
+    const ranks = (elo.rankings || []).slice(0, 14);
+    const eloEl = document.getElementById("elo-chart");
+    const matEl = document.getElementById("duel-matrix-chart");
+
+    if (!ranks.length) {
+      eloEl.innerHTML = '<div class="empty-state">ELO Arena standings will stream here once Cycle 5/6 ELO duels complete.</div>';
+      matEl.innerHTML = '<div class="empty-state">Pairwise duel win matrix awaits ELO Arena run.</div>';
+      return;
+    }
+
+    document.getElementById("elo-summary-label").textContent = `${elo.n_models || ranks.length} models · ${elo.n_duels || 300} duels (${(elo.total_comparisons || 0).toLocaleString()} pairs)`;
+    const W = 460, H = Math.max(260, ranks.length * 26 + 44), PL = 175, PR = 75, PT = 16, PB = 28;
+    const minE = Math.min(...ranks.map(r => r.elo_ci_lo || r.elo)) - 60;
+    const maxE = Math.max(...ranks.map(r => r.elo_ci_hi || r.elo)) + 60;
+    const sx = v => PL + ((v - minE) / Math.max(1, maxE - minE)) * (W - PL - PR);
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+    ranks.forEach((r, idx) => {
+      const y = PT + idx * 26;
+      const bw = Math.max(2, sx(r.elo) - PL);
+      const col = idx === 0 ? "#ff800e" : (String(r.family || "").includes("Meta") || String(r.family || "").includes("QD") ? "#006ba4" : "#808996");
+      svg += `<text x="${PL-6}" y="${y+13}" text-anchor="end" font-size="10.5" fill="#1a1d21">${esc(r.model.slice(0, 26))}</text>`;
+      svg += `<rect x="${PL}" y="${y+2}" width="${bw}" height="15" rx="3" fill="${col}" opacity="0.9"/>`;
+      if (r.elo_ci_lo != null && r.elo_ci_hi != null) {
+        svg += `<line x1="${sx(r.elo_ci_lo)}" y1="${y+9.5}" x2="${sx(r.elo_ci_hi)}" y2="${y+9.5}" stroke="#1a1d21" stroke-width="1.4"/>`;
+      }
+      svg += `<text x="${sx(r.elo_ci_hi || r.elo)+6}" y="${y+13}" font-size="10" fill="#5b636e">${fmt(r.elo,0)} (${fmt(r.cv_rmse,5)})</text>`;
+    });
+    svg += `</svg>`;
+    eloEl.innerHTML = svg;
+
+    const dm = elo.top_duel_matrix || {};
+    const names = dm.models || [];
+    const mat = dm.win_pct || [];
+    if (!names.length || !mat.length) {
+      matEl.innerHTML = '<div class="empty-state">Top duel matrix not exported yet.</div>';
+      return;
+    }
+    const N = names.length, cell = Math.max(18, Math.floor(240 / N)), ML = 135, MT = 95;
+    let msvg = `<svg viewBox="0 0 ${ML + N * cell + 16} ${MT + N * cell + 16}">`;
+    names.forEach((nm, j) => {
+      msvg += `<text x="${ML + j * cell + cell/2}" y="${MT - 6}" font-size="9.5" text-anchor="start" fill="#1a1d21" transform="rotate(-45 ${ML + j * cell + cell/2} ${MT - 6})">${esc(nm.slice(0,18))}</text>`;
+    });
+    for (let i = 0; i < N; i++) {
+      msvg += `<text x="${ML - 6}" y="${MT + i * cell + cell*0.72}" font-size="9.5" text-anchor="end" fill="#1a1d21">${esc(names[i].slice(0,20))}</text>`;
+      for (let j = 0; j < N; j++) {
+        const val = mat[i][j];
+        const x = ML + j * cell, y = MT + i * cell;
+        let fill = "#f3f4f6";
+        if (i !== j && val != null) {
+          if (val >= 50) {
+            const a = Math.min(1, (val - 50) / 50);
+            fill = `rgba(0, 107, 164, ${(0.18 + 0.72 * a).toFixed(2)})`;
+          } else {
+            const a = Math.min(1, (50 - val) / 50);
+            fill = `rgba(255, 128, 14, ${(0.18 + 0.72 * a).toFixed(2)})`;
+          }
+        }
+        const tipStr = i === j ? esc(names[i]) : `<b>${esc(names[i])}</b> beats <b>${esc(names[j])}</b><br/>Win rate: <b>${fmt(val,1)}%</b>`;
+        msvg += `<rect x="${x}" y="${y}" width="${cell-1}" height="${cell-1}" fill="${fill}" class="pt-hover" data-tip="${esc(tipStr)}" />`;
+      }
+    }
+    msvg += `</svg>`;
+    matEl.innerHTML = msvg;
+    matEl.querySelectorAll(".pt-hover").forEach(el => {
+      el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+      el.addEventListener("mouseleave", hideTip);
+    });
+  }
+
+  function renderEvolution() {
+    const evo = DATA.evolution || {};
+    const gens = evo.ga_generations || [];
+    const es = evo.es_tailguard || {};
+    const curveEl = document.getElementById("evo-curve-chart");
+    const gridEl = document.getElementById("map-elites-chart");
+    const esWrap = document.getElementById("es-weights-wrap");
+
+    const series = gens.length ? gens : (es.generations || []);
+    if (!series.length) {
+      curveEl.innerHTML = '<div class="empty-state">Evolutionary fitness curve updates during GA / ES / MAP-Elites optimization.</div>';
+    } else {
+      const yKey = series[0].best_cv_rmse != null ? "best_cv_rmse" : (series[0].best_rmse != null ? "best_rmse" : "best_fitness");
+      const W = 430, H = 220, PL = 58, PR = 18, PT = 18, PB = 34;
+      const vals = series.map(s => Number(s[yKey])).filter(v => !Number.isNaN(v));
+      const minY = Math.min(...vals) * 0.998, maxY = Math.max(...vals) * 1.002;
+      const sx = idx => PL + (idx / Math.max(1, series.length - 1)) * (W - PL - PR);
+      const sy = v => H - PB - ((v - minY) / Math.max(1e-6, maxY - minY)) * (H - PT - PB);
+      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+      const path = series.map((s, i) => `${sx(i).toFixed(1)},${sy(Number(s[yKey])).toFixed(1)}`).join(" L ");
+      svg += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${H-PB}" stroke="#cbd5e1"/>`;
+      svg += `<line x1="${PL}" y1="${H-PB}" x2="${W-PR}" y2="${H-PB}" stroke="#cbd5e1"/>`;
+      svg += `<text x="${PL-6}" y="${PT+6}" text-anchor="end" font-size="10" fill="#5b636e">${maxY.toFixed(5)}</text>`;
+      svg += `<text x="${PL-6}" y="${H-PB}" text-anchor="end" font-size="10" fill="#5b636e">${minY.toFixed(5)}</text>`;
+      svg += `<path d="M ${path}" fill="none" stroke="#ff800e" stroke-width="2.4" />`;
+      svg += `<text x="${(PL+W-PR)/2}" y="${H-8}" text-anchor="middle" font-size="11" fill="#5b636e">Generation (1 .. ${series.length}) · metric: ${yKey}</text>`;
+      svg += `</svg>`;
+      curveEl.innerHTML = svg;
+    }
+
+    const me = evo.map_elites_grid || {};
+    const cells = me.cells || [];
+    if (!cells.length) {
+      gridEl.innerHTML = '<div class="empty-state">2D MAP-Elites Quality-Diversity grid populates after TPU MAP-Elites swarm runs.</div>';
+    } else {
+      const bins = me.grid_bins || 6, cs = 32, ML = 42, MT = 16;
+      const cvs = cells.map(c => c.cv_rmse).filter(v => v != null);
+      const lo = Math.min(...cvs), hi = Math.max(...cvs);
+      let svg = `<svg viewBox="0 0 ${ML + bins * cs + 30} ${MT + bins * cs + 32}">`;
+      for (const c of cells) {
+        const x = ML + c.b_tree * cs, y = MT + (bins - 1 - c.b_lin) * cs;
+        const t = c.cv_rmse != null ? 1.0 - (c.cv_rmse - lo) / Math.max(1e-6, hi - lo) : 0;
+        const fill = c.cv_rmse != null ? `rgba(0, 107, 164, ${(0.20 + 0.72 * t).toFixed(2)})` : "#f3f4f6";
+        const tipStr = `Niche [${c.b_tree},${c.b_lin}]<br/>Mode: <b>${esc(c.mode_name || c.mode)}</b><br/>CV: <b>${fmt(c.cv_rmse,5)}</b>`;
+        svg += `<rect x="${x}" y="${y}" width="${cs-2}" height="${cs-2}" rx="4" fill="${fill}" class="pt-hover" data-tip="${esc(tipStr)}" />`;
+        if (c.mode != null) {
+          svg += `<text x="${x+cs/2-1}" y="${y+cs/2+3}" text-anchor="middle" font-size="10" fill="#1a1d21" font-weight="700">M${c.mode}</text>`;
+        }
+      }
+      svg += `<text x="${ML + (bins*cs)/2}" y="${MT + bins*cs + 20}" text-anchor="middle" font-size="10.5" fill="#5b636e">Tree Weight Niche Bin</text>`;
+      svg += `</svg>`;
+      gridEl.innerHTML = svg;
+      gridEl.querySelectorAll(".pt-hover").forEach(el => {
+        el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+        el.addEventListener("mouseleave", hideTip);
+      });
+    }
+
+    const wEntries = Object.entries(es.weights || {}).filter(([, w]) => w >= 0.005).sort((a, b) => b[1] - a[1]);
+    const rEntries = Object.entries(es.radii || {}).sort((a, b) => a[1] - b[1]);
+    if (wEntries.length) {
+      esWrap.innerHTML = `<div style="font-size:13px;font-weight:600;margin-bottom:6px;">Joint Tail-Guard ES Learned Portfolio (Nested CV: ${fmt(es.cv_rmse, 5)})</div>` +
+        `<table class="data-table"><thead><tr><th>Model</th><th>ES Weight</th><th>Soft Tail-Guard Radius (log)</th></tr></thead><tbody>` +
+        wEntries.map(([m, w]) => `<tr><td>${esc(m)}</td><td><b>${(w * 100).toFixed(2)}%</b></td><td>${es.radii && es.radii[m] != null ? fmt(es.radii[m], 3) : 'bounded'}</td></tr>`).join("") +
+        `</tbody></table>`;
+    } else {
+      esWrap.innerHTML = "";
+    }
+  }
+
+  function renderBanditAndKaggle() {
+    const b = DATA.bandit || {};
+    const fams = b.families || [];
+    const bEl = document.getElementById("bandit-chart");
+    if (!fams.length) {
+      bEl.innerHTML = '<div class="empty-state">Thompson Sampling / UCB family posteriors appear after Wave 1 Arena completion.</div>';
+    } else {
+      const W = 430, H = Math.max(200, fams.length * 26 + 34), PL = 165, PR = 55, PT = 14, PB = 24;
+      const sorted = fams.slice().sort((a, x) => (x.ucb_score || 0) - (a.ucb_score || 0));
+      const maxU = Math.max(...sorted.map(f => Math.abs(f.ucb_score || f.mean_reward || 1)), 0.001);
+      const sx = v => PL + Math.max(0, Math.min(1, v / maxU)) * (W - PL - PR);
+      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+      sorted.forEach((f, i) => {
+        const y = PT + i * 25;
+        const val = Math.max(0, f.ucb_score != null ? f.ucb_score : (f.mean_reward || 0));
+        svg += `<text x="${PL-6}" y="${y+13}" text-anchor="end" font-size="10.5" fill="#1a1d21">${esc(f.name.slice(0,24))}</text>`;
+        svg += `<rect x="${PL}" y="${y+3}" width="${Math.max(4, sx(val)-PL)}" height="14" rx="3" fill="#006ba4" opacity="0.85"/>`;
+        svg += `<text x="${sx(val)+6}" y="${y+13}" font-size="10" fill="#5b636e">n=${f.pulls || 0} (${fmt(val,4)})</text>`;
+      });
+      svg += `</svg>`;
+      bEl.innerHTML = svg;
+    }
+
+    const subs = (DATA.kaggle_submissions || []).slice();
+    const kEl = document.getElementById("kaggle-chart");
+    const validLb = subs.filter(s => s.public_lb != null);
+    if (!validLb.length) {
+      kEl.innerHTML = '<div class="empty-state">No Kaggle submissions recorded.</div>';
+    } else {
+      const W = 430, H = 230, PL = 54, PR = 20, PT = 22, PB = 42;
+      const allY = validLb.flatMap(s => [s.public_lb, s.cv_rmse].filter(Boolean));
+      const minY = Math.min(...allY) - 0.0015, maxY = Math.max(...allY) + 0.0015;
+      const sx = idx => PL + (idx / Math.max(1, validLb.length - 1)) * (W - PL - PR);
+      const sy = v => H - PB - ((v - minY) / Math.max(1e-6, maxY - minY)) * (H - PT - PB);
+      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+      svg += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${H-PB}" stroke="#cbd5e1"/>`;
+      svg += `<line x1="${PL}" y1="${H-PB}" x2="${W-PR}" y2="${H-PB}" stroke="#cbd5e1"/>`;
+      const lbPath = validLb.map((s, i) => `${sx(i).toFixed(1)},${sy(s.public_lb).toFixed(1)}`).join(" L ");
+      svg += `<path d="M ${lbPath}" fill="none" stroke="#ff800e" stroke-width="2.5"/>`;
+      validLb.forEach((s, i) => {
+        const cx = sx(i), cy = sy(s.public_lb);
+        svg += `<circle cx="${cx}" cy="${cy}" r="4.8" fill="#ff800e" stroke="#fff" stroke-width="1.2" class="pt-hover" data-tip="${esc(s.version + ': LB=' + fmt(s.public_lb,5) + ', CV=' + fmt(s.cv_rmse,5) + (s.rank ? ', Rank #' + s.rank : ''))}" />`;
+        svg += `<text x="${cx}" y="${H-PB+15}" text-anchor="middle" font-size="9.5" fill="#5b636e">${esc(s.version)}</text>`;
+        if (s.cv_rmse != null) {
+          svg += `<circle cx="${cx}" cy="${sy(s.cv_rmse)}" r="3.5" fill="#006ba4" opacity="0.8" />`;
+        }
+      });
+      svg += `<circle cx="${PL+12}" cy="${PT}" r="4" fill="#ff800e"/><text x="${PL+20}" y="${PT+4}" font-size="10" fill="#1a1d21">Public LB</text>`;
+      svg += `<circle cx="${PL+90}" cy="${PT}" r="3.5" fill="#006ba4"/><text x="${PL+98}" y="${PT+4}" font-size="10" fill="#1a1d21">Honest CV</text>`;
+      svg += `</svg>`;
+      kEl.innerHTML = svg;
+      kEl.querySelectorAll(".pt-hover").forEach(el => {
+        el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+        el.addEventListener("mouseleave", hideTip);
+      });
+    }
+  }
+
+  function renderArchaeology() {
+    const a = DATA.residual_archaeology || {};
+    const el = document.getElementById("arch-content");
+    const pockets = a.worst_pockets || [];
+    document.getElementById("arch-summary-label").textContent =
+      `Adversarial AUC: ${a.adv_auc != null ? fmt(a.adv_auc, 4) : 'pending'} · Top 1% MSE share: ${a.top1pct_mse_share != null ? fmt(a.top1pct_mse_share, 1) + '%' : 'pending'}`;
+    if (!pockets.length) {
+      el.innerHTML = '<div class="empty-state">Residual Archaeology pockets populate after the Arena error scan completes.</div>';
+      return;
+    }
+    el.innerHTML = `<table class="data-table"><thead><tr><th>Segment / Feature</th><th>Category Level</th><th>Count</th><th>Mean Residual</th><th>Segment RMSE</th></tr></thead><tbody>` +
+      pockets.map(p => `<tr><td>${esc(p.feature)}</td><td>${esc(p.value)}</td><td>${p.count}</td><td>${fmt(p.mean_resid, 4)}</td><td><b>${fmt(p.rmse, 5)}</b></td></tr>`).join("") +
+      `</tbody></table>`;
+  }
+
+  function renderModelsTable() {
+    const raw = Object.entries(DATA.models || {}).map(([name, m]) => Object.assign({ model: name }, m));
+    const filtered = raw.filter(r => {
+      const isTpu = String(r.device || "").includes("TPU");
+      if (devFilter === "TPU" && !isTpu) return false;
+      if (devFilter === "CPU" && isTpu) return false;
+      if (paretoOnly && !r.is_pareto_diversity && !r.is_pareto_stability) return false;
+      if (searchQ) {
+        const hay = (r.model + " " + (r.family || "") + " " + (r.target_space || "")).toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      return true;
+    });
+    filtered.sort((a, b) => {
+      const av = a[sortCol], bv = b[sortCol];
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (typeof av === "string") return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+      return sortAsc ? (av - bv) : (bv - av);
+    });
+    document.getElementById("models-count-label").textContent = `${filtered.length} shown of ${raw.length} models`;
+    const cols = [
+      ["model", "Model"], ["family", "Family"], ["device", "Device"], ["target_space", "Target Space"],
+      ["cv_rmse", "10F CV"], ["fold_std", "Fold Std"], ["res_corr_vs_best_gbdt", "Res Corr"],
+      ["elo", "ELO"], ["win_rate_pct", "Win %"], ["ensemble_weight", "Weight"], ["runtime_s", "Time(s)"]
+    ];
+    const htmlRows = filtered.map(r => {
+      const parBadge = (r.is_pareto_diversity || r.is_pareto_stability) ? ' <span class="badge badge-pareto">Pareto</span>' : '';
+      const isTpu = String(r.device || "").includes("TPU");
+      return `<tr>
+        <td><b>${esc(r.model)}</b>${parBadge}</td>
+        <td>${esc(r.family)}</td>
+        <td><span class="badge ${isTpu ? 'badge-tpu' : 'badge-cpu'}">${esc(r.device)}</span></td>
+        <td>${esc(r.target_space || 'y_log')}</td>
+        <td><b>${fmt(r.cv_rmse, 5)}</b></td>
+        <td>${fmt(r.fold_std, 5)}</td>
+        <td>${fmt(r.res_corr_vs_best_gbdt, 4)}</td>
+        <td>${r.elo != null ? fmt(r.elo, 0) : '—'}</td>
+        <td>${r.win_rate_pct != null ? fmt(r.win_rate_pct, 1) + '%' : '—'}</td>
+        <td>${r.ensemble_weight != null ? (r.ensemble_weight * 100).toFixed(1) + '%' : '—'}</td>
+        <td>${r.runtime_s != null ? fmt(r.runtime_s, 1) : '—'}</td>
+      </tr>`;
+    }).join("");
+    document.getElementById("models-table-wrap").innerHTML = `<table class="data-table"><thead><tr>` +
+      cols.map(([c, lbl]) => `<th onclick="window.__swarmUI.sortBy('${c}')">${lbl}${sortCol===c?(sortAsc?' ▲':' ▼'):''}</th>`).join("") +
+      `</tr></thead><tbody>${htmlRows || '<tr><td colspan="11">No matching models.</td></tr>'}</tbody></table>`;
+  }
+
+  function renderGallery() {
+    const imgs = [
+      ["./assets/tpu_swarm_arena.png", "TPU v5e-1 + 24-vCPU Swarm & ELO Finalists"],
+      ["./assets/kaggle_live_climb.png", "Live Kaggle Public LB Progression"],
+      ["./assets/residual_archaeology_and_paradigms.png", "Residual Archaeology & 4-Axis Paradigm Lift"],
+      ["./assets/elo_arena_duels.png", "Pairwise ELO Duel Matrix & Regime Mastery"],
+      ["./assets/hill_climb_ensemble.png", "Out-of-Fold Residual Diversity Heatmap"],
+      ["./assets/hill_climb_diagnostics.png", "Price-Decile Diagnostics & Residuals"]
+    ];
+    document.getElementById("live-gallery").innerHTML = imgs.map(([src, cap]) =>
+      `<div class="gallery-item"><img src="${src}" alt="${esc(cap)}" loading="lazy" onerror="this.parentElement.style.display='none'" /><div class="gallery-cap">${esc(cap)}</div></div>`
+    ).join("");
+  }
+
+  function renderAll() {
+    renderKPIs();
+    renderWorkersAndEvents();
+    renderPareto();
+    renderELO();
+    renderEvolution();
+    renderBanditAndKaggle();
+    renderArchaeology();
+    renderModelsTable();
+    renderGallery();
+  }
+
+  async function refreshRemote() {
+    try {
+      const resp = await fetch("./live_status.json?t=" + Date.now(), { cache: "no-store" });
+      if (resp.ok) {
+        DATA = await resp.json();
+        renderAll();
+      }
+    } catch (e) { /* keep embedded fallback */ }
+  }
+
+  function switchTab(tab) {
+    const isLive = tab === "live";
+    document.getElementById("panel-blog").classList.toggle("active", !isLive);
+    document.getElementById("panel-live").classList.toggle("active", isLive);
+    document.getElementById("tab-btn-blog").classList.toggle("active", !isLive);
+    document.getElementById("tab-btn-live").classList.toggle("active", isLive);
+    if (window.location.hash !== "#" + tab) {
+      history.replaceState(null, "", "#" + tab);
+    }
+    if (isLive) renderAll();
+  }
+
+  function toggleAuto(btn) {
+    autoOn = !autoOn;
+    btn.classList.toggle("active", autoOn);
+    btn.textContent = "Auto 30s: " + (autoOn ? "ON" : "OFF");
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    if (autoOn) { autoTimer = setInterval(refreshRemote, 30000); }
+  }
+
+  document.getElementById("model-search").addEventListener("input", function(e) {
+    searchQ = String(e.target.value || "").trim().toLowerCase();
+    renderModelsTable();
+  });
+
+  window.__swarmUI = {
+    switchTab: switchTab,
+    refresh: refreshRemote,
+    toggleAuto: toggleAuto,
+    setParetoMode: function(m) {
+      paretoMode = m;
+      document.getElementById("pareto-mode-div").classList.toggle("active", m === "diversity");
+      document.getElementById("pareto-mode-stab").classList.toggle("active", m === "stability");
+      renderPareto();
+    },
+    setDevFilter: function(d, btn) {
+      devFilter = d;
+      document.querySelectorAll("[data-dev]").forEach(b => b.classList.toggle("active", b === btn));
+      renderModelsTable();
+    },
+    toggleParetoOnly: function(btn) {
+      paretoOnly = !paretoOnly;
+      btn.classList.toggle("active", paretoOnly);
+      renderModelsTable();
+    },
+    sortBy: function(c) {
+      if (sortCol === c) sortAsc = !sortAsc;
+      else { sortCol = c; sortAsc = (c === "cv_rmse" || c === "fold_std" || c === "res_corr_vs_best_gbdt" || c === "runtime_s"); }
+      renderModelsTable();
+    }
+  };
+
+  window.addEventListener("hashchange", function() {
+    switchTab(window.location.hash === "#live" ? "live" : "blog");
+  });
+
+  renderAll();
+  switchTab(window.location.hash === "#live" ? "live" : "blog");
+  autoTimer = setInterval(refreshRemote, 30000);
+})();
+</script>
 </body>
 </html>
