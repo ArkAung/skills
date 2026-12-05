@@ -14,8 +14,12 @@ Provides general-purpose, leak-free building blocks across orthogonal modeling a
 
 import numpy as np
 import pandas as pd
-from sklearn.linear_model import Ridge
+from sklearn.gaussian_process import GaussianProcessRegressor
+from sklearn.gaussian_process.kernels import ConstantKernel, DotProduct, Matern, WhiteKernel
+from sklearn.linear_model import HuberRegressor, Ridge
 from sklearn.model_selection import KFold
+from sklearn.neighbors import NearestNeighbors
+from sklearn.preprocessing import RobustScaler
 
 
 def compute_cauchy_irls_weights(
@@ -209,5 +213,146 @@ def tune_soft_tail_guard_oof(
     g_oof[va] = soft_tail_guard(raw_oof[va], anchor_oof[va], max_dev=best_d)
     g_te += soft_tail_guard(raw_test, anchor_test, max_dev=best_d) / len(uniq)
   return g_oof, g_te, chosen
+
+
+class HedonicIndexDecomposer:
+  """Structural Huber prior h(X_struct) with strict in-fold quantile-IQR clipping."""
+
+  def __init__(self, alpha: float = 0.05, epsilon: float = 1.35, iqr_pad: float = 1.5, max_iter: int = 1000):
+    self.alpha = float(alpha)
+    self.epsilon = float(epsilon)
+    self.iqr_pad = float(iqr_pad)
+    self.max_iter = int(max_iter)
+    self.scaler = None
+    self.reg = None
+    self.lo_b = None
+    self.hi_b = None
+
+  def _clip_struct(self, X: np.ndarray) -> np.ndarray:
+    arr = np.asarray(X, dtype=float)
+    return np.clip(arr, self.lo_b, self.hi_b)
+
+  def fit(self, X_struct_tr: np.ndarray, y_tr: np.ndarray) -> "HedonicIndexDecomposer":
+    arr = np.asarray(X_struct_tr, dtype=float)
+    q25, q75 = np.percentile(arr, [25, 75], axis=0)
+    iqr = np.maximum(q75 - q25, 1e-3)
+    self.lo_b = np.min(arr, axis=0) - self.iqr_pad * iqr
+    self.hi_b = np.max(arr, axis=0) + self.iqr_pad * iqr
+    Xc = self._clip_struct(arr)
+    self.scaler = RobustScaler()
+    Xs = np.clip(self.scaler.fit_transform(Xc), -6.0, 6.0)
+    self.reg = HuberRegressor(alpha=self.alpha, epsilon=self.epsilon, max_iter=self.max_iter)
+    self.reg.fit(Xs, np.asarray(y_tr, dtype=float))
+    return self
+
+  def predict_base(self, X_struct: np.ndarray) -> np.ndarray:
+    Xs = np.clip(self.scaler.transform(self._clip_struct(X_struct)), -6.0, 6.0)
+    return self.reg.predict(Xs)
+
+  def residuals(self, X_struct_tr: np.ndarray, y_tr: np.ndarray) -> np.ndarray:
+    return np.asarray(y_tr, dtype=float) - self.predict_base(X_struct_tr)
+
+  def reconstruct(self, X_struct: np.ndarray, pred_resid: np.ndarray) -> np.ndarray:
+    return self.predict_base(X_struct) + np.asarray(pred_resid, dtype=float)
+
+
+class LocalCompAppraiser:
+  """Shrinkage-regularized Nadaraya-Watson comparable-sales kernel on appraisal coordinates."""
+
+  def __init__(self, n_neighbors: int = 18, bandwidth: float = 2.2, shrinkage_tau: float = 1.5):
+    self.n_neighbors = int(n_neighbors)
+    self.bandwidth = float(bandwidth)
+    self.shrinkage_tau = float(shrinkage_tau)
+    self.scaler = None
+    self.col_weights = None
+    self.nn = None
+    self.r_tr = None
+
+  def fit(self, X_comp_tr: np.ndarray, resid_tr: np.ndarray, col_weights: np.ndarray | None = None) -> "LocalCompAppraiser":
+    arr = np.asarray(X_comp_tr, dtype=float)
+    self.scaler = RobustScaler()
+    Xs = np.clip(self.scaler.fit_transform(arr), -6.0, 6.0)
+    if col_weights is not None:
+      self.col_weights = np.asarray(col_weights, dtype=float)
+      Xs = Xs * self.col_weights
+    else:
+      self.col_weights = None
+    k = min(self.n_neighbors + 1, len(Xs))
+    self.nn = NearestNeighbors(n_neighbors=k, metric="euclidean")
+    self.nn.fit(Xs)
+    self.r_tr = np.asarray(resid_tr, dtype=float).copy()
+    return self
+
+  def _weighted_adj(self, Xs: np.ndarray, drop_self: bool = False) -> np.ndarray:
+    dists, idxs = self.nn.kneighbors(Xs)
+    if drop_self:
+      dists, idxs = dists[:, 1:], idxs[:, 1:]
+    else:
+      dists, idxs = dists[:, :self.n_neighbors], idxs[:, :self.n_neighbors]
+    kern = np.exp(-0.5 * (dists / max(self.bandwidth, 1e-4)) ** 2)
+    denom = np.sum(kern, axis=1) + self.shrinkage_tau
+    return np.sum(kern * self.r_tr[idxs], axis=1) / denom
+
+  def predict_delta(self, X_comp: np.ndarray, is_train_exact: bool = False) -> np.ndarray:
+    Xs = np.clip(self.scaler.transform(np.asarray(X_comp, dtype=float)), -6.0, 6.0)
+    if self.col_weights is not None:
+      Xs = Xs * self.col_weights
+    return self._weighted_adj(Xs, drop_self=is_train_exact)
+
+
+def fit_predict_gpr_oof(
+    X_folds_data: list[tuple[np.ndarray, np.ndarray, np.ndarray]],
+    y_tr_list: list[np.ndarray],
+    folds: np.ndarray,
+    base_folds: list[tuple[np.ndarray, np.ndarray, np.ndarray]] | None = None,
+    clean_masks_list: list[np.ndarray] | None = None,
+    noise_level: float = 0.015,
+    length_scale: float = 6.0,
+    seed: int = 42,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+  """Leak-free K-fold Cholesky GaussianProcessRegressor returning mean and epistemic std."""
+  uniq = np.unique(folds)
+  n_tr = len(folds)
+  n_te = len(X_folds_data[0][2])
+  oof_mu = np.zeros(n_tr, dtype=float)
+  oof_sd = np.zeros(n_tr, dtype=float)
+  te_mu = np.zeros(n_te, dtype=float)
+  te_sd = np.zeros(n_te, dtype=float)
+
+  for idx_f, f in enumerate(uniq):
+    va = folds == f
+    Xtr, Xva, Xte = X_folds_data[idx_f]
+    y_f = np.asarray(y_tr_list[idx_f], dtype=float)
+    if clean_masks_list is not None:
+      cm = clean_masks_list[idx_f]
+      Xtr_fit, y_fit = Xtr[cm], y_f[cm]
+    else:
+      Xtr_fit, y_fit = Xtr, y_f
+
+    kernel = (
+        ConstantKernel(1.0, constant_value_bounds=(1e-2, 10.0))
+        * Matern(length_scale=length_scale, length_scale_bounds=(0.5, 50.0), nu=1.5)
+        + DotProduct(sigma_0=1.0, sigma_0_bounds=(1e-2, 10.0))
+        + WhiteKernel(noise_level=noise_level, noise_level_bounds=(1e-4, 0.2))
+    )
+    gpr = GaussianProcessRegressor(
+        kernel=kernel,
+        n_restarts_optimizer=0,
+        normalize_y=True,
+        random_state=seed + int(f),
+    )
+    gpr.fit(Xtr_fit, y_fit)
+    mu_v, sd_v = gpr.predict(Xva, return_std=True)
+    mu_t, sd_t = gpr.predict(Xte, return_std=True)
+    if base_folds is not None:
+      _, b_va, b_te = base_folds[idx_f]
+      mu_v = b_va + mu_v
+      mu_t = b_te + mu_t
+    oof_mu[va] = mu_v
+    oof_sd[va] = sd_v
+    te_mu += mu_t / len(uniq)
+    te_sd += sd_t / len(uniq)
+  return oof_mu, te_mu, oof_sd, te_sd
+
 
 
