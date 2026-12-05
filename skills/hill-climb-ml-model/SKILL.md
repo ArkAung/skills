@@ -27,17 +27,25 @@ the frontier. Every iteration follows a strict scientific loop:
   PyTorch **Tabular ResNet with Periodic/Fourier Numerical Embeddings (PLR)**
   (Gorishniy et al.) with automatic CUDA AMP mixed precision or CPU fallback.
 - [scripts/ensemble_climb.py](./scripts/ensemble_climb.py) — CLI & library for
-  **nested-CV validated Caruana Forward Greedy Hill-Climbing** and **SLSQP
-  Convex Optimal Blending** over cached OOF `.npy` predictions.
+  **nested-CV validated Caruana Forward Greedy Hill-Climbing**, **SLSQP Convex
+  Optimal Blending**, and **L2-Shrunk Non-Negative Simplex Blending
+  (`slsqp_l2`)** over cached OOF `.npy` predictions, with automatic diverged-model
+  filtering (`healthy_model_mask`).
 - [scripts/genetic_breed.py](./scripts/genetic_breed.py) — **Nested-CV
   Multi-Paradigm Genetic Algorithm Model-Combo Breeder** evolving 6 distinct
   combination paradigms (`Arithmetic`, `Power-Mean`, `Transform-Space Hybrid`,
   `Trimmed Consensus`, `Regime-Gated Dual`, and `Uncertainty-Gated
-  Disagreement`) with optional `--huber-fitness` for outlier-robust regression.
+  Disagreement`) with optional `--huber-fitness` and automatic diverged-model
+  guarding.
 - [scripts/elo_arena.py](./scripts/elo_arena.py) — **Vectorized ELO-Style Model
   Duel Arena** (exact analytical-gradient Bradley-Terry MLE + 80-bootstrap 95%
   CIs) running 200–300 head-to-head metric-exact duels per pair across all
   models, hybrids, stackers, and evolved combos to float the true #1 champion.
+- [scripts/oof_diagnostics.py](./scripts/oof_diagnostics.py) — **CV-to-Test
+  Calibration, Extrapolation & Data-Integrity Auditor** (`audit_train_test_features`,
+  `audit_predictions`) that catches test-only missing columns, out-of-range test
+  typos, variance inflation (`std(test_pred) > std(y_train)`), diverged models,
+  and linear-vs-tree tail extrapolation gaps without ever peeking at test labels.
 
 ## Core Scientific & Engineering Guardrails
 
@@ -69,19 +77,42 @@ the frontier. Every iteration follows a strict scientific loop:
      training rows so downstream trees never overfit in-fold targets.
    - Precompute and cache the champion fold feature matrices once before Round
      1 so 15+ diverse architectures train rapidly on identical leak-free splits.
-5. **Battle-tested CPU / GPU speed & numerical tricks**:
+5. **Battle-tested CPU / GPU speed, numerical stability & CV-to-LB generalization tricks**:
    - Detect GPU (`nvidia-smi`, `torch.cuda.is_available()`) vs. CPU up front.
      Use CUDA for XGBoost (`device="cuda"`), CatBoost (`task_type="GPU"`),
      `scripts/tabular_resnet_plr.py` (AMP), and `cuML`.
+   - **Zero outer-fold early-stopping leakage**: Never pass the outer validation
+     fold `(Xva, y_va)` into `eval_set` when generating Level-2 stacker inputs.
+     Use fixed well-regularized iteration budgets or a strictly inner train/val
+     split (e.g., 88/12 inside `X_tr`) so OOF predictions stay honest and
+     stackers cannot amplify early-stopping noise.
    - **Fast CPU CatBoost**: On CPU with 20+ categorical columns, passing raw
      string categoricals triggers slow 4-way CTR hashing. Fit CatBoost on the
-     fold-safe `PowerTransformer + RobustScaler + OneHotEncoder` matrix for a
-     10–15× speedup with top accuracy.
-   - **Target-Centered LightGBM DART**: Always center continuous targets
-     (`y - y_mean`) and set `xgboost_dart_mode=True` for `boosting_type="dart"`
-     so dropout scaling never under-predicts the target intercept.
-   - **Sanity-filter diverged contenders** before feeding Level-2 stackers,
-     genetic breeding, or the ELO Arena.
+     fold-safe numeric + one-hot matrix for a 10–15x speedup with top accuracy.
+   - **Target-Centered DART & XGBoost PseudoHuber**: Always center continuous
+     targets (`y - y_mean`) and set `xgboost_dart_mode=True` for
+     `boosting_type="dart"`, and center (`y - y_mean`, `base_score=0.0`) for
+     `XGBRegressor(objective="reg:pseudohubererror")` so tiny initial Hessians
+     on non-zero-mean targets never blow up Newton steps.
+   - **Safe Linear/Kernel/NN Preprocessing**: Run `audit_train_test_features()`
+     from `scripts/oof_diagnostics.py` first. Never impute missing year columns
+     with `0.0` (which creates 2,000-year clipping outliers), fix impossible
+     data-entry typos (e.g., future years), preserve rare high-signal categories
+     instead of aggressive `min_frequency` OHE pruning, and use `boxcox1p(0.15)`
+     plus `IQR > 1e-6` scaling fallback instead of blind `RobustScaler` on
+     zero-IQR sparse columns.
+   - **Non-Negative Convex Meta-Learners & Multi-Regime Tail Safety**: On
+     collinear OOF pools (`r > 0.98`), prefer strictly non-negative convex
+     (`caruana`, `slsqp`, `slsqp_l2`) and Huber-fitness GA meta-learners over
+     unconstrained +/- linear stackers (`BayesianRidge`), which can inflate test
+     variance (`std(test_pred) > std(y_train)`). Run `audit_predictions()` from
+     `scripts/oof_diagnostics.py` before final submission; when linear/kernel
+     models extrapolate far above bounded tree models on out-of-range test rows,
+     bridge an all-rows Huber/tree-heavy model (zero outlier deletion) with the
+     clean-rows GA/linear champion in a Multi-Regime Portfolio.
+   - **Automatic diverged-model guarding**: `scripts/ensemble_climb.py` and
+     `scripts/genetic_breed.py` automatically mask out non-finite or diverged
+     base contenders before optimization.
 6. **Live Notebook Progress Updates**:
    - Add a Markdown status board cell at the start of the notebook section and
      update it live after major phases so the user can follow progress in real

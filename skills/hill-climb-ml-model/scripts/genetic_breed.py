@@ -51,19 +51,48 @@ def huber_loss(y_true: np.ndarray, y_pred: np.ndarray, delta: float = 0.12) -> f
   return float(np.mean(np.where(r <= delta, 0.5 * r * r, delta * (r - 0.5 * delta))))
 
 
+def _healthy_mask(P: np.ndarray, y_true: np.ndarray, metric: str, max_loss_ratio: float = 2.5) -> np.ndarray:
+  """Filter out diverged/non-finite base models before GA seeding & disagreement stats."""
+  n_models = P.shape[1]
+  losses = np.array([
+      metric_loss(y_true, P[:, i], metric) if np.all(np.isfinite(P[:, i])) else np.inf
+      for i in range(n_models)
+  ])
+  finite = np.isfinite(losses) & (losses < 1e9)
+  if not np.any(finite):
+    return np.ones(n_models, dtype=bool)
+  if metric == "auc":
+    mask = finite & (losses < -0.50)
+  else:
+    med = float(np.median(losses[finite]))
+    const_loss = metric_loss(y_true, np.full_like(y_true, float(np.mean(y_true)), dtype=float), metric)
+    mask = finite & (losses <= max(max_loss_ratio * med, 1.5 * const_loss))
+  if not np.any(mask):
+    mask = np.zeros(n_models, dtype=bool)
+    mask[int(np.argmin(losses))] = True
+  return mask
+
+
 def _slsqp_seed(P: np.ndarray, y_true: np.ndarray, metric: str) -> np.ndarray:
   m = P.shape[1]
-  w0 = np.ones(m) / m
+  mask = _healthy_mask(P, y_true, metric)
+  idx = np.where(mask)[0]
+  Ph = P[:, idx]
+  k = Ph.shape[1]
+  w0 = np.ones(k) / k
   res = minimize(
-      lambda w: metric_loss(y_true, P @ w, metric),
+      lambda w: metric_loss(y_true, Ph @ w, metric),
       w0,
       method="SLSQP",
-      bounds=[(0.0, 1.0)] * m,
+      bounds=[(0.0, 1.0)] * k,
       constraints={"type": "eq", "fun": lambda w: np.sum(w) - 1.0},
       options={"ftol": 1e-9, "maxiter": 300},
   )
-  w = np.clip(res.x, 0.0, 1.0)
-  return w / max(w.sum(), 1e-12)
+  wh = np.clip(res.x, 0.0, 1.0)
+  wh = wh / max(wh.sum(), 1e-12)
+  w_full = np.zeros(m, dtype=float)
+  w_full[idx] = wh
+  return w_full
 
 
 def eval_genome(
@@ -265,26 +294,30 @@ def nested_cv_evolve(
 ):
   """Run Genetic Algorithm strictly inside nested K-fold CV and return (nested_oof, test_pred, fold_paradigms)."""
   is_prob = metric in ("logloss", "auc")
-  d_idx = list(range(P_oof.shape[1]))
-  cons_oof = np.median(P_oof, axis=1)
-  cons_test = np.median(P_test, axis=1) if P_test is not None else None
+  healthy = _healthy_mask(P_oof, y_true, metric)
+  P_oof_h = P_oof[:, healthy]
+  P_test_h = P_test[:, healthy] if P_test is not None else None
+
+  d_idx = list(range(P_oof_h.shape[1]))
+  cons_oof = np.median(P_oof_h, axis=1)
+  cons_test = np.median(P_test_h, axis=1) if P_test_h is not None else None
 
   nested_oof = np.zeros_like(y_true, dtype=float)
   uniq_folds = np.unique(folds)
-  test_pred = np.zeros(len(P_test), dtype=float) if P_test is not None else None
+  test_pred = np.zeros(len(P_test_h), dtype=float) if P_test_h is not None else None
   fold_modes = []
 
   for f in uniq_folds:
     tr, va = folds != f, folds == f
     g_f, _, _ = evolve_combos(
-        P_oof[tr], y_true[tr], allowed_modes=allowed_modes, metric=metric,
+        P_oof_h[tr], y_true[tr], allowed_modes=allowed_modes, metric=metric,
         use_huber_fitness=use_huber_fitness, huber_delta=huber_delta,
         disagree_idx=d_idx, n_gen=n_gen, pop_size=pop_size, seed=seed + int(f),
     )
     fold_modes.append(PARADIGM_NAMES[g_f["mode"]])
-    nested_oof[va] = eval_genome(g_f, P_oof[va], d_idx, cons_oof[va], is_prob=is_prob)
-    if P_test is not None:
-      test_pred += eval_genome(g_f, P_test, d_idx, cons_test, is_prob=is_prob) / len(uniq_folds)
+    nested_oof[va] = eval_genome(g_f, P_oof_h[va], d_idx, cons_oof[va], is_prob=is_prob)
+    if P_test_h is not None:
+      test_pred += eval_genome(g_f, P_test_h, d_idx, cons_test, is_prob=is_prob) / len(uniq_folds)
 
   return nested_oof, test_pred, fold_modes
 
