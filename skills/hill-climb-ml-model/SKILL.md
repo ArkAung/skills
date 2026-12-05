@@ -28,6 +28,11 @@ far as the signal allows. Every iteration follows a strict scientific loop:
 - [scripts/ensemble_climb.py](./scripts/ensemble_climb.py) — CLI & library for
   **nested-CV validated Caruana Forward Greedy Hill-Climbing** and **SLSQP
   Convex Optimal Blending** over cached OOF `.npy` predictions.
+- [scripts/elo_arena.py](./scripts/elo_arena.py) — **ELO-Style Model Duel
+  Arena** running a full round-robin tournament of metric-exact head-to-head
+  duels across all contenders, stackers, and ensembles to produce
+  order-invariant Bradley-Terry ELO ratings, 95% bootstrap CIs, pairwise win
+  matrices, and Arena Tiers.
 
 ## Core Scientific Guardrails
 
@@ -110,18 +115,28 @@ for every distinct inductive bias:
    inside each fold (using inner-OOF predictions for training rows), then train
    a regularized shallow GBDT strictly on its residuals.
 
-### Phase 4–5: Nested-CV Hill-Climbing Ensembling & Post-Processing
-1. **Nested-CV Ensembling** (prevents meta-overfitting):
-   Run [scripts/ensemble_climb.py](./scripts/ensemble_climb.py) to compare
-   **Caruana Forward Greedy Hill-Climbing** vs. **SLSQP Convex Optimal Blend**
-   strictly via nested CV across all cached OOF models.
-2. **Nested-CV Post-Processing**:
+### Phase 4–5: Nested-CV Hill-Climbing Ensembling, ELO Model Duel Arena & Post-Processing
+1. **Nested-CV Ensembling & Stacking** (prevents meta-overfitting):
+   - Sanity-filter any diverged experimental contenders (e.g., uncalibrated
+     DART runs) before feeding Level-2 stackers.
+   - Run [scripts/ensemble_climb.py](./scripts/ensemble_climb.py) to compare
+     **Caruana Forward Greedy Hill-Climbing** vs. **SLSQP Convex Optimal Blend**
+     strictly via nested CV across all cached OOF models.
+   - Also pit Level-2 stackers (`Ridge`, `Huber`, `BayesianRidge`) and a
+     **Regime-Gated Specialist Ensemble** (separate smoothly gated blend weights
+     for low/mid vs. high target regimes, fit inside nested CV).
+2. **ELO-Style Model Duel Arena** (floats the true champion):
+   - Run [scripts/elo_arena.py](./scripts/elo_arena.py) across every contender,
+     hybrid, stacker, and ensemble (200–300 head-to-head metric-exact duels per
+     pair) to produce Bradley-Terry ELO ratings with 95% bootstrap CIs,
+     pairwise win probability matrices, and price/target-regime breakdowns.
+3. **Nested-CV Post-Processing**:
    Test linear slope/bias recalibration, valid domain bound clipping, or
    isotonic/threshold tuning strictly via nested OOF CV—keep only if nested
    OOF CV improves.
-3. **Single Final Holdout Evaluation**:
-   Evaluate the winning champion once on the untouched holdout test set and
-   compare final OOF CV vs. Test to verify zero overfitting.
+4. **Single Final Holdout Evaluation**:
+   Evaluate the #1 ELO Grand Champion once on the untouched holdout test set
+   and compare final OOF CV vs. Test to verify zero overfitting.
 
 ## Researcher Visualizations in the Notebook
 
@@ -132,18 +147,26 @@ units & thousands separators, font sizes `>= 12`, hidden top/right spines,
 saved at `dpi=200` to `/content/figures/`, and **visually inspected** via
 `read_file` before replying):
 
-1. **Experiment Ledger Table**: Formatted `/content/hill_climb_log.csv` +
+1. **Experiment Ledger & ELO Leaderboard Tables**: Formatted
+   `/content/hill_climb_log.csv` + `/content/elo_arena_leaderboard.csv` +
    untouched holdout comparison.
 2. **Chart 1 — Hill-Climbing Trajectory**
    (`/content/figures/hill_climb_trajectory.png`): Monotonic `KEEP` step
    envelope vs. `REVERT` attempts, annotated breakthroughs, and dashed final
    untouched test score line.
-3. **Chart 2 — Model Diversity & Ensemble Lift**
+3. **Chart 2 — ELO Model Duel Arena Leaderboard & 95% CI**
+   (`/content/figures/elo_arena_leaderboard.png`): Horizontal Bradley-Terry ELO
+   ranking with 95% bootstrap CI error bars, colored by architecture family,
+   showing win rate % and OOF score as the Grand Champion floats to #1.
+4. **Chart 3 — Head-to-Head Model Duel Matrix & Regime Mastery**
+   (`/content/figures/elo_arena_duels.png`): Pairwise win-rate heatmap
+   `P(Row beats Col)` across top Arena finalists + performance by target regime.
+5. **Chart 4 — Model Diversity & Ensemble Lift**
    (`/content/figures/hill_climb_ensemble.png`): OOF residual correlation
-   heatmap + individual family scores vs. final ensemble & blend weights.
-4. **Chart 3 — Baseline vs. Final Champion Error Anatomy**
+   heatmap + multi-family ensemble weights & lift over best single model.
+6. **Chart 5 — Baseline → Best Single → Grand Champion Diagnostics**
    (`/content/figures/hill_climb_diagnostics.png`): Actual vs. predicted fit,
-   error reduction by target decile, and absolute error compression.
+   error compression across target deciles, and absolute error distribution.
 
 ## Verification Checklist
 1. Confirm `/content/hill_climb_log.csv`, `/content/hill_climb_notes.md`,

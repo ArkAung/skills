@@ -7,7 +7,7 @@ Reusable Antigravity (`agy`) skills—complete with executable helper scripts—
 | Skill | Bundled Scripts | Summary | Direct GitHub Skill URL |
 | :--- | :--- | :--- | :--- |
 | **`ml-model-bench`** | `scripts/detect_env.py`, `scripts/pareto_utils.py` | Hardware-aware (CPU & GPU) tabular ML benchmark across all major model families with accuracy, compute time, latency, memory, cloud cost, Pareto frontier, and a 3-chart publication visualization suite. | `https://github.com/ArkAung/skills/tree/main/skills/ml-model-bench` |
-| **`hill-climb-ml-model`** | `scripts/cv_and_ledger.py`, `scripts/tabular_resnet_plr.py`, `scripts/ensemble_climb.py` | Iterative ML researcher mode: locked CV, dual-criterion `KEEP`/`REVERT` ledger, inner-OOF leak-free feature research, diverse models (GBDTs + Linear/Kernel + PyTorch Tabular ResNet-PLR + Residual Hybrids), nested-CV Caruana/SLSQP hill-climbing ensembles, and diagnostic charts. | `https://github.com/ArkAung/skills/tree/main/skills/hill-climb-ml-model` |
+| **`hill-climb-ml-model`** | `scripts/cv_and_ledger.py`, `scripts/tabular_resnet_plr.py`, `scripts/ensemble_climb.py`, `scripts/elo_arena.py` | Iterative ML researcher mode: locked CV, dual-criterion `KEEP`/`REVERT` ledger, inner-OOF leak-free feature research, diverse models (GBDTs + CatBoost + Linear/Kernel + PyTorch Tabular ResNet-PLR + Residual Hybrids), nested-CV Caruana/SLSQP/Regime-Gated ensembles, **ELO-Style Model Duel Arena**, and diagnostic charts. | `https://github.com/ArkAung/skills/tree/main/skills/hill-climb-ml-model` |
 
 ## Installation
 
