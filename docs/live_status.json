@@ -1,8 +1,8 @@
 {
   "meta": {
-    "updated_at_utc": "2026-12-05T21:23:12Z",
+    "updated_at_utc": "2026-12-05T21:27:46Z",
     "cycle": "cycle6",
-    "phase": "wave2_cpu_plus_wave1_tpu",
+    "phase": "wave1_tpu_and_wave2_cpu",
     "status": "running",
     "accelerator": "Colab TPU v5e-1 + 24-vCPU",
     "best_cv_rmse": 0.110402,
@@ -30,27 +30,27 @@
       "name": "Wave 1 TPU Swarm",
       "device": "TPU v5e-1 (JAX)",
       "state": "running",
-      "current_step": "Completed TPU_DiffLOO_ARD_All",
-      "done": 1,
+      "current_step": "Resumed TPU_RobustCauchyLOO_ARD",
+      "done": 5,
       "total": 13,
-      "started_at": "2026-12-05T21:18:31Z",
-      "started_epoch": 1796505511.5305545,
-      "updated_at": "2026-12-05T21:21:04Z",
-      "elapsed_s": 152.8,
-      "last_metric": "TPU_DiffLOO_ARD_All=0.11923"
+      "started_at": "2026-12-05T21:27:13Z",
+      "started_epoch": 1796506033.2280316,
+      "updated_at": "2026-12-05T21:27:13Z",
+      "elapsed_s": 0.2,
+      "last_metric": "TPU_RobustCauchyLOO_ARD=0.11529"
     },
     "cpu_cycle6": {
       "name": "Wave 2 CPU Semi-Sup + 3x10",
       "device": "24-vCPU",
       "state": "running",
-      "current_step": "Completed XGB_NoTE_Depth4_5seed",
-      "done": 2,
+      "current_step": "Completed CB_RareRegime_Huber_5seed",
+      "done": 6,
       "total": 8,
       "started_at": "2026-12-05T21:19:49Z",
       "started_epoch": 1796505589.6351454,
-      "updated_at": "2026-12-05T21:21:44Z",
-      "elapsed_s": 114.5,
-      "last_metric": "XGB_NoTE_Depth4_5seed=0.12133"
+      "updated_at": "2026-12-05T21:25:03Z",
+      "elapsed_s": 313.7,
+      "last_metric": "CB_RareRegime_Huber_5seed=0.11351"
     }
   },
   "models": {
@@ -588,7 +588,7 @@
       "cv_rmse": 0.119228,
       "fold_std": 0.0168,
       "res_corr_vs_best_gbdt": null,
-      "runtime_s": 152.7,
+      "runtime_s": 0.0,
       "cycle": "cycle5",
       "elo": null,
       "elo_ci_lo": null,
@@ -606,6 +606,142 @@
       "fold_std": 0.021478,
       "res_corr_vs_best_gbdt": null,
       "runtime_s": 80.44,
+      "cycle": "cycle6",
+      "elo": null,
+      "elo_ci_lo": null,
+      "elo_ci_hi": null,
+      "win_rate_pct": null,
+      "ensemble_weight": null,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "SemiSup_Distill_CatBoost": {
+      "family": "Semi-Supervised Distill",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.112883,
+      "fold_std": 0.01719,
+      "res_corr_vs_best_gbdt": null,
+      "runtime_s": 109.41,
+      "cycle": "cycle6",
+      "elo": null,
+      "elo_ci_lo": null,
+      "elo_ci_hi": null,
+      "win_rate_pct": null,
+      "ensemble_weight": null,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "SemiSup_Distill_LGB_NoTE": {
+      "family": "Semi-Supervised Distill",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.123915,
+      "fold_std": 0.022244,
+      "res_corr_vs_best_gbdt": null,
+      "runtime_s": 109.43,
+      "cycle": "cycle6",
+      "elo": null,
+      "elo_ci_lo": null,
+      "elo_ci_hi": null,
+      "win_rate_pct": null,
+      "ensemble_weight": null,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_SemiSup_SplineLasso": {
+      "family": "Tail-Guarded Smooth/Kernel",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.111428,
+      "fold_std": 0.017845,
+      "res_corr_vs_best_gbdt": null,
+      "runtime_s": 109.47,
+      "cycle": "cycle6",
+      "elo": null,
+      "elo_ci_lo": null,
+      "elo_ci_hi": null,
+      "win_rate_pct": null,
+      "ensemble_weight": null,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_TPU_DiffLOO_ARD_FC": {
+      "family": "TPU ARD/Spectral Kernel",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.118051,
+      "fold_std": 0.019058,
+      "res_corr_vs_best_gbdt": null,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "elo": null,
+      "elo_ci_lo": null,
+      "elo_ci_hi": null,
+      "win_rate_pct": null,
+      "ensemble_weight": null,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_TPU_PPSF_DiffLOO_ARD": {
+      "family": "TPU ARD/Spectral Kernel",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "log(Price/EffSF)",
+      "cv_rmse": 0.11621,
+      "fold_std": 0.019739,
+      "res_corr_vs_best_gbdt": null,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "elo": null,
+      "elo_ci_lo": null,
+      "elo_ci_hi": null,
+      "win_rate_pct": null,
+      "ensemble_weight": null,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_TPU_Elast_DiffLOO_ARD": {
+      "family": "TPU ARD/Spectral Kernel",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "y_elast (beta~0.705)",
+      "cv_rmse": 0.116148,
+      "fold_std": 0.018887,
+      "res_corr_vs_best_gbdt": null,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "elo": null,
+      "elo_ci_lo": null,
+      "elo_ci_hi": null,
+      "win_rate_pct": null,
+      "ensemble_weight": null,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "TPU_RobustCauchyLOO_ARD": {
+      "family": "TPU ARD/Spectral Kernel",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.115289,
+      "fold_std": 0.018784,
+      "res_corr_vs_best_gbdt": null,
+      "runtime_s": 0.0,
+      "cycle": "cycle5",
+      "elo": null,
+      "elo_ci_lo": null,
+      "elo_ci_hi": null,
+      "win_rate_pct": null,
+      "ensemble_weight": null,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "CB_RareRegime_Huber_5seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "Huber log1p(Price)",
+      "cv_rmse": 0.113505,
+      "fold_std": 0.020412,
+      "res_corr_vs_best_gbdt": null,
+      "runtime_s": 89.67,
       "cycle": "cycle6",
       "elo": null,
       "elo_ci_lo": null,
@@ -641,6 +777,14 @@
         "device": "24-vCPU",
         "cv_rmse": 0.11217,
         "fold_std": 0.017661,
+        "elo": null
+      },
+      {
+        "model": "SemiSup_Distill_CatBoost",
+        "family": "Semi-Supervised Distill",
+        "device": "24-vCPU",
+        "cv_rmse": 0.112883,
+        "fold_std": 0.01719,
         "elo": null
       },
       {
@@ -819,6 +963,60 @@
       "device": "24-vCPU",
       "message": "XGB_NoTE_Depth4_5seed (XGBoost): 10F CV=0.12133 std=0.02148",
       "formatted": "[2026-12-05T21:21:44Z] [24-vCPU] XGB_NoTE_Depth4_5seed (XGBoost): 10F CV=0.12133 std=0.02148"
+    },
+    {
+      "timestamp_utc": "2026-12-05T21:23:33Z",
+      "device": "24-vCPU",
+      "message": "SemiSup_Distill_CatBoost (Semi-Supervised Distill): 10F CV=0.11288 std=0.01719",
+      "formatted": "[2026-12-05T21:23:33Z] [24-vCPU] SemiSup_Distill_CatBoost (Semi-Supervised Distill): 10F CV=0.11288 std=0.01719"
+    },
+    {
+      "timestamp_utc": "2026-12-05T21:23:33Z",
+      "device": "24-vCPU",
+      "message": "SemiSup_Distill_LGB_NoTE (Semi-Supervised Distill): 10F CV=0.12391 std=0.02224",
+      "formatted": "[2026-12-05T21:23:33Z] [24-vCPU] SemiSup_Distill_LGB_NoTE (Semi-Supervised Distill): 10F CV=0.12391 std=0.02224"
+    },
+    {
+      "timestamp_utc": "2026-12-05T21:23:33Z",
+      "device": "24-vCPU",
+      "message": "Guard_SemiSup_SplineLasso (Tail-Guarded Smooth/Kernel): 10F CV=0.11143 std=0.01784",
+      "formatted": "[2026-12-05T21:23:33Z] [24-vCPU] Guard_SemiSup_SplineLasso (Tail-Guarded Smooth/Kernel): 10F CV=0.11143 std=0.01784"
+    },
+    {
+      "timestamp_utc": "2026-12-05T21:24:44Z",
+      "device": "TPU v5e-1 (JAX)",
+      "message": "Guard_TPU_DiffLOO_ARD_FC (TPU ARD/Spectral Kernel): 10F CV=0.11805 std=0.01906",
+      "formatted": "[2026-12-05T21:24:44Z] [TPU v5e-1 (JAX)] Guard_TPU_DiffLOO_ARD_FC (TPU ARD/Spectral Kernel): 10F CV=0.11805 std=0.01906"
+    },
+    {
+      "timestamp_utc": "2026-12-05T21:24:46Z",
+      "device": "TPU v5e-1 (JAX)",
+      "message": "Guard_TPU_PPSF_DiffLOO_ARD (TPU ARD/Spectral Kernel): 10F CV=0.11621 std=0.01974",
+      "formatted": "[2026-12-05T21:24:46Z] [TPU v5e-1 (JAX)] Guard_TPU_PPSF_DiffLOO_ARD (TPU ARD/Spectral Kernel): 10F CV=0.11621 std=0.01974"
+    },
+    {
+      "timestamp_utc": "2026-12-05T21:24:48Z",
+      "device": "TPU v5e-1 (JAX)",
+      "message": "Guard_TPU_Elast_DiffLOO_ARD (TPU ARD/Spectral Kernel): 10F CV=0.11615 std=0.01889",
+      "formatted": "[2026-12-05T21:24:48Z] [TPU v5e-1 (JAX)] Guard_TPU_Elast_DiffLOO_ARD (TPU ARD/Spectral Kernel): 10F CV=0.11615 std=0.01889"
+    },
+    {
+      "timestamp_utc": "2026-12-05T21:24:53Z",
+      "device": "TPU v5e-1 (JAX)",
+      "message": "TPU_RobustCauchyLOO_ARD (TPU ARD/Spectral Kernel): 10F CV=0.11529 std=0.01878",
+      "formatted": "[2026-12-05T21:24:53Z] [TPU v5e-1 (JAX)] TPU_RobustCauchyLOO_ARD (TPU ARD/Spectral Kernel): 10F CV=0.11529 std=0.01878"
+    },
+    {
+      "timestamp_utc": "2026-12-05T21:25:03Z",
+      "device": "24-vCPU",
+      "message": "CB_RareRegime_Huber_5seed (CatBoost Oblivious): 10F CV=0.11350 std=0.02041",
+      "formatted": "[2026-12-05T21:25:03Z] [24-vCPU] CB_RareRegime_Huber_5seed (CatBoost Oblivious): 10F CV=0.11350 std=0.02041"
+    },
+    {
+      "timestamp_utc": "2026-12-05T21:27:13Z",
+      "device": "TPU v5e-1 (JAX)",
+      "message": "Wave 1 TPU Swarm started: Loading views cache (0/13)",
+      "formatted": "[2026-12-05T21:27:13Z] [TPU v5e-1 (JAX)] Wave 1 TPU Swarm started: Loading views cache (0/13)"
     }
   ]
 }
