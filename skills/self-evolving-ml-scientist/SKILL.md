@@ -52,6 +52,13 @@ Diagnose (Residual Archaeology + Adversarial Shift Scan)
   `Apex Co-Evolved Super-Ensemble` in the Bradley-Terry ELO Arena, plus
   majority-fold nested-CV `nested_cv_calibrate()` and two-hinge
   `nested_cv_piecewise_tail_calibrate()` gates.
+- [scripts/tpu_swarm_scientist.py](./scripts/tpu_swarm_scientist.py) —
+  JAX-TPU vectorized swarm engine (`fit_predict_tabm_plr_swarm` 16-head
+  BatchEnsemble Periodic-PLR ResNet, `fit_predict_neural_oblivious_forest`
+  NODE-style differentiable oblivious forest, `fit_predict_tabr_retrieval`
+  self-masked retrieval attention network, `fit_predict_diff_loo_ard_kernel`
+  exact analytical LOO-CV multi-kernel ARD machine, `run_map_elites_meta_swarm`
+  2D Quality-Diversity evolutionary blender, and `ThompsonBanditParadigmAllocator`).
 
 Composes seamlessly with `hill-climb-ml-model` scripts (`cv_and_ledger.py`,
 `tabular_resnet_plr.py`, `ensemble_climb.py`, `genetic_breed.py`,
