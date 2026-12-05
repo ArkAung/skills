@@ -34,29 +34,32 @@ def metric_loss(y_true: np.ndarray, y_pred: np.ndarray, metric: str = "rmse") ->
 
 
 def fit_bradley_terry_elo(win_counts: np.ndarray, total_counts: np.ndarray, reg: float = 1e-3) -> np.ndarray:
-  """Fit order-invariant Bradley-Terry Elo ratings centered at 1500."""
+  """Fit order-invariant Bradley-Terry Elo ratings centered at 1500 (vectorized + exact grad)."""
   n = win_counts.shape[0]
   scale = np.log(10.0) / 400.0
+  iu, ju = np.triu_indices(n, k=1)
+  m_ij = total_counts[iu, ju]
+  mask = m_ij > 0
+  iu, ju, m_ij = iu[mask], ju[mask], m_ij[mask]
+  w_ij = win_counts[iu, ju]
+  w_ji = m_ij - w_ij
 
-  def neg_log_lik(ratings):
-    # ratings shape (n,), centered
-    diff = (ratings[:, None] - ratings[None, :]) * scale
-    # log(1 + exp(-diff)) stably via logaddexp
-    nll = 0.0
-    for i in range(n):
-      for j in range(i + 1, n):
-        m = total_counts[i, j]
-        if m <= 0:
-          continue
-        w_ij = win_counts[i, j]
-        w_ji = m - w_ij
-        d = diff[i, j]
-        nll += w_ij * np.logaddexp(0.0, -d) + w_ji * np.logaddexp(0.0, d)
-    # Mild L2 prior keeps extreme 100%-win models finite and well-calibrated
+  def nll_and_grad(ratings):
+    d = (ratings[iu] - ratings[ju]) * scale
+    # Stable sigmoid p_ij = 1 / (1 + exp(-d))
+    p_ij = 1.0 / (1.0 + np.exp(-np.clip(d, -30.0, 30.0)))
+    nll = float(np.sum(w_ij * np.logaddexp(0.0, -d) + w_ji * np.logaddexp(0.0, d)))
     nll += reg * float(np.sum((ratings / 400.0) ** 2))
-    return nll
 
-  res = minimize(neg_log_lik, np.zeros(n), method="BFGS", options={"maxiter": 300})
+    # Exact gradient: d(nll)/d(d_ij) = m_ij * p_ij - w_ij
+    g_edge = (m_ij * p_ij - w_ij) * scale
+    grad = np.zeros(n, dtype=float)
+    np.add.at(grad, iu, g_edge)
+    np.add.at(grad, ju, -g_edge)
+    grad += 2.0 * reg * ratings / (400.0 ** 2)
+    return nll, grad
+
+  res = minimize(nll_and_grad, np.zeros(n), jac=True, method="BFGS", options={"maxiter": 300})
   r = res.x - np.mean(res.x) + 1500.0
   return r
 
