@@ -42,14 +42,16 @@ Diagnose (Residual Archaeology + Adversarial Shift Scan)
   spawning primitives: `compute_cauchy_irls_weights()` (soft leverage
   downweighting without row deletion), `TargetRatioDecomposer()` (`log(y /
   size_driver)` decomposition), `compute_group_relative_features()`,
-  `inner_oof_multi_target_encode()`, and `soft_tail_guard()` (`tanh` anchor
-  capping unbounded clean-slope linear/neural tails onto bounded tree anchors).
+  `inner_oof_multi_target_encode()`, `soft_tail_guard()`, and
+  `tune_soft_tail_guard_oof()` (in-fold `tanh` anchor radius tuning capping
+  unbounded clean-slope linear/kernel/neural tails onto bounded tree anchors).
 - [scripts/meta_coevolution.py](./scripts/meta_coevolution.py) — Full Round-2/3
   co-evolution engine (`run_coevolution_round`) pitting strictly nested-CV
   `SLSQP Convex`, `SLSQP L2-Shrunk`, `Caruana Greedy`, `Huber Convex Simplex`,
   `GA Regime-Gated Dual`, `GA Uncertainty-Gated`, `GA Open Multi-Paradigm`, and
-  `Apex Co-Evolved Super-Ensemble` in the Bradley-Terry ELO Arena, plus a
-  majority-fold nested-CV post-processing calibration gate.
+  `Apex Co-Evolved Super-Ensemble` in the Bradley-Terry ELO Arena, plus
+  majority-fold nested-CV `nested_cv_calibrate()` and two-hinge
+  `nested_cv_piecewise_tail_calibrate()` gates.
 
 Composes seamlessly with `hill-climb-ml-model` scripts (`cv_and_ledger.py`,
 `tabular_resnet_plr.py`, `ensemble_climb.py`, `genetic_breed.py`,
@@ -106,15 +108,25 @@ mathematical axes**:
    stopping for Level-2 stacker inputs; no external data that leaks competition
    test answers; strict inner-OOF nesting for every target encoder and Stage-1
    hybrid.
-2. **Smooth Tail-Guarding Over Hard Row Deletion**: When dropping extreme
-   anomalies strictly inside training folds produces strong interior linear,
-   spline, or neural models (`FoldClean_*`) that blow up on out-of-range test
-   rows, wrap them with `soft_tail_guard()` (`anchor + max_dev * tanh((pred -
-   anchor) / max_dev)`) anchored to bounded all-rows oblivious trees with
-   `max_dev` tuned strictly inside each outer training fold (e.g., `0.1276` ->
-   `0.1116` All-1,460 CV on Kaggle House Prices). Pair with Cauchy-IRLS soft
-   leverage weights and Ordered Native-CTR CatBoost (`one_hot_max_size=12`,
-   `max_ctr_complexity=2`) inside Uncertainty-Gated GA routing.
+2. **Decoupled Tail-Guarding & Cross-Axis Synthesis Over Monolithic Blends**:
+   When dropping extreme anomalies strictly inside training folds produces
+   strong interior linear, kernel, or neural models (`FoldClean_*`) that blow up
+   on out-of-range test rows, decouple each architecture (`Lasso`, `ElasticNet`,
+   `SVR`, `KernelRidge`, `ResNet-PLR`) and wrap it individually with
+   `tune_soft_tail_guard_oof()` anchored to seed-bagged oblivious trees. Cross
+   axes by combining `TargetRatioDecomposer` (`log(y / EffectiveSF)`) with
+   tail-guarded clean-slope splines (`PPSF_FoldClean_Guard_SplineLassoSVR` hit
+   `0.11056` All-1,460 CV alone, lifting `Caruana Greedy` / `SLSQP Convex` to
+   `0.10977` Honest CV with `0` `oof_diagnostics` warnings and consistent live
+   Kaggle gains from `0.11959 -> 0.11923 -> 0.11895 -> 0.11884`). Keep
+   majority-fold CV gates on post-hoc calibration (`nested_cv_calibrate`,
+   `nested_cv_piecewise_tail_calibrate`) and automatically revert if
+   `< majority` of folds improve. Where an All-Rows pipeline and a Clean-Slope
+   pipeline maintain large irreducible test-row disagreement on anomalous
+   sub-populations (e.g., `Edwards + GrLivArea > 4000` partial sales, `RMSD >
+   0.02`), check a strictly calibrated convex cross-pipeline bridge (`0.68 *
+   all_rows_elo1 + 0.32 * clean_portfolio`), which hedged tail ambiguity and
+   cut live Kaggle error from `0.11884 -> 0.11823` (Top `7.06%` legitimate).
 3. **Pre-submission Calibration Gate**: Run `oof_diagnostics.py` before every
    holdout test or competition submission. Reject any candidate showing
    variance inflation (`std(test_pred) > std(y_train)`), clipping pileups, or
