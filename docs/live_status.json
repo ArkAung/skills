@@ -1,8 +1,8 @@
 {
   "meta": {
-    "updated_at_utc": "2026-12-06T02:39:59Z",
+    "updated_at_utc": "2026-12-06T02:53:06Z",
     "cycle": "cycle7",
-    "phase": "Cycle 7 Track C (GATv2, RealTabR, Switch-MoE, FT-Transformer) & Stage-2 running on GPU L4",
+    "phase": "Cycle 7 Sparse Switch-MoE (All1460=0.11203) done -> FT-Transformer & Stage-2 Hybrids running on L4",
     "status": "running",
     "accelerator": "GPU L4 (22GB) + TPU v5e-1 + 24-vCPU",
     "best_cv_rmse": 0.104419,
@@ -141,7 +141,7 @@
       "total": 12,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:39:59Z",
+      "updated_at": "2026-12-06T02:53:06Z",
       "elapsed_s": 0.0,
       "last_metric": "Guard_TPU_SpectralARD_v2_Elast Norm=0.10896"
     },
@@ -154,7 +154,7 @@
       "total": 25,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:39:59Z",
+      "updated_at": "2026-12-06T02:53:06Z",
       "elapsed_s": 0.0,
       "last_metric": "Guard_Cauchy_SplineLasso_v2 Norm=0.10828"
     },
@@ -162,12 +162,12 @@
       "name": "Cycle 7 Track A: GPU L4 LLM & DeBERTa-v3",
       "device": "GPU L4",
       "state": "completed",
-      "current_step": "LLM suite complete (18 L4 models saved)",
+      "current_step": "LLM suite complete (22 L4 models saved)",
       "done": 4,
       "total": 4,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:39:59Z",
+      "updated_at": "2026-12-06T02:53:06Z",
       "elapsed_s": 0.0,
       "last_metric": "TabPFN_v2_Multimodal_LLM Norm=0.10494"
     },
@@ -180,7 +180,7 @@
       "total": 9,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:39:59Z",
+      "updated_at": "2026-12-06T02:53:06Z",
       "elapsed_s": 0.0,
       "last_metric": "Complete"
     },
@@ -193,7 +193,7 @@
       "total": 5,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:39:59Z",
+      "updated_at": "2026-12-06T02:53:06Z",
       "elapsed_s": 0.0,
       "last_metric": "4 neural paradigms ready"
     }
@@ -2051,6 +2051,58 @@
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
+    },
+    "Guard_RealTabR_Retrieval_Elast": {
+      "family": "RealTabR Retrieval",
+      "device": "GPU L4",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.115116,
+      "cv_norm1458": 0.111793,
+      "fold_std": 0.015441,
+      "res_corr_vs_best_gbdt": 0.8858,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_Sparse_Hetero_SwitchMoE": {
+      "family": "Sparse Hetero Switch-MoE",
+      "device": "GPU L4",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.112035,
+      "cv_norm1458": 0.110318,
+      "fold_std": 0.015959,
+      "res_corr_vs_best_gbdt": 0.9192,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "RealTabR_Retrieval_Elast": {
+      "family": "RealTabR Retrieval",
+      "device": "GPU L4",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.123429,
+      "cv_norm1458": 0.116246,
+      "fold_std": 0.018894,
+      "res_corr_vs_best_gbdt": 0.7984,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": true,
+      "is_pareto_stability": false
+    },
+    "Sparse_Hetero_SwitchMoE_MT": {
+      "family": "Sparse Hetero Switch-MoE",
+      "device": "GPU L4",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.113616,
+      "cv_norm1458": 0.112689,
+      "fold_std": 0.016736,
+      "res_corr_vs_best_gbdt": 0.8786,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
     }
   },
   "pareto_frontier": {
@@ -2094,6 +2146,14 @@
         "cv_rmse": 0.114023,
         "res_corr_vs_best_gbdt": 0.8117,
         "elo": 1332.4
+      },
+      {
+        "model": "RealTabR_Retrieval_Elast",
+        "family": "RealTabR Retrieval",
+        "device": "GPU L4",
+        "cv_rmse": 0.123429,
+        "res_corr_vs_best_gbdt": 0.7984,
+        "elo": null
       },
       {
         "model": "TPU_TabR_ResidualRetrieval_3seed",
@@ -5243,6 +5303,12 @@
       "device": "L4+TPU+CPU",
       "message": "Cycle 7 Live Sync: 51 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)",
       "formatted": "[2026-12-06T02:39:59Z] [L4+TPU+CPU] Cycle 7 Live Sync: 51 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)"
+    },
+    {
+      "timestamp_utc": "2026-12-06T02:53:06Z",
+      "device": "L4+TPU+CPU",
+      "message": "Cycle 7 Live Sync: 55 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)",
+      "formatted": "[2026-12-06T02:53:06Z] [L4+TPU+CPU] Cycle 7 Live Sync: 55 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)"
     }
   ]
 }
