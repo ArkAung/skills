@@ -14,7 +14,7 @@
     "team_count": 6935,
     "daily_submissions_used": 0,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-06T04:05:10Z"
+    "updated_at_utc": "2026-12-06T04:45:42Z"
   },
   "workers": {
     "devbox-cpu": {
@@ -25,11 +25,11 @@
       "updated_at_utc": "2026-12-06T04:05:10Z"
     },
     "colab-l4": {
-      "status": "pending",
+      "status": "running",
       "backend": "GPU L4 (22 GB)",
-      "task": "Waiting to provision L4 GPU for full 2.54M spectra audit",
-      "progress_pct": 0.0,
-      "updated_at_utc": "2026-12-06T04:05:10Z"
+      "task": "EDA + 5F Zero-Leak Splits complete (274,198 keys); launching Cycle 0 Library Engine",
+      "progress_pct": 50.0,
+      "updated_at_utc": "2026-12-06T04:45:42Z"
     }
   },
   "models": {},
@@ -64,7 +64,30 @@
       "backend": "DEVBOX",
       "message": "Downloaded official CASMI 2026 train.parquet (3.03 GB), test.parquet (4.85 MB), sample_submission.csv",
       "formatted": "[2026-12-06T04:05:10Z] [DEVBOX] Downloaded official CASMI 2026 train.parquet (3.03 GB), test.parquet (4.85 MB), sample_submission.csv"
+    },
+    {
+      "timestamp_utc": "2026-12-06T04:09:09Z",
+      "backend": "COLAB-L4",
+      "message": "Session gpu-l4 READY; installing RDKit 2026.3.3 and tabular/chemistry stack",
+      "formatted": "[2026-12-06T04:09:09Z] [COLAB-L4] Session gpu-l4 READY; installing RDKit 2026.3.3 and tabular/chemistry stack"
+    },
+    {
+      "timestamp_utc": "2026-12-06T04:16:12Z",
+      "backend": "COLAB-L4",
+      "message": "Installed RDKit 2026.03.3 + numba + ML stack; unit tests PASSED; running full 2.54M EDA & split audit",
+      "formatted": "[2026-12-06T04:16:12Z] [COLAB-L4] Installed RDKit 2026.03.3 + numba + ML stack; unit tests PASSED; running full 2.54M EDA & split audit"
+    },
+    {
+      "timestamp_utc": "2026-12-06T04:45:42Z",
+      "backend": "COLAB-L4",
+      "message": "EDA done: 2,539,608 train scans, 274,198 RDKit 2026.03.3 keys (4,459 mismatches vs shipped), 27,789 adduct fixes, 2,000-mol 5F zero-leak benchmark frozen",
+      "formatted": "[2026-12-06T04:45:42Z] [COLAB-L4] EDA done: 2,539,608 train scans, 274,198 RDKit 2026.03.3 keys (4,459 mismatches vs shipped), 27,789 adduct fixes, 2,000-mol 5F zero-leak benchmark frozen"
     }
   ],
-  "gallery": []
+  "gallery": [
+    {
+      "src": "./assets/casmi26_eda_spectra_landscape.png",
+      "caption": "2.54M Training Spectra, RDKit 2026.03.3 Keys & Adduct Audit"
+    }
+  ]
 }

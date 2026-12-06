@@ -26,11 +26,21 @@ On Kaggle House Prices, adversarial validation confirmed that train and test cov
 - **Tier B (Zero-Spectra Open-Catalog Structures)**: Compounds missing from public spectral libraries whose 2D structures exist in open chemical catalogs such as COCONUT 2.0 or PubChemLite. Identifying these depends on accurate neutral-mass inference across adducts, molecular formula plausibility, spectrum-to-fingerprint neural predictors, analog Tanimoto propagation, and forward MS/MS simulators like [GLACIER](https://arxiv.org/abs/2606.29161v1).
 - **Tier C (Novel Unknowns)**: Uncatalogued natural products or analogs outside PubChemLite and COCONUT, reachable only via analog-mutation de novo editing or generative models.
 
-Two traps distort naive cross-validation immediately. First, the precomputed `inchikey14` column shipped in `train.parquet` disagrees with the pinned RDKit `2026.3.3` tautomer-canonical `metric_key` on roughly 1.6% of training structures. I compute `metric_key` once from canonical SMILES and use it everywhere for deduplication, folding, and evaluation. Second, every molecule present in `train.parquet` has public spectra by construction, which correlates strongly with appearing in natural-product catalogs. Learning-to-rank models fed catalog popularity flags climb locally while stalling or regressing on zero-spectra test queries. Breaking tied constant features in row order introduces a related leak by passing initial pool sort order through ordinal rank columns, so I replace ordinal ranks with shared average ranks (`method="average"`).
+Two traps distort naive cross-validation immediately. First, the precomputed `inchikey14` column shipped in `train.parquet` disagrees with the pinned RDKit `2026.3.3` tautomer-canonical `metric_key` on `4,459` of `277,566` unique structures (`1.61%`). I compute `metric_key` once from canonical SMILES and use it everywhere for deduplication, folding, and evaluation. Second, every molecule present in `train.parquet` has public spectra by construction, which correlates strongly with appearing in natural-product catalogs. Learning-to-rank models fed catalog popularity flags climb locally while stalling or regressing on zero-spectra test queries. Breaking tied constant features in row order introduces a related leak by passing initial pool sort order through ordinal rank columns, so I replace ordinal ranks with shared average ranks (`method="average"`).
+
+## What the full dataset audit revealed
+
+Running full-table `rdkit==2026.03.3` standardization and sub-50 ppm adduct reconciliation across `2,539,608` spectra on Colab L4 surfaced three immediate wins for retrieval quality:
+
+![CASMI 2026 Data Audit: Library Sources and Adduct Distribution](./assets/casmi26_eda_spectra_landscape.png)
+
+- **Key canonicalization (`274,198` clean 2D keys)**: All `277,566` unique SMILES parsed without failures (`0` invalid rows), collapsing tautomers and duplicate annotations into `274,198` distinct evaluation keys. Using the raw shipped `inchikey14` would have silently misscored or leaked `4,459` structures across splits.
+- **Mass-verified adduct repair (`27,789` corrected rows)**: Comparing raw adduct strings against theoretical `(neutral_mass * mult + delta) / z` fixed `27,789` mislabeled ions (`12,778` in `pluskal_ms2`, `9,258` in `gnps`, `2,830` in `riken`, `1,208` in `msdial`, `1,206` in `mona`, `394` in `massbank`), leaving only `2.02%` (`51,295` rows) outside a 50 ppm window.
+- **`timsTOF` alignment**: Test scans in `test.parquet` (`1,213` spectra over `400` molecules, median `3.0` scans/molecule, `81.4%` positive mode) are 100% Bruker `timsTOF`, led by `[M+H]+` (`959`) and `[M-H]-` (`193`). Inside `train.parquet`, `enveda-180` (`1,153,785` scans, `182,941` keys) and `enveda-np-examples` (`1,184` scans, `250` keys) supply `1,154,969` native `timsTOF` scans (`183,191` keys).
 
 ## The frozen 3-tier zero-leak benchmark
 
-Before submitting any code notebook against my 5-per-day quota, I evaluate every candidate generator and ranker on a frozen 5-fold, 2,000-molecule Bruker `timsTOF` suite drawn exclusively from `enveda-180` and `enveda-np-examples`:
+Before submitting any code notebook against my 5-per-day quota, I evaluate every candidate generator and ranker on the frozen 5-fold, `2,000`-molecule (`5,416` query spectra, median `3.0` per molecule, `81.0%` positive polarity) Bruker `timsTOF` suite drawn exclusively from `enveda-180` and `enveda-np-examples`:
 
 | Validation Tier | Molecules (5x400) | Excision and Leakage Guarantee | Signal Measured |
 | :--- | :---: | :--- | :--- |
