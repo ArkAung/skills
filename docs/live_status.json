@@ -1,16 +1,18 @@
 {
   "meta": {
-    "updated_at_utc": "2026-12-05T22:25:19Z",
-    "cycle": "cycle6",
-    "phase": "complete",
-    "status": "completed",
-    "accelerator": "Colab TPU v5e-1 + 24-vCPU",
+    "updated_at_utc": "2026-12-06T01:20:22Z",
+    "cycle": "cycle7",
+    "phase": "cycle7_running",
+    "status": "running",
+    "accelerator": "GPU L4 (22GB) + TPU v5e-1 + 24-vCPU",
     "best_cv_rmse": 0.104419,
     "prev_best_cv_rmse": 0.10943,
     "best_lb_rmse": 0.11798,
     "best_lb_rank": 387,
     "daily_submissions_used": 10,
-    "daily_submissions_limit": 10
+    "daily_submissions_limit": 10,
+    "best_c7_single_all1460": 0.112387,
+    "best_c7_single_norm1458": 0.108283
   },
   "workers": {
     "cpu_army": {
@@ -129,6 +131,71 @@
       "updated_at": "2026-12-05T22:18:25Z",
       "elapsed_s": 398.7,
       "last_metric": "Elite_GA: Regime-Gated Dual=0.10442"
+    },
+    "c7_tpu_jax": {
+      "name": "Cycle 7 Track D: TPU v5e-1 JAX",
+      "device": "TPU v5e-1 (JAX)",
+      "state": "running",
+      "current_step": "10/12 completed | best Norm1458=0.10896 (Guard_TPU_SpectralARD_v2_Elast)",
+      "done": 10,
+      "total": 12,
+      "started_at": "2026-12-06T01:20:22Z",
+      "started_epoch": 1796520022.671654,
+      "updated_at": "2026-12-06T01:20:22Z",
+      "elapsed_s": 0.0,
+      "last_metric": "Guard_TPU_SpectralARD_v2_Elast Norm=0.10896"
+    },
+    "c7_cpu_army": {
+      "name": "Cycle 7 Track E: 24-vCPU GBDTs & Cauchy Splines",
+      "device": "24-vCPU",
+      "state": "running",
+      "current_step": "5/25 completed | best Norm1458=0.10828 (CB_v2_Elast_5seed)",
+      "done": 5,
+      "total": 25,
+      "started_at": "2026-12-06T01:20:22Z",
+      "started_epoch": 1796520022.671654,
+      "updated_at": "2026-12-06T01:20:22Z",
+      "elapsed_s": 0.0,
+      "last_metric": "CB_v2_Elast_5seed Norm=0.10828"
+    },
+    "c7_l4_llm": {
+      "name": "Cycle 7 Track A: GPU L4 LLM & DeBERTa-v3",
+      "device": "GPU L4",
+      "state": "running",
+      "current_step": "BGE + Qwen2.5-1.5B complete; fine-tuning 10F DeBERTa-v3-base",
+      "done": 3,
+      "total": 4,
+      "started_at": "2026-12-06T01:20:22Z",
+      "started_epoch": 1796520022.671654,
+      "updated_at": "2026-12-06T01:20:22Z",
+      "elapsed_s": 0.0,
+      "last_metric": "LLM_Qwen25_PureText_Ridge Norm=0.13006"
+    },
+    "c7_l4_foundation": {
+      "name": "Cycle 7 Track B: GPU L4 TabPFN v2 + RealMLP + TabM-D",
+      "device": "GPU L4",
+      "state": "queued",
+      "current_step": "Queued on L4 immediately after Track A DeBERTa-v3",
+      "done": 0,
+      "total": 9,
+      "started_at": "2026-12-06T01:20:22Z",
+      "started_epoch": 1796520022.671654,
+      "updated_at": "2026-12-06T01:20:22Z",
+      "elapsed_s": 0.0,
+      "last_metric": "9 foundation runs ready"
+    },
+    "c7_l4_gnn_moe": {
+      "name": "Cycle 7 Track C: GPU L4 GATv2 + RealTabR + Switch-MoE + FT",
+      "device": "GPU L4",
+      "state": "queued",
+      "current_step": "Queued on L4 after Track B",
+      "done": 0,
+      "total": 5,
+      "started_at": "2026-12-06T01:20:22Z",
+      "started_epoch": 1796520022.671654,
+      "updated_at": "2026-12-06T01:20:22Z",
+      "elapsed_s": 0.0,
+      "last_metric": "4 neural paradigms ready"
     }
   },
   "models": {
@@ -1321,6 +1388,240 @@
       "ensemble_weight": null,
       "is_pareto_diversity": false,
       "is_pareto_stability": false
+    },
+    "CB_v2_All_OHE_5seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.114448,
+      "cv_norm1458": 0.112162,
+      "fold_std": 0.016495,
+      "res_corr_vs_best_gbdt": 1.0,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "CB_v2_BoxCox_5seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "y_boxcox (fold-fitted)",
+      "cv_rmse": 0.11463,
+      "cv_norm1458": 0.112298,
+      "fold_std": 0.016676,
+      "res_corr_vs_best_gbdt": 0.9972,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "CB_v2_Clean1458_5seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "Clean-1458 Tail-Guarded",
+      "cv_rmse": 0.118881,
+      "cv_norm1458": 0.111799,
+      "fold_std": 0.021162,
+      "res_corr_vs_best_gbdt": 0.9824,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "CB_v2_Elast_5seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.113755,
+      "cv_norm1458": 0.108283,
+      "fold_std": 0.019552,
+      "res_corr_vs_best_gbdt": 0.9345,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "CB_v2_NeighResid_5seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "y_neigh_resid",
+      "cv_rmse": 0.113684,
+      "cv_norm1458": 0.112777,
+      "fold_std": 0.016643,
+      "res_corr_vs_best_gbdt": 0.9364,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_TPU_NODE_v2_5seed_Elast": {
+      "family": "TPU Oblivious Neural",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.114341,
+      "cv_norm1458": 0.11098,
+      "fold_std": 0.016195,
+      "res_corr_vs_best_gbdt": 0.9117,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_TPU_SpectralARD_v2_Clean1458": {
+      "family": "TPU Spectral/DiffLOO Kernel",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "Clean-1458 Tail-Guarded",
+      "cv_rmse": 0.112798,
+      "cv_norm1458": 0.109387,
+      "fold_std": 0.017507,
+      "res_corr_vs_best_gbdt": 0.9225,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_TPU_SpectralARD_v2_Elast": {
+      "family": "TPU Spectral/DiffLOO Kernel",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.112387,
+      "cv_norm1458": 0.108963,
+      "fold_std": 0.016466,
+      "res_corr_vs_best_gbdt": 0.9188,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "Guard_TPU_SpectralARD_v2_Neigh": {
+      "family": "TPU Spectral/DiffLOO Kernel",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "y_neigh_resid",
+      "cv_rmse": 0.114601,
+      "cv_norm1458": 0.111826,
+      "fold_std": 0.016388,
+      "res_corr_vs_best_gbdt": 0.9044,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_TPU_TabM_32H_v2_Elast": {
+      "family": "TPU TabM-PLE-PLR",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.115889,
+      "cv_norm1458": 0.112576,
+      "fold_std": 0.016153,
+      "res_corr_vs_best_gbdt": 0.8897,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "LLM_BGE_PureText_SVR": {
+      "family": "Semantic LLM / Text Transformer",
+      "device": "GPU L4",
+      "target_space": "Pure English Dossier -> log1p(Price)",
+      "cv_rmse": 0.187054,
+      "cv_norm1458": 0.186789,
+      "fold_std": 0.011976,
+      "res_corr_vs_best_gbdt": 0.5666,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": true,
+      "is_pareto_stability": false
+    },
+    "LLM_Qwen25_PureText_Ridge": {
+      "family": "Semantic LLM / Text Transformer",
+      "device": "GPU L4",
+      "target_space": "Pure English Dossier -> log1p(Price)",
+      "cv_rmse": 0.134477,
+      "cv_norm1458": 0.13006,
+      "fold_std": 0.019673,
+      "res_corr_vs_best_gbdt": 0.7673,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": true,
+      "is_pareto_stability": false
+    },
+    "LLM_QwenBGE_PureText_SVR": {
+      "family": "Semantic LLM / Text Transformer",
+      "device": "GPU L4",
+      "target_space": "Pure English Dossier -> log1p(Price)",
+      "cv_rmse": 0.177904,
+      "cv_norm1458": 0.177561,
+      "fold_std": 0.011387,
+      "res_corr_vs_best_gbdt": 0.589,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": true,
+      "is_pareto_stability": true
+    },
+    "TPU_DiffLOO_ARD_v2": {
+      "family": "TPU Spectral/DiffLOO Kernel",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.119899,
+      "cv_norm1458": 0.118111,
+      "fold_std": 0.018041,
+      "res_corr_vs_best_gbdt": 0.827,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "TPU_NODE_v2_3seed_Neigh": {
+      "family": "TPU Oblivious Neural",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "y_neigh_resid",
+      "cv_rmse": 0.130775,
+      "cv_norm1458": 0.114726,
+      "fold_std": 0.028789,
+      "res_corr_vs_best_gbdt": 0.812,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "TPU_NODE_v2_5seed_All": {
+      "family": "TPU Oblivious Neural",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.128725,
+      "cv_norm1458": 0.113361,
+      "fold_std": 0.028537,
+      "res_corr_vs_best_gbdt": 0.8291,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "TPU_SpectralARD_v2_All": {
+      "family": "TPU Spectral/DiffLOO Kernel",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.120884,
+      "cv_norm1458": 0.112814,
+      "fold_std": 0.021656,
+      "res_corr_vs_best_gbdt": 0.8739,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "TPU_TabM_32H_v2_5seed": {
+      "family": "TPU TabM-PLE-PLR",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.126619,
+      "cv_norm1458": 0.121304,
+      "fold_std": 0.013875,
+      "res_corr_vs_best_gbdt": 0.8119,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
     }
   },
   "pareto_frontier": {
@@ -1380,6 +1681,30 @@
         "cv_rmse": 0.12633,
         "res_corr_vs_best_gbdt": 0.7726,
         "elo": 428.8
+      },
+      {
+        "model": "LLM_Qwen25_PureText_Ridge",
+        "family": "Semantic LLM / Text Transformer",
+        "device": "GPU L4",
+        "cv_rmse": 0.134477,
+        "res_corr_vs_best_gbdt": 0.7673,
+        "elo": null
+      },
+      {
+        "model": "LLM_QwenBGE_PureText_SVR",
+        "family": "Semantic LLM / Text Transformer",
+        "device": "GPU L4",
+        "cv_rmse": 0.177904,
+        "res_corr_vs_best_gbdt": 0.589,
+        "elo": null
+      },
+      {
+        "model": "LLM_BGE_PureText_SVR",
+        "family": "Semantic LLM / Text Transformer",
+        "device": "GPU L4",
+        "cv_rmse": 0.187054,
+        "res_corr_vs_best_gbdt": 0.5666,
+        "elo": null
       }
     ],
     "stability_front": [
@@ -1408,6 +1733,14 @@
         "elo": 1713.2
       },
       {
+        "model": "Guard_TPU_SpectralARD_v2_Elast",
+        "family": "TPU Spectral/DiffLOO Kernel",
+        "device": "TPU v5e-1 (JAX)",
+        "cv_rmse": 0.112387,
+        "fold_std": 0.016466,
+        "elo": null
+      },
+      {
         "model": "Guard_TPU_TabM_PLE_FC",
         "family": "TPU TabM-PLE-PLR",
         "device": "TPU v5e-1 (JAX)",
@@ -1430,6 +1763,14 @@
         "cv_rmse": 0.118326,
         "fold_std": 0.013124,
         "elo": 963.5
+      },
+      {
+        "model": "LLM_QwenBGE_PureText_SVR",
+        "family": "Semantic LLM / Text Transformer",
+        "device": "GPU L4",
+        "cv_rmse": 0.177904,
+        "fold_std": 0.011387,
+        "elo": null
       }
     ]
   },
@@ -4012,8 +4353,10 @@
       "cv_rmse": 0.10478,
       "public_lb": 0.12439,
       "rank": 1590,
+      "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-05T07:04:32Z",
-      "notes": "10-fold baseline + early-stopping leak"
+      "notes": "10-fold legitimate hill-climb + Residual Hybrids + ResNet-PLR + BayesianRidge Stacker (ELO #1, 10-fold CV 0.10478)",
+      "ref": 59379387
     },
     {
       "version": "v2",
@@ -4021,53 +4364,65 @@
       "cv_rmse": 0.10699,
       "public_lb": 0.12121,
       "rank": 895,
+      "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-05T07:25:13Z",
-      "notes": "Fixed domain cleaning, zero ES leak, GA Regime-Gated"
+      "notes": "Fixed domain cleaning, zero ES leak, GA Regime-Gated",
+      "ref": 59380178
     },
     {
-      "version": "v3_all1460",
+      "version": "v3",
       "file_name": "submission_v3_all1460.csv",
       "cv_rmse": 0.11669,
       "public_lb": 0.11959,
       "rank": 556,
+      "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-05T07:32:07Z",
-      "notes": "All 1,460 rows, PseudoHuber, SLSQP ELO #1"
+      "notes": "All 1,460 rows, PseudoHuber, SLSQP ELO #1",
+      "ref": 59380452
     },
     {
-      "version": "v3_portfolio",
+      "version": "v4",
       "file_name": "submission_v3_portfolio.csv",
       "cv_rmse": 0.11669,
       "public_lb": 0.11904,
       "rank": 494,
+      "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-05T07:32:09Z",
-      "notes": "55% All-1460 ELO #1 + 30% v2 GA Regime-Gated + GBDT/ResNet-PLR"
+      "notes": "55% All-1460 ELO #1 + 30% v2 GA Regime-Gated + GBDT/ResNet-PLR",
+      "ref": 59380455
     },
     {
-      "version": "v4",
+      "version": "v5",
       "file_name": "submission_v4_coevolved.csv",
       "cv_rmse": 0.11198,
       "public_lb": 0.11923,
       "rank": 516,
+      "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-05T10:14:05Z",
-      "notes": "Cycle 1 4-axis paradigms + GA Uncertainty-Gated"
+      "notes": "Cycle 1 4-axis paradigms + GA Uncertainty-Gated",
+      "ref": 59386143
     },
     {
-      "version": "v5",
+      "version": "v6",
       "file_name": "submission_v5_self_evolving.csv",
       "cv_rmse": 0.11086,
       "public_lb": 0.11895,
       "rank": 483,
+      "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-05T10:27:30Z",
-      "notes": "Cycle 2 Soft tanh tail guard + ResNet-PLR + Box-Cox"
+      "notes": "Cycle 2 Soft tanh tail guard + ResNet-PLR + Box-Cox",
+      "ref": 59386563
     },
     {
-      "version": "v6",
+      "version": "v7",
       "file_name": "submission_v6_cycle3.csv",
       "cv_rmse": 0.10977,
       "public_lb": 0.11884,
       "rank": 471,
+      "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-05T10:33:05Z",
-      "notes": "Cycle 3 PPSF-Clean-Spline Guard + Caruana ELO #1"
+      "notes": "Cycle 3 PPSF-Clean-Spline Guard + Caruana ELO #1",
+      "ref": 59386749
     },
     {
       "version": "v7",
@@ -4075,8 +4430,10 @@
       "cv_rmse": 0.10977,
       "public_lb": 0.11823,
       "rank": 409,
+      "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-05T10:33:43Z",
-      "notes": "0.68 * v6 + 0.32 * v3_portfolio hedge"
+      "notes": "0.68 * v6 + 0.32 * v3_portfolio hedge",
+      "ref": 59386770
     },
     {
       "version": "v8",
@@ -4084,8 +4441,10 @@
       "cv_rmse": 0.10943,
       "public_lb": 0.1181,
       "rank": 389,
+      "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-05T12:29:38Z",
-      "notes": "Cycle 5 preliminary hedge / ELO #1"
+      "notes": "Cycle 5 preliminary hedge / ELO #1",
+      "ref": 59390840
     },
     {
       "version": "v9",
@@ -4093,8 +4452,10 @@
       "cv_rmse": 0.10442,
       "public_lb": 0.11798,
       "rank": 387,
+      "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-05T22:19:01Z",
-      "notes": "Cycle 6 TPU v5e-1 + 24-vCPU Grand Arena #1 (Elite_GA: Regime-Gated Dual over 6 orthogonal elites)"
+      "notes": "Cycle 6 TPU v5e-1 + 24-vCPU Grand Arena #1 (Elite_GA: Regime-Gated Dual over 6 orthogonal elites)",
+      "ref": 59410630
     }
   ],
   "events": [
@@ -4397,6 +4758,12 @@
       "device": "Kaggle",
       "message": "Logged v9 (submission_v9_tpu_swarm.csv): LB=0.11798, CV=0.10442",
       "formatted": "[2026-12-05T22:21:16Z] [Kaggle] Logged v9 (submission_v9_tpu_swarm.csv): LB=0.11798, CV=0.10442"
+    },
+    {
+      "timestamp_utc": "2026-12-06T01:20:22Z",
+      "device": "L4+TPU+CPU",
+      "message": "Cycle 7 Live Sync: 18 OOF models verified across L4+TPU+CPU (best Norm1458=0.10828 CB_v2_Elast_5seed)",
+      "formatted": "[2026-12-06T01:20:22Z] [L4+TPU+CPU] Cycle 7 Live Sync: 18 OOF models verified across L4+TPU+CPU (best Norm1458=0.10828 CB_v2_Elast_5seed)"
     }
   ]
 }
