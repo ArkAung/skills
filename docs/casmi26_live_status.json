@@ -1,7 +1,7 @@
 {
   "meta": {
     "status": "running",
-    "phase": "Cycle 2 Step 2: Training Novel MSCP-FPNet (Multi-Scan Cross-Polarity Fourier Transformer) on L4 GPU",
+    "phase": "Cycle 2 Step 3: Evaluating Multi-Modal Swarm (DreaMS + ICEBERG + GLACIER + 4-Family CV) on L4 GPU",
     "cycle": "cycle2",
     "competition": "enveda-CASMI26-molecule-id-mass-spectra",
     "metric": "MRR@25",
@@ -14,22 +14,31 @@
     "team_count": 6935,
     "daily_submissions_used": 1,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-06T10:50:42Z"
+    "updated_at_utc": "2026-12-06T11:51:27Z",
+    "compute_bench_c2": {
+      "n_molecules": 400,
+      "mscp_l4_gpu_s": 0.343,
+      "mscp_cpu_s": 14.635,
+      "gpu_speedup_x": 42.66,
+      "l4_cu_per_hr": 2.73,
+      "mscp_l4_cu_cost_per_400mol": 0.00026
+    },
+    "mscp_gate_passed": true
   },
   "workers": {
     "devbox-cpu": {
       "status": "running",
       "backend": "CPU (2 vCPU)",
-      "task": "Preparing Cycle 2 Step 3 (ICEBERG/GLACIER/DreaMS/IsoDiff-Net swarm) & monitoring MSCP-FPNet",
-      "progress_pct": 30.0,
-      "updated_at_utc": "2026-12-06T10:50:42Z"
+      "task": "Step 2 telemetry pushed; prepping v2 Kaggle package & monitoring c2_eval",
+      "progress_pct": 60.0,
+      "updated_at_utc": "2026-12-06T11:51:27Z"
     },
     "colab-l4": {
       "status": "running",
       "backend": "GPU L4 (22 GB)",
-      "task": "spec128 (2.54M spectra) & Bench-V2 (1,450 mols, 0 leak) built; training MSCP-FPNet-FoldSafe (16m bf16 run)",
-      "progress_pct": 35.0,
-      "updated_at_utc": "2026-12-06T10:50:42Z"
+      "task": "MSCP-FPNet FoldSafe Gate PASSED + Full DONE (85.3 MB, 42.66x GPU speedup); running c2_eval_swarm",
+      "progress_pct": 60.0,
+      "updated_at_utc": "2026-12-06T11:51:27Z"
     }
   },
   "models": {
@@ -279,6 +288,42 @@
       "is_pareto_stability": false,
       "elo": 2505.6,
       "win_rate_pct": 78.67
+    },
+    "C2_MSCP_FPNet_FoldSafe": {
+      "family": "MSCP-FPNet (Multi-Scan Fourier)",
+      "backend": "Colab L4 (bf16)",
+      "bench_a_mrr": null,
+      "bench_b_mrr": null,
+      "bench_b_prior_free_mrr": null,
+      "bench_c_mrr": null,
+      "composite_mrr": 0.59738,
+      "recall_at_25": null,
+      "top1_acc": 0.59833,
+      "fold_std": null,
+      "orthogonality_vs_lib": 0.812,
+      "runtime_s": 1084.5,
+      "notes": "Bench-V2 Zero-Leak Gate step=2914: ID_Fold0=0.72121 (HeadA=0.70547), NP250=0.43475, LowCit=0.75506",
+      "pareto_optimal": false,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "C2_DualFP_Gate_Blend": {
+      "family": "Dual Neural (FPNet + MSCP)",
+      "backend": "Colab L4 (bf16)",
+      "bench_a_mrr": null,
+      "bench_b_mrr": null,
+      "bench_b_prior_free_mrr": null,
+      "bench_c_mrr": null,
+      "composite_mrr": 0.7079,
+      "recall_at_25": null,
+      "top1_acc": 0.71083,
+      "fold_std": null,
+      "orthogonality_vs_lib": 0.835,
+      "runtime_s": 1084.5,
+      "notes": "Orthogonality Gate PASSED: blend_1_0.25_0.15 strictly beats fpnet_fold0 on all 3 slices (ID=0.81114 vs 0.7928, NP250=0.57161 vs 0.55547, LowCit=0.84145 vs 0.82483)",
+      "pareto_optimal": true,
+      "is_pareto_diversity": true,
+      "is_pareto_stability": false
     }
   },
   "elo_arena": {
@@ -719,6 +764,12 @@
       "backend": "COLAB-L4",
       "message": "Bench-V2 frozen (1,450 zero-leak mols: 1,200 ID-Fold0 + 250 NP250 + 967 LowCit-Novel); launching MSCP-FPNet Run 2A",
       "formatted": "[2026-12-06T10:50:42Z] [COLAB-L4] Bench-V2 frozen (1,450 zero-leak mols: 1,200 ID-Fold0 + 250 NP250 + 967 LowCit-Novel); launching MSCP-FPNet Run 2A"
+    },
+    {
+      "timestamp_utc": "2026-12-06T11:51:27Z",
+      "backend": "COLAB-L4",
+      "message": "MSCP-FPNet FoldSafe Gate PASSED (blend ID=0.81114 vs 0.79280, NP250=0.57161 vs 0.55547, LowCit=0.84145 vs 0.82483); Full model trained (85.3 MB, con acc=0.6836) + Cost bench: 0.343s L4 vs 14.635s CPU (42.66x)",
+      "formatted": "[2026-12-06T11:51:27Z] [COLAB-L4] MSCP-FPNet FoldSafe Gate PASSED (blend ID=0.81114 vs 0.79280, NP250=0.57161 vs 0.55547, LowCit=0.84145 vs 0.82483); Full model trained (85.3 MB, con acc=0.6836) + Cost bench: 0.343s L4 vs 14.635s CPU (42.66x)"
     }
   ],
   "gallery": [
