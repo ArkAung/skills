@@ -1,8 +1,8 @@
 {
   "meta": {
-    "updated_at_utc": "2026-12-06T02:12:23Z",
+    "updated_at_utc": "2026-12-06T02:23:01Z",
     "cycle": "cycle7",
-    "phase": "cycle7_running",
+    "phase": "Cycle 7 Track B/C on GPU L4 (RealMLP done, TabM-D & GNN/MoE running)",
     "status": "running",
     "accelerator": "GPU L4 (22GB) + TPU v5e-1 + 24-vCPU",
     "best_cv_rmse": 0.104419,
@@ -141,7 +141,7 @@
       "total": 12,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:12:23Z",
+      "updated_at": "2026-12-06T02:23:01Z",
       "elapsed_s": 0.0,
       "last_metric": "Guard_TPU_SpectralARD_v2_Elast Norm=0.10896"
     },
@@ -154,7 +154,7 @@
       "total": 25,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:12:23Z",
+      "updated_at": "2026-12-06T02:23:01Z",
       "elapsed_s": 0.0,
       "last_metric": "Guard_Cauchy_SplineLasso_v2 Norm=0.10828"
     },
@@ -162,12 +162,12 @@
       "name": "Cycle 7 Track A: GPU L4 LLM & DeBERTa-v3",
       "device": "GPU L4",
       "state": "completed",
-      "current_step": "LLM suite complete (10 L4 models saved)",
+      "current_step": "LLM suite complete (12 L4 models saved)",
       "done": 4,
       "total": 4,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:12:23Z",
+      "updated_at": "2026-12-06T02:23:01Z",
       "elapsed_s": 0.0,
       "last_metric": "TabPFN_v2_Multimodal_LLM Norm=0.10494"
     },
@@ -180,7 +180,7 @@
       "total": 9,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:12:23Z",
+      "updated_at": "2026-12-06T02:23:01Z",
       "elapsed_s": 0.0,
       "last_metric": "9 foundation runs ready"
     },
@@ -193,7 +193,7 @@
       "total": 5,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:12:23Z",
+      "updated_at": "2026-12-06T02:23:01Z",
       "elapsed_s": 0.0,
       "last_metric": "4 neural paradigms ready"
     }
@@ -1944,6 +1944,32 @@
       "fold_std": 0.021942,
       "res_corr_vs_best_gbdt": 0.9205,
       "runtime_s": 93.9,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "RealMLP_TD_All1460": {
+      "family": "RealMLP-TD (PyTabKit)",
+      "device": "GPU L4",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.116912,
+      "cv_norm1458": 0.112039,
+      "fold_std": 0.018798,
+      "res_corr_vs_best_gbdt": 0.9263,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "RealMLP_TD_Elast": {
+      "family": "RealMLP-TD (PyTabKit)",
+      "device": "GPU L4",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.114864,
+      "cv_norm1458": 0.10814,
+      "fold_std": 0.021127,
+      "res_corr_vs_best_gbdt": 0.8936,
+      "runtime_s": 0.0,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -5127,6 +5153,12 @@
       "device": "L4+TPU+CPU",
       "message": "Cycle 7 Live Sync: 43 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)",
       "formatted": "[2026-12-06T02:12:23Z] [L4+TPU+CPU] Cycle 7 Live Sync: 43 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)"
+    },
+    {
+      "timestamp_utc": "2026-12-06T02:23:01Z",
+      "device": "L4+TPU+CPU",
+      "message": "Cycle 7 Live Sync: 45 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)",
+      "formatted": "[2026-12-06T02:23:01Z] [L4+TPU+CPU] Cycle 7 Live Sync: 45 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)"
     }
   ]
 }
