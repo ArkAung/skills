@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Enveda CASMI 2026: Complete Experiment Log, Benchmarks, and Telemetry Reference</title>
+<meta name="description" content="Identifying unknown natural products from tandem mass spectra: three validation regimes, leakage traps, MSCP-FPNet, forward fragmentation simulators, and honest Kaggle limits." />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="Enveda CASMI 2026: Complete Experiment Log, Benchmarks, and Telemetry Reference" />
+<meta property="og:description" content="Identifying unknown natural products from tandem mass spectra: three validation regimes, leakage traps, MSCP-FPNet, forward fragmentation simulators, and honest Kaggle limits." />
+<style>
+  :root {
+    --bg: #fcfcfa;
+    --surface: #ffffff;
+    --surface-alt: #f7f9fc;
+    --ink: #1a1d21;
+    --muted: #5b636e;
+    --accent: #006ba4;
+    --accent2: #ff800e;
+    --accent-green: #1f8b4c;
+    --accent-purple: #6b4fbb;
+    --border: #e4e7ec;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Georgia, serif;
+    font-size: 18px;
+    line-height: 1.72;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 36px 24px 92px;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    color: var(--muted);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .topbar a {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .topbar a:hover { text-decoration: underline; }
+  .tabbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 26px;
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .tab-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { background: var(--surface-alt); color: var(--ink); }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .tab-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.2);
+    color: inherit;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .tab-btn:not(.active) .tab-pill {
+    background: #eef4fa;
+    color: var(--accent);
+  }
+  .tab-btn:not(.active) .tab-pill.live-running {
+    background: #fff1e5;
+    color: #c85600;
+  }
+  .live-meta-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    flex-wrap: wrap;
+  }
+  .btn-mini {
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn-mini:hover { background: #eaf0f7; }
+  .btn-mini.active { background: #e8f3fa; border-color: var(--accent); color: var(--accent); }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    background: #8c96a4;
+  }
+  .dot.running { background: #1f8b4c; box-shadow: 0 0 0 3px rgba(31,139,76,0.2); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Blog styles */
+  .kicker {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  h1 {
+    font-size: clamp(1.9rem, 4vw, 2.55rem);
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    margin: 0 0 22px;
+  }
+  h2 {
+    font-size: 1.52rem;
+    line-height: 1.28;
+    margin: 44px 0 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.18rem;
+    margin: 28px 0 10px;
+  }
+  p { margin: 0 0 18px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86em;
+    background: #f1f3f5;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  pre {
+    background: #14181f;
+    color: #f4f6f8;
+    padding: 16px 20px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 0.88em;
+    line-height: 1.55;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+  figure {
+    margin: 28px 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+  }
+  figcaption {
+    margin-top: 10px;
+    font-size: 0.86rem;
+    color: var(--muted);
+    text-align: center;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 24px 0;
+    font-size: 0.92rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    display: block;
+    overflow-x: auto;
+  }
+  th, td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  th {
+    background: #f5f7fa;
+    font-weight: 600;
+  }
+  tr:last-child td { border-bottom: none; }
+  ol, ul { margin: 0 0 18px; padding-left: 24px; }
+  li { margin-bottom: 8px; }
+
+  /* Live Dashboard styles */
+  #panel-live, #panel-casmi26-live {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+  }
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .kpi-val {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .live-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 18px;
+    margin-bottom: 20px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    margin-bottom: 20px;
+  }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0;
+  }
+  .card-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .worker-row {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: var(--surface-alt);
+  }
+  .worker-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .badge-tpu { background: #fff0e2; color: #c75300; }
+  .badge-l4 { background: #f2edff; color: #5637b3; }
+  .badge-cpu { background: #e8f3fa; color: #005887; }
+  .badge-run { background: #e6f5ec; color: #19743f; }
+  .badge-done { background: #eef1f4; color: #47505a; }
+  .badge-pareto { background: #f2edff; color: #5637b3; }
+  .prog-track {
+    height: 8px;
+    background: #e6ebf1;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+  .prog-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .prog-fill.tpu { background: var(--accent2); }
+  .event-feed {
+    max-height: 290px;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    background: #14181f;
+    color: #e4e8ee;
+    border-radius: 8px;
+    padding: 10px 12px;
+    line-height: 1.5;
+  }
+  .event-line { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 3px; }
+  .chart-box { position: relative; width: 100%; }
+  .chart-box svg { width: 100%; height: auto; display: block; }
+  .svg-tooltip {
+    position: fixed;
+    pointer-events: none;
+    background: rgba(20,24,31,0.95);
+    color: #fff;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    z-index: 9999;
+    display: none;
+    max-width: 280px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+  }
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .filter-input {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    min-width: 200px;
+  }
+  .data-table {
+    font-size: 13px;
+    margin: 0;
+  }
+  .data-table th {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .data-table th:hover { background: #e8eef6; }
+  .data-table td { white-space: nowrap; }
+  .empty-state {
+    padding: 20px;
+    text-align: center;
+    color: var(--muted);
+    background: var(--surface-alt);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .gallery-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--surface-alt);
+  }
+  .gallery-item img {
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+    display: block;
+  }
+  .gallery-cap {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+    text-align: center;
+  }
+  .status-banner {
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-bottom: 18px;
+    font-size: 14px;
+    line-height: 1.5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .status-banner.loading { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+  .status-banner.ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+  .status-banner.stale { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+  .status-banner.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .doc-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 22px;
+    padding: 8px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .doc-pill {
+    padding: 5px 12px;
+    border-radius: 7px;
+    color: var(--muted);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .doc-pill:hover { background: var(--surface-alt); color: var(--ink); text-decoration: none; }
+  .doc-pill.active { background: var(--accent); color: #ffffff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <span><a href="https://github.com/ArkAung/skills">ArkAung/skills</a> / Enveda CASMI 2026</span>
+    <span><a href="./casmi26_blog.md">Article Markdown</a> &middot; <a href="./casmi26_experiment_log.md">Log Markdown</a> &middot; <a href="./casmi26_live_status.json">Live JSON</a> &middot; <a href="https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra">Kaggle Competition</a></span>
+  </div>
+  <nav class="doc-nav" aria-label="CASMI 2026 Navigation">
+    <a class="doc-pill" href="./casmi26.html">Research Article</a>
+    <a class="doc-pill active" href="./casmi26_log.html">Experiment Log</a>
+    <a class="doc-pill" href="./casmi26_live.html">Live Dashboard</a>
+    <a class="doc-pill" href="./index.html">All Projects Hub</a>
+  </nav>
+  <article>
+    <div class="kicker">Supplementary Technical Log &middot; Enveda CASMI 2026</div>
+    <h1>Enveda CASMI 2026: Complete Experiment Log, Benchmarks, and Telemetry Reference</h1>
+    <p><em>Companion log to the <a href="./casmi26.html">CASMI 2026 Research Article</a> (<a href="./casmi26_blog.md">Markdown</a>) and the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</em></p>
+<h2>1. Dataset and Pre-Processing Audit</h2>
+<p>Exploratory audit across <code>train.parquet</code>, <code>test.parquet</code>, and provenance tables under <a href="https://www.rdkit.org/">RDKit</a> <code>2026.03.3</code>:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Metric / Split Property</th>
+<th style="text-align:left">Verified Count or Value</th>
+<th style="text-align:left">Engineering Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Training MS/MS rows (<code>train.parquet</code>)</td>
+<td style="text-align:left"><code>2,539,608</code></td>
+<td style="text-align:left"><code>82,889,678</code> total fragment peaks logged in Cycle 0</td>
+</tr>
+<tr>
+<td style="text-align:left">Unique raw SMILES strings</td>
+<td style="text-align:left"><code>277,566</code></td>
+<td style="text-align:left">Collapse to <code>274,198</code> canonical <code>metric_key</code> keys under RDKit <code>2026.03.3</code></td>
+</tr>
+<tr>
+<td style="text-align:left">Tautomer key drift (<code>inchikey14</code> mismatch)</td>
+<td style="text-align:left"><code>4,459</code> (<code>1.606%</code>)</td>
+<td style="text-align:left">Prevented silent fold leakage via canonical tautomer <code>metric_key</code> grouping</td>
+</tr>
+<tr>
+<td style="text-align:left">Adduct normalization fixes</td>
+<td style="text-align:left"><code>27,789</code></td>
+<td style="text-align:left">Normalized <code>adduct</code> labels prior to neutral-mass calculation</td>
+</tr>
+<tr>
+<td style="text-align:left">Precursor error <code>&gt; 50 ppm</code> scans</td>
+<td style="text-align:left"><code>51,295</code> (<code>2.02%</code>)</td>
+<td style="text-align:left">Flagged in Stage 0 repair prior to <code>+-10 ppm</code> pool lookup</td>
+</tr>
+<tr>
+<td style="text-align:left">Native <code>timsTOF</code> training scans</td>
+<td style="text-align:left"><code>1,154,969</code></td>
+<td style="text-align:left"><code>1,153,785</code> from <code>enveda-180</code> + <code>1,184</code> from <code>enveda-np-examples</code></td>
+</tr>
+<tr>
+<td style="text-align:left">Curated NP catalogue presence bias</td>
+<td style="text-align:left"><code>99.6%</code> vs <code>0.1%</code></td>
+<td style="text-align:left"><code>99.6%</code> of <code>enveda-np-examples</code> vs <code>0.1%</code> of <code>enveda-180</code> sit in curated NP databases</td>
+</tr>
+<tr>
+<td style="text-align:left">Public <code>test.parquet</code> queries</td>
+<td style="text-align:left"><code>1,213</code> spectra (<code>400</code> mols)</td>
+<td style="text-align:left">Scans/mol: <code>min=1</code>, <code>p50=3</code>, <code>max=9</code>; <code>987</code> pos (<code>959 [M+H]+</code>, <code>22 [M+Na]+</code>), <code>226</code> neg (<code>193 [M-H]-</code>, <code>31 [M+CH2O2-H]-</code>)</td>
+</tr>
+</tbody>
+</table>
+<figure><img alt="" src="./assets/casmi26_eda_spectra_landscape.png" loading="lazy" /><figcaption>EDA Spectra Landscape and Adduct Audit</figcaption></figure>
+<h2>2. Benchmark Definitions, Formulae, and Leakage Audits</h2>
+<p>Because each benchmark version changed split populations, pool construction, and prior rules, cross-version composites are <strong>not directly comparable</strong>.</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Benchmark</th>
+<th style="text-align:left">Molecules</th>
+<th style="text-align:left">Pool &amp; Retrieval Structure</th>
+<th style="text-align:left">Composite Formula</th>
+<th style="text-align:left">Purpose &amp; Guardrail</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Bench V1</strong> (<code>C0</code> - <code>C1</code>)</td>
+<td style="text-align:left"><code>2,000</code> (<code>400</code> Tier A / <code>1,200</code> Tier B / <code>400</code> Tier C)</td>
+<td style="text-align:left"><code>1,130,944</code> unified catalog (<code>A/B/C</code> recall <code>99.75% / 95.75% / 85.25%</code>)</td>
+<td style="text-align:left"><code>0.25*A + 0.55*B + 0.20*C</code></td>
+<td style="text-align:left">Quantify zero-spectra lift and audit catalogue metadata leakage (<code>+0.249</code> jump)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Bench V2</strong> (<code>C2</code>)</td>
+<td style="text-align:left"><code>1,450</code> (<code>1,200</code> <code>Slice_ID_Fold0</code> [<code>600 timsTOF</code>, <code>967 LowCit</code>] + <code>250</code> <code>Slice_NP250_FoldSafe</code>)</td>
+<td style="text-align:left"><code>710,701</code> pool + <code>105.9M</code> PubChem (<code>top160_pool_recall = 0.99931</code>, <code>1,449/1,450</code>)</td>
+<td style="text-align:left"><code>0.40*ID_Fold0 + 0.45*NP250 + 0.15*LowCit</code></td>
+<td style="text-align:left">Evaluate 4-family rankers + all-adduct forward simulators (<code>ICEBERG</code>, <code>GLACIER</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>C3 50/50 Gate</strong> (<code>C3</code>)</td>
+<td style="text-align:left"><code>1,450</code> (<code>ID_Fold0</code> &amp; <code>NP250_FoldSafe</code>, equal slice weight)</td>
+<td style="text-align:left">Same <code>710,701</code> zero-leak fold pools</td>
+<td style="text-align:left"><code>0.50*ID_Fold0 + 0.50*NP250_FoldSafe</code></td>
+<td style="text-align:left">Isolate neural fingerprint &amp; hard-isomer contrastive gain without prior or tree rankers</td>
+</tr>
+</tbody>
+</table>
+<h3>Pretrained <code>Spec2Mol</code> Overlap Audit (<code>c3_spec2mol_audit.json</code>)</h3>
+<ul>
+<li>Verdict: <strong><code>CLEAN_ON_NP250_LEAKY_ON_FOLD0</code></strong></li>
+<li><code>Slice_NP250_FoldSafe</code>: <code>250 / 250</code> (<code>100.0%</code>) clean unseen relative to <code>Spec2Mol</code> training (<code>248</code> matched in <code>held_out_molecules.csv</code>).</li>
+<li><code>Slice_ID_Fold0</code>: only <code>74 / 1,200</code> (<code>6.17%</code>) clean; <code>1,126 / 1,200</code> (<code>93.83%</code>) already seen during pretraining.</li>
+<li><code>Slice_LowCit_Novel</code>: only <code>56 / 967</code> (<code>5.79%</code>) clean.</li>
+<li>Policy action: excluded <code>Spec2Mol</code> signals from Fold-0 evaluation and kept quarantined exclusively for verified fold-safe scaffolds.</li>
+</ul>
+<h2>3. Cycle 0 and Cycle 1 Quantitative Ledger (<code>Bench V1</code>)</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Cycle / Contender</th>
+<th style="text-align:left">Bench A (Known Ref)</th>
+<th style="text-align:left">Bench B (Zero-Spec)</th>
+<th style="text-align:left">Bench C (Unseen Scaffold)</th>
+<th style="text-align:left">Bench V1 Composite</th>
+<th style="text-align:left">Orthog. vs Lib / Recall@25</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>C0_ModCosine</code></td>
+<td style="text-align:left"><code>0.78111</code> (<code>Top1=0.700</code>)</td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.19528</code></td>
+<td style="text-align:left">Direct baseline</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C0_NeutralLoss</code></td>
+<td style="text-align:left"><code>0.76508</code></td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.19127</code></td>
+<td style="text-align:left"><code>orthog=0.3330</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C0_Entropy</code> (<code>12.4s</code>)</td>
+<td style="text-align:left"><code>0.86199</code> (<code>Top1=0.7975</code>)</td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.21550</code></td>
+<td style="text-align:left"><code>orthog=0.1845</code>, <code>Recall@25=0.9725</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_AnalogProp</code></td>
+<td style="text-align:left">-</td>
+<td style="text-align:left"><code>0.11253</code></td>
+<td style="text-align:left"><code>0.17337</code></td>
+<td style="text-align:left"><code>0.30048</code></td>
+<td style="text-align:left">Neighbour voting baseline</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_Linear</code></td>
+<td style="text-align:left">-</td>
+<td style="text-align:left"><code>0.29555</code></td>
+<td style="text-align:left">-</td>
+<td style="text-align:left"><code>0.42278</code></td>
+<td style="text-align:left">Linear pairwise blend</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_CatBoost</code></td>
+<td style="text-align:left">-</td>
+<td style="text-align:left">-</td>
+<td style="text-align:left">-</td>
+<td style="text-align:left"><code>0.48809</code></td>
+<td style="text-align:left">Prior-free GBDT</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_XGB</code></td>
+<td style="text-align:left">-</td>
+<td style="text-align:left">-</td>
+<td style="text-align:left">-</td>
+<td style="text-align:left"><code>0.49166</code></td>
+<td style="text-align:left">Prior-free GBDT</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_LGBM</code></td>
+<td style="text-align:left">-</td>
+<td style="text-align:left">-</td>
+<td style="text-align:left">-</td>
+<td style="text-align:left"><code>0.49364</code></td>
+<td style="text-align:left">Prior-free GBDT</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_MetaBlend_PriorFree</code></td>
+<td style="text-align:left"><code>0.85282</code></td>
+<td style="text-align:left"><code>0.36886</code> (<code>B_tims=0.41428</code>)</td>
+<td style="text-align:left"><code>0.40471</code></td>
+<td style="text-align:left"><code>0.49702</code></td>
+<td style="text-align:left"><code>Recall@25=82.17%</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_WithPriors_Ablation</code> <em>(Rejected)</em></td>
+<td style="text-align:left">-</td>
+<td style="text-align:left"><code>0.68844</code></td>
+<td style="text-align:left"><code>0.78617</code></td>
+<td style="text-align:left"><code>0.74622</code></td>
+<td style="text-align:left"><code>+0.249</code> fake CV from 4 catalogue flags</td>
+</tr>
+</tbody>
+</table>
+<figure><img alt="" src="./assets/casmi26_cv_vs_tier_archaeology.png" loading="lazy" /><figcaption>Cycle 0 and Cycle 1 Tier Archaeology</figcaption></figure>
+<h2>4. Cycle 2 Full 13-Contender Bench-V2 &amp; ELO Ledger (<code>c2_summary.json</code>)</h2>
+<p><strong>Hyperparameters and Ensemble Configuration (<code>c2_meta</code>)</strong>:</p>
+<ul>
+<li>4-family ranker blend weights (<code>[LGBM, CatBoost, XGBoost, IsoDiff-Net]</code>): <code>[0.35, 0.20, 0.20, 0.25]</code></li>
+<li>Forward simulator rerank weights (<code>[ICEBERG, GLACIER]</code>): <code>[0.65, 0.65]</code> (<code>1,226</code> multi-isomer eligible molecules; <code>ICEBERG</code> cov <code>616/1,226</code>, <code>GLACIER</code> cov <code>1,225/1,226</code>)</li>
+<li>Rank-1 lock guard: triggered when direct spectral <code>wc &gt;= 0.96</code> with score gap <code>&gt;= 0.08</code></li>
+<li>PubChem prior blending weight: <code>pubchem_prior_w = 0.25</code></li>
+<li>Feature matrix dims: <code>61</code> features (With-Prior) / <code>48</code> features (Prior-Free); <code>mscp_elem_is_log1p = false</code>; total script eval elapsed <code>3525.2s</code>.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Contender (<code>Bench-V2</code>, <code>n=1,450</code>)</th>
+<th style="text-align:left">ID Fold0 (<code>1,200</code>)</th>
+<th style="text-align:left">ID timsTOF (<code>600</code>)</th>
+<th style="text-align:left">NP250 FoldSafe (<code>250</code>)</th>
+<th style="text-align:left">LowCit Novel (<code>967</code>)</th>
+<th style="text-align:left">Composite Bench-V2</th>
+<th style="text-align:left">Top-1 All</th>
+<th style="text-align:left">Bradley-Terry ELO (Win %)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>C2_FullSwarm_ICE_GL</code></td>
+<td style="text-align:left"><strong><code>0.90172</code></strong></td>
+<td style="text-align:left"><strong><code>0.93928</code></strong></td>
+<td style="text-align:left"><strong><code>0.90827</code></strong></td>
+<td style="text-align:left"><strong><code>0.90938</code></strong></td>
+<td style="text-align:left"><strong><code>0.90582</code></strong></td>
+<td style="text-align:left"><strong><code>0.84483</code></strong></td>
+<td style="text-align:left"><strong><code>7715.1</code> (<code>99.69%</code>)</strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_MetaBlend_Plus_GL</code></td>
+<td style="text-align:left"><code>0.89697</code></td>
+<td style="text-align:left"><code>0.93448</code></td>
+<td style="text-align:left"><code>0.90622</code></td>
+<td style="text-align:left"><code>0.90480</code></td>
+<td style="text-align:left"><code>0.90231</code></td>
+<td style="text-align:left"><code>0.83724</code></td>
+<td style="text-align:left"><code>7306.6</code> (<code>91.97%</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_MetaBlend_Plus_ICE</code></td>
+<td style="text-align:left"><code>0.88618</code></td>
+<td style="text-align:left"><code>0.93456</code></td>
+<td style="text-align:left"><code>0.87937</code></td>
+<td style="text-align:left"><code>0.89920</code></td>
+<td style="text-align:left"><code>0.88507</code></td>
+<td style="text-align:left"><code>0.81379</code></td>
+<td style="text-align:left"><code>6877.3</code> (<code>83.06%</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_LGBM_WithPrior</code></td>
+<td style="text-align:left"><code>0.87779</code></td>
+<td style="text-align:left"><code>0.92137</code></td>
+<td style="text-align:left"><code>0.88162</code></td>
+<td style="text-align:left"><code>0.89346</code></td>
+<td style="text-align:left"><code>0.88186</code></td>
+<td style="text-align:left"><code>0.80483</code></td>
+<td style="text-align:left"><code>6430.0</code> (<code>70.83%</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_4Fam_MetaBlend</code></td>
+<td style="text-align:left"><code>0.87749</code></td>
+<td style="text-align:left"><code>0.92291</code></td>
+<td style="text-align:left"><code>0.87937</code></td>
+<td style="text-align:left"><code>0.89114</code></td>
+<td style="text-align:left"><code>0.88038</code></td>
+<td style="text-align:left"><code>0.80276</code></td>
+<td style="text-align:left"><code>6355.5</code> (<code>68.19%</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_XGB_WithPrior</code></td>
+<td style="text-align:left"><code>0.87787</code></td>
+<td style="text-align:left"><code>0.92264</code></td>
+<td style="text-align:left"><code>0.86062</code></td>
+<td style="text-align:left"><code>0.89259</code></td>
+<td style="text-align:left"><code>0.87231</code></td>
+<td style="text-align:left"><code>0.80069</code></td>
+<td style="text-align:left"><code>6139.3</code> (<code>60.61%</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_IsoDiff_WithPrior</code></td>
+<td style="text-align:left"><code>0.84304</code></td>
+<td style="text-align:left"><code>0.90247</code></td>
+<td style="text-align:left"><code>0.87580</code></td>
+<td style="text-align:left"><code>0.86107</code></td>
+<td style="text-align:left"><code>0.86048</code></td>
+<td style="text-align:left"><code>0.76414</code></td>
+<td style="text-align:left"><code>5336.5</code> (<code>41.67%</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_CatBoost_WithPrior</code></td>
+<td style="text-align:left"><code>0.87606</code></td>
+<td style="text-align:left"><code>0.91942</code></td>
+<td style="text-align:left"><code>0.83325</code></td>
+<td style="text-align:left"><code>0.88958</code></td>
+<td style="text-align:left"><code>0.85882</code></td>
+<td style="text-align:left"><code>0.79034</code></td>
+<td style="text-align:left"><code>5774.4</code> (<code>50.64%</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_LGBM_PriorFree</code></td>
+<td style="text-align:left"><code>0.85300</code></td>
+<td style="text-align:left"><code>0.92121</code></td>
+<td style="text-align:left"><code>0.61089</code></td>
+<td style="text-align:left"><code>0.88604</code></td>
+<td style="text-align:left"><code>0.74900</code></td>
+<td style="text-align:left"><code>0.72345</code></td>
+<td style="text-align:left"><code>4877.6</code> (<code>33.33%</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_IsoDiff_PriorFree</code></td>
+<td style="text-align:left"><code>0.83417</code></td>
+<td style="text-align:left"><code>0.90534</code></td>
+<td style="text-align:left"><code>0.58640</code></td>
+<td style="text-align:left"><code>0.86890</code></td>
+<td style="text-align:left"><code>0.72788</code></td>
+<td style="text-align:left"><code>0.69517</code></td>
+<td style="text-align:left"><code>4360.6</code> (<code>25.00%</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_DualFP_Ensemble</code></td>
+<td style="text-align:left"><code>0.79854</code></td>
+<td style="text-align:left"><code>0.86918</code></td>
+<td style="text-align:left"><code>0.54831</code></td>
+<td style="text-align:left"><code>0.83128</code></td>
+<td style="text-align:left"><code>0.69085</code></td>
+<td style="text-align:left"><code>0.64552</code></td>
+<td style="text-align:left"><code>3685.5</code> (<code>14.22%</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_FPNet_Fold0</code></td>
+<td style="text-align:left"><code>0.79280</code></td>
+<td style="text-align:left"><code>0.86479</code></td>
+<td style="text-align:left"><code>0.55547</code></td>
+<td style="text-align:left"><code>0.82483</code></td>
+<td style="text-align:left"><code>0.69081</code></td>
+<td style="text-align:left"><code>0.63172</code></td>
+<td style="text-align:left"><code>3536.1</code> (<code>10.78%</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C2_MSCP_FPNet_FoldSafe</code></td>
+<td style="text-align:left"><code>0.70583</code></td>
+<td style="text-align:left"><code>0.77448</code></td>
+<td style="text-align:left"><code>0.43013</code></td>
+<td style="text-align:left"><code>0.73831</code></td>
+<td style="text-align:left"><code>0.58664</code></td>
+<td style="text-align:left"><code>0.52897</code></td>
+<td style="text-align:left"><code>1800.0</code> (<code>0.00%</code>)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Out-of-Pool <code>NP250</code> Rescue Stress Test (<code>out_of_pool_pubchem_np250</code>)</strong>:</p>
+<ul>
+<li><code>fold0_prior_free_mrr25 = 0.29229</code></li>
+<li><code>fold0_plus_0.25_prior_mrr25 = 0.88910</code></li>
+<li><code>fold0_plus_0.50_prior_mrr25 = 0.94567</code></li>
+<li><em>Methodological caveat</em>: The ELO ratings above are fitted across <code>300</code> stratified bootstrap subsamples drawn with replacement from the same <code>1,450</code> <code>Bench-V2</code> compounds; overlapping subsamples quantify internal ranking stability rather than 300 independent validation trials.</li>
+</ul>
+<figure><img alt="" src="./assets/casmi26_c2_ablation_and_cost.png" loading="lazy" /><figcaption>Cycle 2 Bench-V2 Ablation Cascade and Compute Economics</figcaption></figure>
+<figure><img alt="" src="./assets/casmi26_pareto_elo_arena.png" loading="lazy" /><figcaption>Cycle 2 Pareto Frontier and 300-Slice ELO Arena</figcaption></figure>
+<h2>5. Cycle 3 Hard-Isomer <code>MSCP-FPNet-v2</code> Gate &amp; Full-Data Checkpoint (<code>c3_mscp_v2_gate.json</code>)</h2>
+<p>Hypothesis: replacing random in-batch negatives with <code>K=16</code> same-formula hard negative decoys forces Head C (<code>256-d</code> contrastive isomer bi-encoder) to attend to fine fragmentation differences between exact-mass isomers (<code>step=2304</code>, <code>844.8s</code> L4).</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Checkpoint / Blend (Zero-Leak)</th>
+<th style="text-align:left">ID Fold0 MRR (Top-1)</th>
+<th style="text-align:left">NP250 MRR (Top-1)</th>
+<th style="text-align:left">LowCit MRR</th>
+<th style="text-align:left">Balanced <code>50/50</code> Composite</th>
+<th style="text-align:left">Delta vs Baseline</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>c2_mscp_headA</code></td>
+<td style="text-align:left"><code>0.70583</code> (<code>0.5783</code>)</td>
+<td style="text-align:left"><code>0.43013</code> (<code>0.2920</code>)</td>
+<td style="text-align:left"><code>0.73831</code></td>
+<td style="text-align:left"><code>0.56798</code></td>
+<td style="text-align:left">Reference C2 Head A</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>c2_mscp_headAC</code></td>
+<td style="text-align:left"><code>0.72193</code> (<code>0.6000</code>)</td>
+<td style="text-align:left"><code>0.43457</code> (<code>0.2760</code>)</td>
+<td style="text-align:left"><code>0.75593</code></td>
+<td style="text-align:left"><code>0.57825</code></td>
+<td style="text-align:left"><code>+0.01027</code> over Head A</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>v2_headA_only</code></td>
+<td style="text-align:left"><code>0.73031</code> (<code>0.6150</code>)</td>
+<td style="text-align:left"><code>0.44829</code> (<code>0.2960</code>)</td>
+<td style="text-align:left"><code>0.76264</code></td>
+<td style="text-align:left"><code>0.58930</code></td>
+<td style="text-align:left"><code>+0.02132</code> over <code>c2_headA</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>v2_headAC</code></td>
+<td style="text-align:left"><code>0.74938</code> (<code>0.6400</code>)</td>
+<td style="text-align:left"><code>0.47288</code> (<code>0.3200</code>)</td>
+<td style="text-align:left"><code>0.78280</code></td>
+<td style="text-align:left"><code>0.61113</code></td>
+<td style="text-align:left"><code>+0.03288</code> over <code>c2_headAC</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>v2_headAC_hiCon</code></td>
+<td style="text-align:left"><code>0.75544</code> (<code>0.6483</code>)</td>
+<td style="text-align:left"><code>0.46732</code> (<code>0.3120</code>)</td>
+<td style="text-align:left"><code>0.79057</code></td>
+<td style="text-align:left"><strong><code>0.61138</code></strong></td>
+<td style="text-align:left"><strong><code>+0.03313</code></strong> over <code>c2_headAC</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>fpnet_fold0</code> <em>(Baseline)</em></td>
+<td style="text-align:left"><code>0.79280</code> (<code>0.6850</code>)</td>
+<td style="text-align:left"><code>0.55547</code> (<code>0.3760</code>)</td>
+<td style="text-align:left"><code>0.82483</code></td>
+<td style="text-align:left"><code>0.67414</code></td>
+<td style="text-align:left">Standalone FPNet</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>c2_blend_fp_mscp</code></td>
+<td style="text-align:left"><code>0.81288</code> (<code>0.7158</code>)</td>
+<td style="text-align:left"><code>0.56140</code> (<code>0.3960</code>)</td>
+<td style="text-align:left"><code>0.84457</code></td>
+<td style="text-align:left"><code>0.68714</code></td>
+<td style="text-align:left"><code>+0.01300</code> over <code>fpnet_fold0</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>blend_fp_v2_0.25_0.15</code></td>
+<td style="text-align:left"><strong><code>0.81635</code></strong> (<code>0.7175</code>)</td>
+<td style="text-align:left"><strong><code>0.57534</code></strong> (<code>0.4040</code>)</td>
+<td style="text-align:left"><strong><code>0.84652</code></strong></td>
+<td style="text-align:left"><strong><code>0.69585</code></strong></td>
+<td style="text-align:left"><strong><code>+0.02171</code></strong> (<code>+0.00871</code> vs C2 blend)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Full-Data <code>MSCP-FPNet-v2</code> Production Checkpoint (<code>--mode full</code>)</strong>:</p>
+<ul>
+<li>Trained on <code>274,178</code> unique canonical molecules / <code>2,539,303</code> filtered scans (<code>step=2100</code>, <code>840.1s</code> on <code>casmi-l4</code>).</li>
+<li>Logged training accuracies: <code>acc_fp = 0.7761</code>, <code>acc_con = 0.7920</code>.</li>
+<li>Saved weight artefact on L4 workspace: <code>/content/casmi26/c3_models/mscp_v2_full.pt</code> (<code>85.3 MB</code>).</li>
+</ul>
+<h2>6. Engineering Fixes &amp; Debugging Ledger</h2>
+<ol>
+<li><strong>DreaMS <code>float16</code> NaN Overflow</strong>: Inferring <a href="https://github.com/pluskal-lab/DreaMS">DreaMS</a> in <code>float16</code> triggered <code>NaN</code> activations inside transformer attention projections on high-intensity peaks; pinned inference strictly to <code>bfloat16</code> on L4 GPU and <code>float32</code> on CPU.</li>
+<li><strong>Python 3.13 + Forward Simulator Dependency Conflict</strong>: Running <a href="https://iceberg-ms.mit.edu/">ICEBERG</a> and <a href="https://arxiv.org/html/2606.29161v1">GLACIER</a> alongside pinned <code>RDKit 2026.03.3</code> inside one environment hit <code>numpy</code>/package version collisions. Isolated both simulators under <code>/tmp/ice_site</code> with dedicated wheel isolation cleanly preserving zero version pollution for <code>metric_key</code> hashing.</li>
+<li><strong>Pinned RDKit Kaggle Wheel</strong>: Installed <code>/kaggle/input/datasets/dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets/rdkit-2026-3-3-wheel/rdkit-2026-3-3-cp313-cp313-manylinux_2_28_x86_64.whl</code> at kernel init (<code>[INIT] Active RDKit version: 2026.03.3</code>) so submission key deduplication matches offline CV exactly.</li>
+<li><strong>Kaggle <code>v2</code> T4 Queue Timeout -&gt; CPU Fallback</strong>: Pushing <code>arkaung/casmi26-v2-frontier-nb</code> (<code>kernelId: 150097204</code>, <code>Tesla T4</code>) remained <code>QUEUED</code> past <code>900s</code>. Switched cleanly to <code>arkaung/casmi26-v2-frontier-cpu</code> (<code>kernelId: 150099769</code>, <code>enable_gpu: false</code>), which started running within <code>25s</code>, initialized <code>12</code> memory-mapped PubChem bins (<code>105.9M</code> index), produced <code>400</code> verified submission rows with <code>3,225</code> PubChem rescues in <code>1019.9s</code> (<code>0</code> tracebacks), while intentionally setting <code>ICEBERG cov=0/400</code> and <code>GLACIER cov=0/400</code> to fit safely inside CPU latency bounds.</li>
+</ol>
+<h2>7. Compute Cost Benchmark &amp; Kaggle Submission Ledger</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Benchmark Item</th>
+<th style="text-align:left">Hardware Backend</th>
+<th style="text-align:left">Measured Runtime / Throughput</th>
+<th style="text-align:left">Compute Unit Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>MSCP-FPNet</code> Inference (<code>400</code> mols, <code>c2_compute_bench.json</code>)</td>
+<td style="text-align:left">Colab L4 GPU (<code>22 GB</code>)</td>
+<td style="text-align:left"><code>0.343s</code> (<code>42.66x</code> speedup vs CPU)</td>
+<td style="text-align:left"><code>0.00026 CU / 400 mols</code> (<code>2.73 CU/hr</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>MSCP-FPNet</code> Inference (<code>400</code> mols, <code>c2_compute_bench.json</code>)</td>
+<td style="text-align:left">Devbox CPU (<code>2 vCPU</code>)</td>
+<td style="text-align:left"><code>14.635s</code></td>
+<td style="text-align:left">Local CPU baseline</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ICEBERG</code> Forward Simulator (<code>616 / 1,226</code> eval, <code>162/162</code> test)</td>
+<td style="text-align:left">Colab L4 (<code>4.86 GB VRAM</code>)</td>
+<td style="text-align:left"><code>51.7 pred/s</code> eval (<code>60.6 pred/s</code> / <code>252s</code> test)</td>
+<td style="text-align:left">Amortized in <code>casmi-l4</code> session (<code>133.36 CU</code> total across C0-C3)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>GLACIER</code> Forward Simulator (<code>1,225 / 1,226</code> eval, <code>162/162</code> test)</td>
+<td style="text-align:left">Colab L4 (Py3.13 <code>/tmp/ice_site</code>)</td>
+<td style="text-align:left"><code>117.3 pred/s</code> eval (<code>96.5 pred/s</code> / <code>156s</code> test)</td>
+<td style="text-align:left">Fastest multi-adduct physical scorer</td>
+</tr>
+<tr>
+<td style="text-align:left">Kaggle <code>v2</code> End-to-End Inference (<code>400</code> mols)</td>
+<td style="text-align:left">Kaggle CPU Worker (<code>32-bit fp32</code>)</td>
+<td style="text-align:left"><code>1019.9s</code> (<code>~17m</code>), <code>3,225</code> PubChem hits</td>
+<td style="text-align:left"><code>0</code> CU (Kaggle quota slot <code>2/5</code>)</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Submission Version</th>
+<th style="text-align:left">Kernel Slug &amp; Ref</th>
+<th style="text-align:left">Configuration Summary</th>
+<th style="text-align:left">Bench-V1 / Bench-V2 Ref</th>
+<th style="text-align:left">External Kaggle Public LB &amp; Rank</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>v1</code></td>
+<td style="text-align:left"><code>arkaung/casmi26-v1-zero-leak-baseline</code> (<code>ref=59426004</code>)</td>
+<td style="text-align:left">CPU Prior-Free (<code>1.13M</code> pool, no PubChem Channel B, no <code>MSCP-FPNet</code>, no <code>ICE/GL</code>)</td>
+<td style="text-align:left">Bench V1 prior-free <code>0.49702</code></td>
+<td style="text-align:left"><strong><code>0.119</code></strong> (Rank <code>6541 / 6997</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>v2</code></td>
+<td style="text-align:left"><code>arkaung/casmi26-v2-frontier-cpu</code> (<code>ver=1</code>, <code>ref=59457362</code>)</td>
+<td style="text-align:left"><code>FPNet + MSCP-FPNet + DreaMS + 4-Fam MetaRankers + 105.9M PubChem (3,225 hits)</code></td>
+<td style="text-align:left">Bench V2 4-Fam <code>0.88038</code></td>
+<td style="text-align:left"><strong>Pending scoring</strong> (Audited OK, <code>400</code> rows)</td>
+</tr>
+</tbody>
+</table>
+<figure><img alt="" src="./assets/casmi26_kaggle_climb.png" loading="lazy" /><figcaption>CASMI 2026 Kaggle Public LB vs Offline Validation Trajectory</figcaption></figure>
+
+  </article>
+</div>
+
+</body>
+</html>

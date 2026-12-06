@@ -1,0 +1,1739 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Enveda CASMI 2026: Live Swarm Telemetry</title>
+<meta name="description" content="Identifying unknown natural products from tandem mass spectra: three validation regimes, leakage traps, MSCP-FPNet, forward fragmentation simulators, and honest Kaggle limits." />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="Enveda CASMI 2026: Live Swarm Telemetry" />
+<meta property="og:description" content="Identifying unknown natural products from tandem mass spectra: three validation regimes, leakage traps, MSCP-FPNet, forward fragmentation simulators, and honest Kaggle limits." />
+<style>
+  :root {
+    --bg: #fcfcfa;
+    --surface: #ffffff;
+    --surface-alt: #f7f9fc;
+    --ink: #1a1d21;
+    --muted: #5b636e;
+    --accent: #006ba4;
+    --accent2: #ff800e;
+    --accent-green: #1f8b4c;
+    --accent-purple: #6b4fbb;
+    --border: #e4e7ec;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Georgia, serif;
+    font-size: 18px;
+    line-height: 1.72;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 36px 24px 92px;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    color: var(--muted);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .topbar a {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .topbar a:hover { text-decoration: underline; }
+  .tabbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 26px;
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .tab-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { background: var(--surface-alt); color: var(--ink); }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .tab-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.2);
+    color: inherit;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .tab-btn:not(.active) .tab-pill {
+    background: #eef4fa;
+    color: var(--accent);
+  }
+  .tab-btn:not(.active) .tab-pill.live-running {
+    background: #fff1e5;
+    color: #c85600;
+  }
+  .live-meta-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    flex-wrap: wrap;
+  }
+  .btn-mini {
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn-mini:hover { background: #eaf0f7; }
+  .btn-mini.active { background: #e8f3fa; border-color: var(--accent); color: var(--accent); }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    background: #8c96a4;
+  }
+  .dot.running { background: #1f8b4c; box-shadow: 0 0 0 3px rgba(31,139,76,0.2); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Blog styles */
+  .kicker {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  h1 {
+    font-size: clamp(1.9rem, 4vw, 2.55rem);
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    margin: 0 0 22px;
+  }
+  h2 {
+    font-size: 1.52rem;
+    line-height: 1.28;
+    margin: 44px 0 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.18rem;
+    margin: 28px 0 10px;
+  }
+  p { margin: 0 0 18px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86em;
+    background: #f1f3f5;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  pre {
+    background: #14181f;
+    color: #f4f6f8;
+    padding: 16px 20px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 0.88em;
+    line-height: 1.55;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+  figure {
+    margin: 28px 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+  }
+  figcaption {
+    margin-top: 10px;
+    font-size: 0.86rem;
+    color: var(--muted);
+    text-align: center;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 24px 0;
+    font-size: 0.92rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    display: block;
+    overflow-x: auto;
+  }
+  th, td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  th {
+    background: #f5f7fa;
+    font-weight: 600;
+  }
+  tr:last-child td { border-bottom: none; }
+  ol, ul { margin: 0 0 18px; padding-left: 24px; }
+  li { margin-bottom: 8px; }
+
+  /* Live Dashboard styles */
+  #panel-live, #panel-casmi26-live {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+  }
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .kpi-val {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .live-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 18px;
+    margin-bottom: 20px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    margin-bottom: 20px;
+  }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0;
+  }
+  .card-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .worker-row {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: var(--surface-alt);
+  }
+  .worker-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .badge-tpu { background: #fff0e2; color: #c75300; }
+  .badge-l4 { background: #f2edff; color: #5637b3; }
+  .badge-cpu { background: #e8f3fa; color: #005887; }
+  .badge-run { background: #e6f5ec; color: #19743f; }
+  .badge-done { background: #eef1f4; color: #47505a; }
+  .badge-pareto { background: #f2edff; color: #5637b3; }
+  .prog-track {
+    height: 8px;
+    background: #e6ebf1;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+  .prog-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .prog-fill.tpu { background: var(--accent2); }
+  .event-feed {
+    max-height: 290px;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    background: #14181f;
+    color: #e4e8ee;
+    border-radius: 8px;
+    padding: 10px 12px;
+    line-height: 1.5;
+  }
+  .event-line { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 3px; }
+  .chart-box { position: relative; width: 100%; }
+  .chart-box svg { width: 100%; height: auto; display: block; }
+  .svg-tooltip {
+    position: fixed;
+    pointer-events: none;
+    background: rgba(20,24,31,0.95);
+    color: #fff;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    z-index: 9999;
+    display: none;
+    max-width: 280px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+  }
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .filter-input {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    min-width: 200px;
+  }
+  .data-table {
+    font-size: 13px;
+    margin: 0;
+  }
+  .data-table th {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .data-table th:hover { background: #e8eef6; }
+  .data-table td { white-space: nowrap; }
+  .empty-state {
+    padding: 20px;
+    text-align: center;
+    color: var(--muted);
+    background: var(--surface-alt);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .gallery-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--surface-alt);
+  }
+  .gallery-item img {
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+    display: block;
+  }
+  .gallery-cap {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+    text-align: center;
+  }
+  .status-banner {
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-bottom: 18px;
+    font-size: 14px;
+    line-height: 1.5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .status-banner.loading { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+  .status-banner.ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+  .status-banner.stale { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+  .status-banner.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .doc-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 22px;
+    padding: 8px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .doc-pill {
+    padding: 5px 12px;
+    border-radius: 7px;
+    color: var(--muted);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .doc-pill:hover { background: var(--surface-alt); color: var(--ink); text-decoration: none; }
+  .doc-pill.active { background: var(--accent); color: #ffffff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <span><a href="https://github.com/ArkAung/skills">ArkAung/skills</a> / Enveda CASMI 2026</span>
+    <span><a href="./casmi26_blog.md">Article Markdown</a> &middot; <a href="./casmi26_experiment_log.md">Log Markdown</a> &middot; <a href="./casmi26_live_status.json">Live JSON</a> &middot; <a href="https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra">Kaggle Competition</a></span>
+  </div>
+  <nav class="doc-nav" aria-label="CASMI 2026 Navigation">
+    <a class="doc-pill" href="./casmi26.html">Research Article</a>
+    <a class="doc-pill" href="./casmi26_log.html">Experiment Log</a>
+    <a class="doc-pill active" href="./casmi26_live.html">Live Dashboard</a>
+    <a class="doc-pill" href="./index.html">All Projects Hub</a>
+  </nav>
+  <div class="tabbar" style="margin-bottom:20px;">
+    <div style="font-weight:700;font-size:15px;color:#0f172a;">CASMI 2026 Live Experiment Telemetry</div>
+    <div class="live-meta-bar" style="display:flex;">
+      <span class="dot" id="live-dot"></span>
+      <span id="live-updated-label">CASMI Updated: loading</span>
+      <button class="btn-mini active" onclick="window.__swarmUI.toggleAuto(this)">Auto 30s: ON</button>
+      <button class="btn-mini" onclick="window.__swarmUI.refresh()">Refresh Now</button>
+    </div>
+  </div>
+  
+<section id="panel-casmi26-live" class="tab-panel active" aria-labelledby="tab-btn-casmi26-live">
+  <div id="casmi-status-banner" class="status-banner loading">Loading live CASMI 2026 telemetry...</div>
+  <div class="kpi-grid" id="casmi-live-kpis"></div>
+
+  <div class="live-grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">CASMI 2026 Parallel Compute Workers</h3>
+        <span class="card-sub" id="casmi-worker-phase-label">Phase 1: Init</span>
+      </div>
+      <div id="casmi-live-workers"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">Live Experiment Event Log</h3>
+        <span class="card-sub" id="casmi-event-count-label">Latest updates</span>
+      </div>
+      <div class="event-feed" id="casmi-live-events"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <h3 class="card-title">CASMI 2026 Pareto Frontier: MRR@25 vs Orthogonality &amp; Stability</h3>
+        <span class="card-sub">Higher MRR@25 (right) is better across zero-leak Bench A / Bench B / Bench C tiers</span>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="btn-mini active" id="casmi-pareto-mode-div" onclick="window.__casmiUI.setParetoMode('diversity')">MRR@25 vs Orthogonality</button>
+        <button class="btn-mini" id="casmi-pareto-mode-stab" onclick="window.__casmiUI.setParetoMode('stability')">MRR@25 vs Fold Std</button>
+      </div>
+    </div>
+    <div class="chart-box" id="casmi-pareto-chart"></div>
+    <div id="casmi-pareto-table-wrap" style="margin-top:12px;"></div>
+  </div>
+
+  <div class="live-grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">3-Tier Benchmark Breakdown (Bench A / B / C)</h3>
+        <span class="card-sub">Zero-leak Bench-V1 / Bench-V2 tier slices</span>
+      </div>
+      <div class="chart-box" id="casmi-tier-chart"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">Kaggle Code-Competition LB vs Honest CV</h3>
+        <span class="card-sub">MRR@25 progression across offline notebook submissions</span>
+      </div>
+      <div class="chart-box" id="casmi-kaggle-chart"></div>
+    </div>
+  </div>
+
+  <div class="live-grid-2">
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">CASMI 2026 ELO Arena Leaderboard</h3>
+        <span class="card-sub" id="casmi-elo-summary-label">300 overlapping bootstrap slices (intra-benchmark consistency, not independent trials)</span>
+      </div>
+      <div class="chart-box" id="casmi-elo-chart"></div>
+    </div>
+    <div class="card">
+      <div class="card-head">
+        <h3 class="card-title">Pairwise Duel Win Matrix (%)</h3>
+        <span class="card-sub">Row contender MRR@25 win rate vs column contender</span>
+      </div>
+      <div class="chart-box" id="casmi-duel-matrix-chart"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3 class="card-title">Residual Archaeology: Failure Regimes &amp; Tier Hotspots</h3>
+      <span class="card-sub" id="casmi-arch-summary-label">Error concentration across mass bins, adducts &amp; glycosides</span>
+    </div>
+    <div id="casmi-arch-content"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3 class="card-title">CASMI 2026 Contender &amp; Ranker Leaderboard</h3>
+      <span class="card-sub" id="casmi-models-count-label">All logged pipelines</span>
+    </div>
+    <div class="filter-bar">
+      <input type="search" class="filter-input" id="casmi-model-search" placeholder="Filter by model or family..." />
+      <button class="btn-mini active" data-casmi-dev="ALL" onclick="window.__casmiUI.setDevFilter('ALL', this)">All Backends</button>
+      <button class="btn-mini" data-casmi-dev="GPU" onclick="window.__casmiUI.setDevFilter('GPU', this)">GPU Only</button>
+      <button class="btn-mini" data-casmi-dev="CPU" onclick="window.__casmiUI.setDevFilter('CPU', this)">CPU Only</button>
+      <button class="btn-mini" id="casmi-pareto-only-btn" onclick="window.__casmiUI.toggleParetoOnly(this)">Pareto Optimal Only</button>
+    </div>
+    <div id="casmi-models-table-wrap"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h3 class="card-title">CASMI 2026 Visualizations Gallery</h3>
+      <span class="card-sub">EDA, 3-tier archaeology, ELO duels, and live leaderboard progression</span>
+    </div>
+    <div class="gallery-grid" id="casmi-live-gallery"></div>
+  </div>
+</section>
+
+  <div class="svg-tooltip" id="swarm-tooltip"></div>
+</div>
+<script id="embedded-casmi26-live-data" type="application/json">{"meta": {"status": "running", "phase": "Cycle 2 Complete (Bench-V2 0.90582) -> v2 Queued on Kaggle T4; Launching Cycle 3 Hard-Isomer Swarm on L4", "cycle": "cycle2_published_v2_queued", "competition": "enveda-CASMI26-molecule-id-mass-spectra", "metric": "MRR@25", "best_cv_mrr": 0.749, "best_bench_a_mrr": 0.853, "best_bench_b_mrr": 0.61089, "best_bench_c_mrr": 0.88604, "best_lb_mrr": 0.119, "best_lb_rank": null, "team_count": 6935, "daily_submissions_used": 1, "daily_submissions_limit": 5, "updated_at_utc": "2026-12-06T19:18:00Z", "compute_bench_c2": {"n_molecules": 400, "mscp_l4_gpu_s": 0.343, "mscp_cpu_s": 14.635, "gpu_speedup_x": 42.66, "l4_cu_per_hr": 2.73, "mscp_l4_cu_cost_per_400mol": 0.00026}, "mscp_gate_passed": true}, "workers": {"devbox-cpu": {"status": "running", "backend": "CPU (2 vCPU)", "task": "Published Cycle 2 ablation/cost charts & blog; polling Kaggle v2 & authoring Cycle 3 trainers", "progress_pct": 100.0, "updated_at_utc": "2026-12-06T19:18:00Z"}, "colab-l4": {"status": "running", "backend": "GPU L4 (22 GB)", "task": "Cycle 2 Bench-V2 DONE (0.90582, 7715 ELO); launching Cycle 3 Hard-Isomer MSCP-FPNet-v2 & FragCross-Net", "progress_pct": 5.0, "updated_at_utc": "2026-12-06T19:18:00Z"}, "kaggle-t4": {"status": "running", "backend": "Kaggle T4 GPU", "task": "v2 (casmi26-v2-frontier-multimodal-swarm ver=1, 101.11 GB mounted) queued for batch T4 execution", "progress_pct": 10.0, "updated_at_utc": "2026-12-06T19:18:00Z"}}, "models": {"C0_ModCosine_MaxPool": {"family": "Spectral Library (ModCosine)", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.78111, "bench_b_mrr": 0.0, "bench_b_prior_free_mrr": 0.0, "bench_c_mrr": 0.0, "composite_mrr": 0.19528, "recall_at_25": 0.1895, "top1_acc": 0.14, "fold_std": 0.00271, "orthogonality_vs_lib": 0.0, "runtime_s": 12.4, "pareto_optimal": true, "is_pareto_diversity": false, "is_pareto_stability": true, "elo": -407.4, "win_rate_pct": 7.28}, "C0_Entropy_MaxPool": {"family": "Spectral Library (Entropy)", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.86199, "bench_b_mrr": 0.0, "bench_b_prior_free_mrr": 0.0, "bench_c_mrr": 0.0, "composite_mrr": 0.2155, "recall_at_25": 0.1945, "top1_acc": 0.1595, "fold_std": 0.00468, "orthogonality_vs_lib": 0.1845, "runtime_s": 12.4, "pareto_optimal": true, "is_pareto_diversity": false, "is_pareto_stability": true, "elo": 1097.0, "win_rate_pct": 33.25}, "C0_NeutralLoss_MaxPool": {"family": "Spectral Library (NeutralLoss)", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.76508, "bench_b_mrr": 0.0, "bench_b_prior_free_mrr": 0.0, "bench_c_mrr": 0.0, "composite_mrr": 0.19127, "recall_at_25": 0.1895, "top1_acc": 0.138, "fold_std": 0.00897, "orthogonality_vs_lib": 0.333, "runtime_s": 12.4, "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": -738.4, "win_rate_pct": 1.08}, "C0_TimsTOF_Weighted_MaxPool": {"family": "Spectral Library (timsTOF Pool)", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.81919, "bench_b_mrr": 0.0, "bench_b_prior_free_mrr": 0.0, "bench_c_mrr": 0.0, "composite_mrr": 0.2048, "recall_at_25": 0.192, "top1_acc": 0.15, "fold_std": 0.00326, "orthogonality_vs_lib": 0.195, "runtime_s": 12.4, "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 237.2, "win_rate_pct": 16.64}, "C0_TimsTOF_Weighted_SoftMaxPool": {"family": "Spectral Library (timsTOF SoftMax)", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.83926, "bench_b_mrr": 0.0, "bench_b_prior_free_mrr": 0.0, "bench_c_mrr": 0.0, "composite_mrr": 0.20981, "recall_at_25": 0.1925, "top1_acc": 0.1555, "fold_std": 0.00311, "orthogonality_vs_lib": 0.214, "runtime_s": 12.4, "pareto_optimal": true, "is_pareto_diversity": false, "is_pareto_stability": true, "elo": 718.9, "win_rate_pct": 25.08}, "C1_AnalogProp_Pure": {"family": "Analog Tanimoto Propagation", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.81564, "bench_b_mrr": 0.11253, "bench_b_prior_free_mrr": 0.11253, "bench_c_mrr": 0.17337, "composite_mrr": 0.30048, "recall_at_25": 0.58329, "top1_acc": 0.19103, "fold_std": 0.01202, "orthogonality_vs_lib": 0.0, "runtime_s": 307.1, "pareto_optimal": true, "is_pareto_diversity": false, "is_pareto_stability": true, "elo": 1441.2, "win_rate_pct": 41.67}, "C1_Linear_LogOdds_PriorFree": {"family": "Linear LogOdds Ranker", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.76297, "bench_b_mrr": 0.29555, "bench_b_prior_free_mrr": 0.29555, "bench_c_mrr": 0.34745, "composite_mrr": 0.42278, "recall_at_25": 0.811, "top1_acc": 0.27713, "fold_std": 0.02888, "orthogonality_vs_lib": 0.5955, "runtime_s": 307.1, "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 1751.6, "win_rate_pct": 50.0}, "C1_LGBM_LambdaRank_PriorFree": {"family": "LightGBM LambdaRank", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.85864, "bench_b_mrr": 0.3612, "bench_b_prior_free_mrr": 0.3612, "bench_c_mrr": 0.40159, "composite_mrr": 0.49364, "recall_at_25": 0.81049, "top1_acc": 0.36424, "fold_std": 0.02825, "orthogonality_vs_lib": 0.7412, "runtime_s": 307.1, "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 2417.5, "win_rate_pct": 74.72}, "C1_CatBoost_YetiRank_PriorFree": {"family": "CatBoost YetiRank", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.85063, "bench_b_mrr": 0.35802, "bench_b_prior_free_mrr": 0.35802, "bench_c_mrr": 0.39261, "composite_mrr": 0.48809, "recall_at_25": 0.8268, "top1_acc": 0.35252, "fold_std": 0.02517, "orthogonality_vs_lib": 0.7397, "runtime_s": 307.1, "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 2098.4, "win_rate_pct": 61.0}, "C1_XGB_RankNDCG_PriorFree": {"family": "XGBoost rank:ndcg", "backend": "Colab L4 (GPU)", "bench_a_mrr": 0.84207, "bench_b_mrr": 0.36463, "bench_b_prior_free_mrr": 0.36463, "bench_c_mrr": 0.40299, "composite_mrr": 0.49166, "recall_at_25": 0.82221, "top1_acc": 0.35863, "fold_std": 0.02648, "orthogonality_vs_lib": 0.7229, "runtime_s": 307.1, "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 2314.8, "win_rate_pct": 70.03}, "C1_LGBM_LambdaRank_WithPriors_Ablation": {"family": "Ablation: Catalog Priors Audit", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.84135, "bench_b_mrr": 0.68844, "bench_b_prior_free_mrr": null, "bench_c_mrr": 0.78617, "composite_mrr": 0.74622, "recall_at_25": 0.94345, "top1_acc": 0.63729, "fold_std": 0.01941, "orthogonality_vs_lib": 0.7641, "runtime_s": 307.1, "pareto_optimal": true, "is_pareto_diversity": false, "is_pareto_stability": true, "elo": 3229.4, "win_rate_pct": 100.0}, "C1_MetaBlend_PriorFree": {"family": "Multi-Ranker Z-Blend", "backend": "Colab L4 (GPU+CPU)", "bench_a_mrr": 0.85282, "bench_b_mrr": 0.36886, "bench_b_prior_free_mrr": 0.36886, "bench_c_mrr": 0.40471, "composite_mrr": 0.49702, "recall_at_25": 0.8217, "top1_acc": 0.3678, "fold_std": 0.03035, "orthogonality_vs_lib": 0.7346, "runtime_s": 307.1, "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 2834.3, "win_rate_pct": 90.58}, "C1_MetaBlend_PriorFree_R1Lock": {"family": "Multi-Ranker + R1-Lock Gate", "backend": "Colab L4 (GPU+CPU)", "bench_a_mrr": 0.85595, "bench_b_mrr": 0.36459, "bench_b_prior_free_mrr": 0.36459, "bench_c_mrr": 0.40062, "composite_mrr": 0.49463, "recall_at_25": 0.8217, "top1_acc": 0.36271, "fold_std": 0.02948, "orthogonality_vs_lib": 0.7183, "runtime_s": 307.1, "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 2505.6, "win_rate_pct": 78.67}, "C2_MSCP_FPNet_FoldSafe": {"family": "MSCP-FPNet (Multi-Scan Fourier)", "backend": "Colab L4 (bf16)", "bench_a_mrr": 0.70583, "bench_b_mrr": 0.43013, "bench_b_prior_free_mrr": 0.43013, "bench_c_mrr": 0.73831, "composite_mrr": 0.58664, "recall_at_25": null, "top1_acc": 0.52897, "fold_std": null, "orthogonality_vs_lib": 0.7233, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.70583, ID_timsTOF=0.77448, NP250=0.43013, LowCit=0.73831", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 1800.0, "win_rate_pct": 0.0}, "C2_DualFP_Gate_Blend": {"family": "Dual Neural (FPNet + MSCP)", "backend": "Colab L4 (bf16)", "bench_a_mrr": null, "bench_b_mrr": null, "bench_b_prior_free_mrr": null, "bench_c_mrr": null, "composite_mrr": 0.7079, "recall_at_25": null, "top1_acc": 0.71083, "fold_std": null, "orthogonality_vs_lib": 0.835, "runtime_s": 1084.5, "notes": "Orthogonality Gate PASSED: blend_1_0.25_0.15 strictly beats fpnet_fold0 on all 3 slices (ID=0.81114 vs 0.7928, NP250=0.57161 vs 0.55547, LowCit=0.84145 vs 0.82483)", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false}, "C2_FPNet_Fold0": {"family": "FPNet Fold-Safe Neural", "backend": "Colab L4 (bf16)", "bench_a_mrr": 0.7928, "bench_b_mrr": 0.55547, "bench_b_prior_free_mrr": 0.55547, "bench_c_mrr": 0.82483, "composite_mrr": 0.69081, "recall_at_25": null, "top1_acc": 0.63172, "fold_std": null, "orthogonality_vs_lib": 0.7754, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.79280, ID_timsTOF=0.86479, NP250=0.55547, LowCit=0.82483", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 3536.1, "win_rate_pct": 10.78}, "C2_DualFP_Ensemble": {"family": "Dual Neural (FPNet + MSCP)", "backend": "Colab L4 (bf16)", "bench_a_mrr": 0.79854, "bench_b_mrr": 0.54831, "bench_b_prior_free_mrr": 0.54831, "bench_c_mrr": 0.83128, "composite_mrr": 0.69085, "recall_at_25": null, "top1_acc": 0.64552, "fold_std": null, "orthogonality_vs_lib": 0.7754, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.79854, ID_timsTOF=0.86918, NP250=0.54831, LowCit=0.83128", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 3685.5, "win_rate_pct": 14.22}, "C2_LGBM_PriorFree": {"family": "6-Fam PriorFree LightGBM", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.853, "bench_b_mrr": 0.61089, "bench_b_prior_free_mrr": 0.61089, "bench_c_mrr": 0.88604, "composite_mrr": 0.749, "recall_at_25": null, "top1_acc": 0.72345, "fold_std": null, "orthogonality_vs_lib": 0.8045, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.85300, ID_timsTOF=0.92121, NP250=0.61089, LowCit=0.88604", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 4877.6, "win_rate_pct": 33.33}, "C2_IsoDiff_PriorFree": {"family": "6-Fam PriorFree IsoDiff-Net", "backend": "Colab L4 (GPU)", "bench_a_mrr": 0.83417, "bench_b_mrr": 0.5864, "bench_b_prior_free_mrr": 0.5864, "bench_c_mrr": 0.8689, "composite_mrr": 0.72788, "recall_at_25": null, "top1_acc": 0.69517, "fold_std": null, "orthogonality_vs_lib": 0.7939, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.83417, ID_timsTOF=0.90534, NP250=0.58640, LowCit=0.86890", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 4360.6, "win_rate_pct": 25.0}, "C2_LGBM_WithPrior": {"family": "6-Fam LightGBM + Priors", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.87779, "bench_b_mrr": 0.88162, "bench_b_prior_free_mrr": null, "bench_c_mrr": 0.89346, "composite_mrr": 0.88186, "recall_at_25": null, "top1_acc": 0.80483, "fold_std": null, "orthogonality_vs_lib": 0.8709, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.87779, ID_timsTOF=0.92137, NP250=0.88162, LowCit=0.89346", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 6430.0, "win_rate_pct": 70.83}, "C2_CatBoost_WithPrior": {"family": "6-Fam CatBoost + Priors", "backend": "Colab L4 (CPU)", "bench_a_mrr": 0.87606, "bench_b_mrr": 0.83325, "bench_b_prior_free_mrr": null, "bench_c_mrr": 0.88958, "composite_mrr": 0.85882, "recall_at_25": null, "top1_acc": 0.79034, "fold_std": null, "orthogonality_vs_lib": 0.8594, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.87606, ID_timsTOF=0.91942, NP250=0.83325, LowCit=0.88958", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 5774.4, "win_rate_pct": 50.64}, "C2_XGB_WithPrior": {"family": "6-Fam XGBoost + Priors", "backend": "Colab L4 (GPU)", "bench_a_mrr": 0.87787, "bench_b_mrr": 0.86062, "bench_b_prior_free_mrr": null, "bench_c_mrr": 0.89259, "composite_mrr": 0.87231, "recall_at_25": null, "top1_acc": 0.80069, "fold_std": null, "orthogonality_vs_lib": 0.8662, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.87787, ID_timsTOF=0.92264, NP250=0.86062, LowCit=0.89259", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 6139.3, "win_rate_pct": 60.61}, "C2_IsoDiff_WithPrior": {"family": "6-Fam IsoDiff-Net Set-Transformer", "backend": "Colab L4 (GPU)", "bench_a_mrr": 0.84304, "bench_b_mrr": 0.8758, "bench_b_prior_free_mrr": null, "bench_c_mrr": 0.86107, "composite_mrr": 0.86048, "recall_at_25": null, "top1_acc": 0.76414, "fold_std": null, "orthogonality_vs_lib": 0.8602, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.84304, ID_timsTOF=0.90247, NP250=0.87580, LowCit=0.86107", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 5336.5, "win_rate_pct": 41.67}, "C2_4Fam_MetaBlend": {"family": "4-Family MetaBlend [0.35/0.2/0.2/0.25]", "backend": "Colab L4 (GPU+CPU)", "bench_a_mrr": 0.87749, "bench_b_mrr": 0.87937, "bench_b_prior_free_mrr": null, "bench_c_mrr": 0.89114, "composite_mrr": 0.88038, "recall_at_25": null, "top1_acc": 0.80276, "fold_std": null, "orthogonality_vs_lib": 0.8702, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.87749, ID_timsTOF=0.92291, NP250=0.87937, LowCit=0.89114", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 6355.5, "win_rate_pct": 68.19}, "C2_MetaBlend_Plus_ICE": {"family": "4-Fam MetaBlend + ICEBERG", "backend": "Colab L4 (Py3.13 GPU)", "bench_a_mrr": 0.88618, "bench_b_mrr": 0.87937, "bench_b_prior_free_mrr": null, "bench_c_mrr": 0.8992, "composite_mrr": 0.88507, "recall_at_25": null, "top1_acc": 0.81379, "fold_std": null, "orthogonality_vs_lib": 0.8725, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.88618, ID_timsTOF=0.93456, NP250=0.87937, LowCit=0.89920", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 6877.3, "win_rate_pct": 83.06}, "C2_MetaBlend_Plus_GL": {"family": "4-Fam MetaBlend + GLACIER", "backend": "Colab L4 (Py3.13 GPU)", "bench_a_mrr": 0.89697, "bench_b_mrr": 0.90622, "bench_b_prior_free_mrr": null, "bench_c_mrr": 0.9048, "composite_mrr": 0.90231, "recall_at_25": null, "top1_acc": 0.83724, "fold_std": null, "orthogonality_vs_lib": 0.8812, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.89697, ID_timsTOF=0.93448, NP250=0.90622, LowCit=0.90480", "pareto_optimal": false, "is_pareto_diversity": false, "is_pareto_stability": false, "elo": 7306.6, "win_rate_pct": 91.97}, "C2_FullSwarm_ICE_GL": {"family": "Full Swarm + ICEBERG + GLACIER", "backend": "Colab L4 (Py3.13 GPU)", "bench_a_mrr": 0.90172, "bench_b_mrr": 0.90827, "bench_b_prior_free_mrr": null, "bench_c_mrr": 0.90938, "composite_mrr": 0.90582, "recall_at_25": null, "top1_acc": 0.84483, "fold_std": null, "orthogonality_vs_lib": 0.8829, "runtime_s": 3525.2, "notes": "Bench-V2 (1,450 mols, zero leak): ID_Fold0=0.90172, ID_timsTOF=0.93928, NP250=0.90827, LowCit=0.90938", "pareto_optimal": true, "is_pareto_diversity": true, "is_pareto_stability": false, "elo": 7715.1, "win_rate_pct": 99.69}}, "elo_arena": {"rankings": [{"rank": 1, "model": "C2_FullSwarm_ICE_GL", "elo": 7715.1, "win_rate_pct": 99.69, "composite_mrr": 0.90582, "family": "Full Swarm + ICEBERG + GLACIER"}, {"rank": 2, "model": "C2_MetaBlend_Plus_GL", "elo": 7306.6, "win_rate_pct": 91.97, "composite_mrr": 0.90231, "family": "4-Fam MetaBlend + GLACIER"}, {"rank": 3, "model": "C2_MetaBlend_Plus_ICE", "elo": 6877.3, "win_rate_pct": 83.06, "composite_mrr": 0.88507, "family": "4-Fam MetaBlend + ICEBERG"}, {"rank": 4, "model": "C2_LGBM_WithPrior", "elo": 6430.0, "win_rate_pct": 70.83, "composite_mrr": 0.88186, "family": "6-Fam LightGBM + Priors"}, {"rank": 5, "model": "C2_4Fam_MetaBlend", "elo": 6355.5, "win_rate_pct": 68.19, "composite_mrr": 0.88038, "family": "4-Family MetaBlend [0.35/0.2/0.2/0.25]"}, {"rank": 6, "model": "C2_XGB_WithPrior", "elo": 6139.3, "win_rate_pct": 60.61, "composite_mrr": 0.87231, "family": "6-Fam XGBoost + Priors"}, {"rank": 7, "model": "C2_CatBoost_WithPrior", "elo": 5774.4, "win_rate_pct": 50.64, "composite_mrr": 0.85882, "family": "6-Fam CatBoost + Priors"}, {"rank": 8, "model": "C2_IsoDiff_WithPrior", "elo": 5336.5, "win_rate_pct": 41.67, "composite_mrr": 0.86048, "family": "6-Fam IsoDiff-Net Set-Transformer"}, {"rank": 9, "model": "C2_LGBM_PriorFree", "elo": 4877.6, "win_rate_pct": 33.33, "composite_mrr": 0.749, "family": "6-Fam PriorFree LightGBM"}, {"rank": 10, "model": "C2_IsoDiff_PriorFree", "elo": 4360.6, "win_rate_pct": 25.0, "composite_mrr": 0.72788, "family": "6-Fam PriorFree IsoDiff-Net"}, {"rank": 11, "model": "C2_DualFP_Ensemble", "elo": 3685.5, "win_rate_pct": 14.22, "composite_mrr": 0.69085, "family": "Dual Neural (FPNet + MSCP)"}, {"rank": 12, "model": "C2_FPNet_Fold0", "elo": 3536.1, "win_rate_pct": 10.78, "composite_mrr": 0.69081, "family": "FPNet Fold-Safe Neural"}, {"rank": 13, "model": "C2_MSCP_FPNet_FoldSafe", "elo": 1800.0, "win_rate_pct": 0.0, "composite_mrr": 0.58664, "family": "MSCP-FPNet (Multi-Scan Fourier)"}], "duel_matrix": {"models": [], "matrix": []}, "n_slices": 300, "total_duels": 23400}, "evolution": {}, "bandit": {"families": []}, "residual_archaeology": {"summary": "Bench A overall MRR=0.8393; Bench B/C = 0.0000 without open candidate retrieval", "worst_pockets": [{"feature": "Tier", "value": "Bench A (Library-Known)", "count": 400, "recall_at_25": 0.9825, "mrr_at_25": 0.8393}, {"feature": "Tier", "value": "Bench B (Zero-Spectra)", "count": 1200, "recall_at_25": 0.0, "mrr_at_25": 0.0}, {"feature": "Tier", "value": "Bench C (Scaffold-Disjoint)", "count": 400, "recall_at_25": 0.0, "mrr_at_25": 0.0}, {"feature": "Bench A Polarity", "value": "Positive mode", "count": 324, "recall_at_25": 0.9815, "mrr_at_25": 0.8216}, {"feature": "Bench A Polarity", "value": "Negative-only mode", "count": 76, "recall_at_25": 0.9868, "mrr_at_25": 0.9145}, {"feature": "Bench A Motif", "value": "Non-glycoside", "count": 400, "recall_at_25": 0.9825, "mrr_at_25": 0.8393}, {"feature": "Bench A Mass Bin", "value": "MW < 300 Da", "count": 85, "recall_at_25": 0.9882, "mrr_at_25": 0.8822}, {"feature": "Bench A Scans", "value": "Multi-spectrum (>=3)", "count": 147, "recall_at_25": 0.9796, "mrr_at_25": 0.7897}, {"feature": "Bench A Scans", "value": "Single/Dual scan (<3)", "count": 253, "recall_at_25": 0.9842, "mrr_at_25": 0.868}]}, "kaggle_submissions": [{"version": "v1", "kernel_slug": "arkaung/casmi26-v1-zero-leak-baseline", "kernel_version": 2, "bench_a_mrr": 0.85282, "bench_b_mrr": 0.36886, "bench_c_mrr": 0.40471, "composite_mrr": 0.49702, "public_lb": 0.119, "rank": null, "status": "scored", "timestamp_utc": "2026-12-06T06:40:47Z", "notes": "Offline CPU baseline verified: RDKit 2026.03.3 canonical metric_key, Multi-Spectrum Library + 1.13M open catalog + Prior-Free MetaBlend [0.6, 0.1, 0.3] (LGBM/CatBoost/XGB). Ref 59426004 COMPLETE in ~24m. Confirms hidden test is dominated by out-of-catalog novel chemistry, guiding Cycles 2-5 FPNet/DreaMS/PubChem105.9M expansion."}], "events": [{"timestamp_utc": "2026-12-06T04:03:14Z", "backend": "DEVBOX", "message": "Initialized CASMI 2026 live telemetry store", "formatted": "[2026-12-06T04:03:14Z] [DEVBOX] Initialized CASMI 2026 live telemetry store"}, {"timestamp_utc": "2026-12-06T04:05:10Z", "backend": "DEVBOX", "message": "Downloaded official CASMI 2026 train.parquet (3.03 GB), test.parquet (4.85 MB), sample_submission.csv", "formatted": "[2026-12-06T04:05:10Z] [DEVBOX] Downloaded official CASMI 2026 train.parquet (3.03 GB), test.parquet (4.85 MB), sample_submission.csv"}, {"timestamp_utc": "2026-12-06T04:09:09Z", "backend": "COLAB-L4", "message": "Session gpu-l4 READY; installing RDKit 2026.3.3 and tabular/chemistry stack", "formatted": "[2026-12-06T04:09:09Z] [COLAB-L4] Session gpu-l4 READY; installing RDKit 2026.3.3 and tabular/chemistry stack"}, {"timestamp_utc": "2026-12-06T04:16:12Z", "backend": "COLAB-L4", "message": "Installed RDKit 2026.03.3 + numba + ML stack; unit tests PASSED; running full 2.54M EDA & split audit", "formatted": "[2026-12-06T04:16:12Z] [COLAB-L4] Installed RDKit 2026.03.3 + numba + ML stack; unit tests PASSED; running full 2.54M EDA & split audit"}, {"timestamp_utc": "2026-12-06T04:45:42Z", "backend": "COLAB-L4", "message": "EDA done: 2,539,608 train scans, 274,198 RDKit 2026.03.3 keys (4,459 mismatches vs shipped), 27,789 adduct fixes, 2,000-mol 5F zero-leak benchmark frozen", "formatted": "[2026-12-06T04:45:42Z] [COLAB-L4] EDA done: 2,539,608 train scans, 274,198 RDKit 2026.03.3 keys (4,459 mismatches vs shipped), 27,789 adduct fixes, 2,000-mol 5F zero-leak benchmark frozen"}, {"timestamp_utc": "2026-12-06T04:53:08Z", "backend": "COLAB-L4", "message": "Cycle 0 complete: Entropy MaxPool BenchA=0.8620, BenchB=0.0000, BenchC=0.0000 (zero-leak verified)", "formatted": "[2026-12-06T04:53:08Z] [COLAB-L4] Cycle 0 complete: Entropy MaxPool BenchA=0.8620, BenchB=0.0000, BenchC=0.0000 (zero-leak verified)"}, {"timestamp_utc": "2026-12-06T05:18:34Z", "backend": "COLAB-L4", "message": "Open Candidate Universe built: 1,130,944 unique RDKit 2026.03.3 metric_keys; running feature & ranker pipeline", "formatted": "[2026-12-06T05:18:34Z] [COLAB-L4] Open Candidate Universe built: 1,130,944 unique RDKit 2026.03.3 metric_keys; running feature & ranker pipeline"}, {"timestamp_utc": "2026-12-06T05:34:42Z", "backend": "COLAB-L4", "message": "Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)", "formatted": "[2026-12-06T05:34:42Z] [COLAB-L4] Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)"}, {"timestamp_utc": "2026-12-06T05:35:32Z", "backend": "COLAB-L4", "message": "Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)", "formatted": "[2026-12-06T05:35:32Z] [COLAB-L4] Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)"}, {"timestamp_utc": "2026-12-06T05:36:07Z", "backend": "COLAB-L4", "message": "Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)", "formatted": "[2026-12-06T05:36:07Z] [COLAB-L4] Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)"}, {"timestamp_utc": "2026-12-06T06:40:47Z", "backend": "KAGGLE-SUB", "message": "Submission v1 (arkaung/casmi26-v1-zero-leak-baseline ver=2, ref=59426004) SCORED Public LB = 0.119 (Prior-Free Composite CV = 0.49702)", "formatted": "[2026-12-06T06:40:47Z] [KAGGLE-SUB] Submission v1 (arkaung/casmi26-v1-zero-leak-baseline ver=2, ref=59426004) SCORED Public LB = 0.119 (Prior-Free Composite CV = 0.49702)"}, {"timestamp_utc": "2026-12-06T10:13:34Z", "backend": "COLAB-L4", "message": "Cycle 2 Step 1 started: staging verified Zero-NIST frontier models/pools & inspecting byte contracts on casmi-l4", "formatted": "[2026-12-06T10:13:34Z] [COLAB-L4] Cycle 2 Step 1 started: staging verified Zero-NIST frontier models/pools & inspecting byte contracts on casmi-l4"}, {"timestamp_utc": "2026-12-06T10:50:42Z", "backend": "COLAB-L4", "message": "Bench-V2 frozen (1,450 zero-leak mols: 1,200 ID-Fold0 + 250 NP250 + 967 LowCit-Novel); launching MSCP-FPNet Run 2A", "formatted": "[2026-12-06T10:50:42Z] [COLAB-L4] Bench-V2 frozen (1,450 zero-leak mols: 1,200 ID-Fold0 + 250 NP250 + 967 LowCit-Novel); launching MSCP-FPNet Run 2A"}, {"timestamp_utc": "2026-12-06T11:51:27Z", "backend": "COLAB-L4", "message": "MSCP-FPNet FoldSafe Gate PASSED (blend ID=0.81114 vs 0.79280, NP250=0.57161 vs 0.55547, LowCit=0.84145 vs 0.82483); Full model trained (85.3 MB, con acc=0.6836) + Cost bench: 0.343s L4 vs 14.635s CPU (42.66x)", "formatted": "[2026-12-06T11:51:27Z] [COLAB-L4] MSCP-FPNet FoldSafe Gate PASSED (blend ID=0.81114 vs 0.79280, NP250=0.57161 vs 0.55547, LowCit=0.84145 vs 0.82483); Full model trained (85.3 MB, con acc=0.6836) + Cost bench: 0.343s L4 vs 14.635s CPU (42.66x)"}, {"timestamp_utc": "2026-12-06T19:18:00Z", "backend": "DEVBOX", "message": "Published Cycle 2 Bench-V2 results (0.90582 MRR@25, ELO 7715, 42.66x L4 GPU speedup) while v2 sits QUEUED on Kaggle T4", "formatted": "[2026-12-06T19:18:00Z] [DEVBOX] Published Cycle 2 Bench-V2 results (0.90582 MRR@25, ELO 7715, 42.66x L4 GPU speedup) while v2 sits QUEUED on Kaggle T4"}], "gallery": [{"src": "./assets/casmi26_eda_spectra_landscape.png", "caption": "2.54M Training Spectra, RDKit 2026.3.3 Keys & Adduct Audit"}, {"src": "./assets/casmi26_cv_vs_tier_archaeology.png", "caption": "Zero-Leak 3-Tier (Bench A/B/C) MRR@25 & Residual Archaeology"}, {"src": "./assets/casmi26_c2_ablation_and_cost.png", "caption": "Cycle 2 Bench-V2 Ablation Cascade & L4 vs CPU Compute Cost Analysis"}, {"src": "./assets/casmi26_pareto_elo_arena.png", "caption": "Cycle 2 Bench-V2 Pareto Frontier & 300-Slice Bradley-Terry ELO Arena"}, {"src": "./assets/casmi26_kaggle_climb.png", "caption": "Enveda CASMI 2026 Public Kaggle LB Climb vs Zero-Leak Validation"}]}</script>
+
+<script>
+(function() {
+  const tip = document.getElementById("swarm-tooltip");
+  let DATA = JSON.parse((document.getElementById("embedded-live-data") || {textContent:"{}"}).textContent || "{}");
+  const BENCH_DATA = JSON.parse((document.getElementById("embedded-bench-data") || {textContent:"{}"}).textContent || "{}");
+  let paretoMode = "diversity";
+  let devFilter = "ALL";
+  let paretoOnly = false;
+  let searchQ = "";
+  let sortCol = "cv_rmse";
+  let sortAsc = true;
+  let autoTimer = null;
+  let autoOn = true;
+
+  const FAM_COLORS = {
+    "TabPFN v2 Foundation": "#6b4fbb",
+    "LLM Semantic / DeBERTa / Qwen": "#8c564b",
+    "PyTabKit RealMLP / TabM": "#9467bd",
+    "GATv2 Comp-Sales GNN": "#e377c2",
+    "RealTabR Retrieval ICLR24": "#7f3c8d",
+    "Sparse Switch-MoE Multi-Task": "#5637b3",
+    "Grouped FT-Transformer": "#a55194",
+    "Cross-Modal Residual Hybrid": "#17becf",
+    "TPU TabM-PLE-PLR": "#ff800e",
+    "TPU Oblivious Neural": "#e6550d",
+    "TPU Oblivious Forest": "#e6550d",
+    "TPU Retrieval": "#fd8d3c",
+    "TPU ARD/Spectral Kernel": "#d94801",
+    "TPU NAM Pairwise-Attn": "#f16913",
+    "TPU Pocket MoE": "#a63603",
+    "TPU Transductive Graph": "#fdae6b",
+    "TPU QD Swarm": "#ff800e",
+    "CatBoost Oblivious": "#006ba4",
+    "LightGBM": "#2b8cbe",
+    "XGBoost": "#529bcc",
+    "Semi-Supervised Distill": "#1f8b4c",
+    "Cholesky GPR": "#6b4fbb",
+    "Tail-Guarded Smooth/Kernel": "#807dba",
+    "Residual Hybrid": "#31a354",
+    "PyTorch ResNet-PLR SWA": "#756bb1",
+    "Full Meta": "#111827",
+    "Elite Meta": "#111827",
+    "Frontier Meta": "#111827"
+  };
+
+  function devType(dev) {
+    const s = String(dev || "");
+    if (s.includes("L4") || s.includes("GPU") || s.includes("T4")) return "L4";
+    if (s.includes("TPU")) return "TPU";
+    return "CPU";
+  }
+
+  function devBadgeClass(dev) {
+    const t = devType(dev);
+    return t === "L4" ? "badge-l4" : (t === "TPU" ? "badge-tpu" : "badge-cpu");
+  }
+
+  function famColor(fam, dev) {
+    if (FAM_COLORS[fam]) return FAM_COLORS[fam];
+    const t = devType(dev);
+    return t === "L4" ? "#6b4fbb" : (t === "TPU" ? "#ff800e" : "#006ba4");
+  }
+
+  function esc(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function fmt(v, d) {
+    if (v == null || Number.isNaN(Number(v))) return "—";
+    return Number(v).toFixed(d == null ? 5 : d);
+  }
+
+  function showTip(evt, htmlStr) {
+    tip.innerHTML = htmlStr;
+    tip.style.display = "block";
+    tip.style.left = Math.min(window.innerWidth - 290, evt.clientX + 14) + "px";
+    tip.style.top = Math.min(window.innerHeight - 130, evt.clientY + 14) + "px";
+  }
+  function hideTip() { tip.style.display = "none"; }
+
+  function renderKPIs() {
+    const meta = DATA.meta || {};
+    const models = Object.entries(DATA.models || {});
+    const workers = Object.values(DATA.workers || {});
+    const runningW = workers.filter(w => w.state === "running").length;
+    const eloTop = (DATA.elo_arena && DATA.elo_arena.rankings && DATA.elo_arena.rankings[0]) || null;
+    const bestCv = meta.best_cv_rmse != null ? fmt(meta.best_cv_rmse, 5) : (models.length ? fmt(Math.min(...models.map(x => x[1].cv_rmse || 999)), 5) : "n/a");
+    const nL4 = models.filter(x => devType(x[1].device) === "L4").length;
+    const nTpu = models.filter(x => devType(x[1].device) === "TPU").length;
+    const nCpu = models.length - nL4 - nTpu;
+    const cards = [
+      { label: "Best Honest 10F CV", val: bestCv, sub: "Normal-1458 tracked cleanly" },
+      { label: "Best Kaggle LB", val: fmt(meta.best_lb_rmse || 0.11320, 5), sub: (meta.best_lb_rank ? ("Rank #" + meta.best_lb_rank) : "Live LB verified") },
+      { label: "Models Logged", val: String(models.length), sub: `${nL4} L4 / ${nTpu} TPU / ${nCpu} CPU` },
+      { label: "Active Workers", val: runningW + " / " + Math.max(workers.length, runningW), sub: "Cycle: " + esc(meta.cycle || "cycle7") },
+      { label: "ELO Champion", val: eloTop ? fmt(eloTop.elo, 0) : "Pending", sub: eloTop ? esc(eloTop.model) : "Awaiting ELO Arena" },
+      { label: "Kaggle Quota", val: (meta.daily_submissions_used || 1) + " / " + (meta.daily_submissions_limit || 10), sub: esc(meta.phase || "Frontier active") }
+    ];
+    document.getElementById("live-kpis").innerHTML = cards.map(c =>
+      `<div class="kpi-card"><div class="kpi-label">${c.label}</div><div class="kpi-val">${c.val}</div><div class="kpi-sub">${c.sub}</div></div>`
+    ).join("");
+
+    const pill = document.getElementById("live-tab-pill");
+    const status = (meta.status || "idle").toLowerCase();
+    pill.textContent = status === "running" ? "LIVE" : status.toUpperCase();
+    pill.className = "tab-pill" + (status === "running" ? " live-running" : "");
+
+    const dot = document.getElementById("live-dot");
+    dot.className = "dot" + (status === "running" ? " running" : "");
+    document.getElementById("live-updated-label").textContent = "Updated: " + (meta.updated_at_utc || "unknown");
+    document.getElementById("worker-phase-label").textContent = (meta.cycle || "") + " / " + (meta.phase || "");
+  }
+
+  function renderWorkersAndEvents() {
+    const workers = Object.entries(DATA.workers || {});
+    const wEl = document.getElementById("live-workers");
+    if (!workers.length) {
+      wEl.innerHTML = '<div class="empty-state">Waiting for L4/TPU/CPU workers to report telemetry. Models logged so far appear below.</div>';
+    } else {
+      wEl.innerHTML = workers.map(([id, w]) => {
+        const pct = Math.min(100, Math.round(100 * (w.done || 0) / Math.max(1, w.total || 1)));
+        const dt = devType(w.device);
+        const bc = devBadgeClass(w.device);
+        return `<div class="worker-row">
+          <div class="worker-top">
+            <span>${esc(w.name || id)} <span class="badge ${bc}">${esc(w.device)}</span></span>
+            <span><span class="badge ${w.state === 'running' ? 'badge-run' : 'badge-done'}">${esc(w.state)}</span> ${pct}% (${w.done}/${w.total}) &middot; ${fmt(w.elapsed_s, 0)}s</span>
+          </div>
+          <div class="prog-track"><div class="prog-fill ${dt === 'TPU' ? 'tpu' : ''}" style="width:${pct}%"></div></div>
+          <div style="font-size:12px;color:#5b636e;">${esc(w.current_step || '')}${w.last_metric != null ? ' &middot; <b>' + esc(w.last_metric) + '</b>' : ''}</div>
+        </div>`;
+      }).join("");
+    }
+
+    const evs = (DATA.events || []).slice().reverse();
+    document.getElementById("event-count-label").textContent = evs.length + " recent events";
+    const evEl = document.getElementById("live-events");
+    evEl.innerHTML = evs.length ? evs.map(e =>
+      `<div class="event-line">${esc(e.formatted || ("[" + e.timestamp_utc + "] [" + e.device + "] " + e.message))}</div>`
+    ).join("") : '<div style="color:#9aa3b2">No live events yet.</div>';
+  }
+
+  function renderPareto() {
+    const models = Object.entries(DATA.models || {}).map(([name, m]) => Object.assign({ model: name }, m));
+    const yKey = paretoMode === "diversity" ? "res_corr_vs_best_gbdt" : "fold_std";
+    const yLabel = paretoMode === "diversity" ? "Residual Correlation vs Best GBDT (lower = more diverse)" : "10-Fold CV Std Dev (lower = more stable)";
+    const pts = models.filter(m => m.cv_rmse != null && m[yKey] != null);
+    const chartEl = document.getElementById("pareto-chart");
+    const tblEl = document.getElementById("pareto-table-wrap");
+
+    if (!pts.length) {
+      chartEl.innerHTML = `<div class="empty-state">Pareto plot populates as soon as ${paretoMode === "diversity" ? "residual correlations (Arena step)" : "fold std values"} are recorded.</div>`;
+      tblEl.innerHTML = "";
+      return;
+    }
+
+    const W = 860, H = 360, PL = 68, PR = 28, PT = 22, PB = 48;
+    const xs = pts.map(p => p.cv_rmse), ys = pts.map(p => p[yKey]);
+    let xmin = Math.min(...xs), xmax = Math.max(...xs);
+    let ymin = Math.min(...ys), ymax = Math.max(...ys);
+    const xpad = Math.max((xmax - xmin) * 0.08, 0.0005), ypad = Math.max((ymax - ymin) * 0.12, 0.002);
+    xmin -= xpad; xmax += xpad; ymin -= ypad; ymax += ypad;
+    const sx = v => PL + ((v - xmin) / (xmax - xmin)) * (W - PL - PR);
+    const sy = v => H - PB - ((v - ymin) / (ymax - ymin)) * (H - PT - PB);
+
+    // Non-dominated front computation
+    const sorted = pts.slice().sort((a, b) => a.cv_rmse - b.cv_rmse || a[yKey] - b[yKey]);
+    const front = [];
+    let bestY = Infinity;
+    for (const r of sorted) {
+      if (r[yKey] < bestY - 1e-12) {
+        front.push(r);
+        bestY = r[yKey];
+      }
+    }
+    const frontSet = new Set(front.map(f => f.model));
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+    for (let i = 0; i <= 4; i++) {
+      const xv = xmin + (i / 4) * (xmax - xmin);
+      const yv = ymin + (i / 4) * (ymax - ymin);
+      svg += `<line x1="${sx(xv)}" y1="${PT}" x2="${sx(xv)}" y2="${H-PB}" stroke="#eef1f5" />`;
+      svg += `<text x="${sx(xv)}" y="${H-PB+18}" text-anchor="middle" font-size="11" fill="#5b636e">${xv.toFixed(4)}</text>`;
+      svg += `<line x1="${PL}" y1="${sy(yv)}" x2="${W-PR}" y2="${sy(yv)}" stroke="#eef1f5" />`;
+      svg += `<text x="${PL-8}" y="${sy(yv)+4}" text-anchor="end" font-size="11" fill="#5b636e">${yv.toFixed(3)}</text>`;
+    }
+    svg += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${H-PB}" stroke="#cbd5e1" />`;
+    svg += `<line x1="${PL}" y1="${H-PB}" x2="${W-PR}" y2="${H-PB}" stroke="#cbd5e1" />`;
+    svg += `<text x="${(PL+W-PR)/2}" y="${H-10}" text-anchor="middle" font-size="12" font-weight="600" fill="#1a1d21">10-Fold CV RMSLE (lower is better)</text>`;
+    svg += `<text x="16" y="${(PT+H-PB)/2}" text-anchor="middle" font-size="12" font-weight="600" fill="#1a1d21" transform="rotate(-90 16 ${(PT+H-PB)/2})">${yLabel}</text>`;
+
+    if (front.length >= 2) {
+      const pathPts = front.map(f => `${sx(f.cv_rmse).toFixed(1)},${sy(f[yKey]).toFixed(1)}`).join(" L ");
+      svg += `<path d="M ${pathPts}" fill="none" stroke="#6b4fbb" stroke-width="2" stroke-dasharray="5,4" />`;
+    }
+
+    for (const p of pts) {
+      const cx = sx(p.cv_rmse), cy = sy(p[yKey]);
+      const col = famColor(p.family, p.device);
+      const isPar = frontSet.has(p.model);
+      const dt = devType(p.device);
+      const tipHtml = `<b>${esc(p.model)}</b><br/>Family: ${esc(p.family)} (${esc(p.device)})<br/>CV: ${fmt(p.cv_rmse,5)}${p.cv_norm1458?'<br/>Norm1458: '+fmt(p.cv_norm1458,5):''}<br/>${paretoMode==='diversity'?'Res Corr':'Fold Std'}: ${fmt(p[yKey],4)}${p.elo?'<br/>ELO: '+fmt(p.elo,0):''}${isPar?'<br/><b>Pareto Optimal</b>':''}`;
+      if (isPar) {
+        svg += `<circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="#6b4fbb" stroke-width="2" opacity="0.85"/>`;
+      }
+      if (dt === "L4") {
+        svg += `<polygon points="${cx},${cy-7} ${cx+6.5},${cy+5} ${cx-6.5},${cy+5}" fill="${col}" stroke="#fff" stroke-width="1.2" class="pt-hover" data-tip="${esc(tipHtml)}" />`;
+      } else if (dt === "TPU") {
+        svg += `<polygon points="${cx},${cy-6.5} ${cx+6.5},${cy} ${cx},${cy+6.5} ${cx-6.5},${cy}" fill="${col}" stroke="#fff" stroke-width="1.2" class="pt-hover" data-tip="${esc(tipHtml)}" />`;
+      } else {
+        svg += `<circle cx="${cx}" cy="${cy}" r="5.2" fill="${col}" stroke="#fff" stroke-width="1.2" opacity="0.9" class="pt-hover" data-tip="${esc(tipHtml)}" />`;
+      }
+      if (isPar) {
+        svg += `<text x="${cx+9}" y="${cy-6}" font-size="10.5" font-weight="600" fill="#1a1d21">${esc(p.model)}</text>`;
+      }
+    }
+    svg += `</svg>`;
+    chartEl.innerHTML = svg;
+    chartEl.querySelectorAll(".pt-hover").forEach(el => {
+      el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+      el.addEventListener("mouseleave", hideTip);
+    });
+
+    tblEl.innerHTML = `<table class="data-table"><thead><tr><th>Pareto Optimal Contender</th><th>Family</th><th>Backend</th><th>CV RMSLE</th><th>${paretoMode==='diversity'?'Res Corr vs GBDT':'Fold Std'}</th></tr></thead><tbody>` +
+      front.map(f => `<tr><td><b>${esc(f.model)}</b></td><td>${esc(f.family)}</td><td>${esc(f.device)}</td><td>${fmt(f.cv_rmse,5)}</td><td>${fmt(f[yKey],4)}</td></tr>`).join("") +
+      `</tbody></table>`;
+  }
+
+  function renderELO() {
+    const elo = DATA.elo_arena || {};
+    const ranks = (elo.rankings || []).slice(0, 14);
+    const eloEl = document.getElementById("elo-chart");
+    const matEl = document.getElementById("duel-matrix-chart");
+
+    if (!ranks.length) {
+      eloEl.innerHTML = '<div class="empty-state">ELO Arena standings will stream here once Cycle 7/8 ELO duels complete.</div>';
+      matEl.innerHTML = '<div class="empty-state">Pairwise duel win matrix awaits ELO Arena run.</div>';
+      return;
+    }
+
+    document.getElementById("elo-summary-label").textContent = `${elo.n_models || ranks.length} models · ${elo.n_duels || 300} duels (${(elo.total_comparisons || 0).toLocaleString()} pairs)`;
+    const W = 460, H = Math.max(260, ranks.length * 26 + 44), PL = 175, PR = 75, PT = 16, PB = 28;
+    const minE = Math.min(...ranks.map(r => r.elo_ci_lo || r.elo)) - 60;
+    const maxE = Math.max(...ranks.map(r => r.elo_ci_hi || r.elo)) + 60;
+    const sx = v => PL + ((v - minE) / Math.max(1, maxE - minE)) * (W - PL - PR);
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+    ranks.forEach((r, idx) => {
+      const y = PT + idx * 26;
+      const bw = Math.max(2, sx(r.elo) - PL);
+      const col = idx === 0 ? "#ff800e" : (String(r.family || "").includes("Meta") || String(r.family || "").includes("QD") ? "#006ba4" : "#808996");
+      svg += `<text x="${PL-6}" y="${y+13}" text-anchor="end" font-size="10.5" fill="#1a1d21">${esc(r.model.slice(0, 26))}</text>`;
+      svg += `<rect x="${PL}" y="${y+2}" width="${bw}" height="15" rx="3" fill="${col}" opacity="0.9"/>`;
+      if (r.elo_ci_lo != null && r.elo_ci_hi != null) {
+        svg += `<line x1="${sx(r.elo_ci_lo)}" y1="${y+9.5}" x2="${sx(r.elo_ci_hi)}" y2="${y+9.5}" stroke="#1a1d21" stroke-width="1.4"/>`;
+      }
+      svg += `<text x="${sx(r.elo_ci_hi || r.elo)+6}" y="${y+13}" font-size="10" fill="#5b636e">${fmt(r.elo,0)} (${fmt(r.cv_rmse,5)})</text>`;
+    });
+    svg += `</svg>`;
+    eloEl.innerHTML = svg;
+
+    const dm = elo.top_duel_matrix || {};
+    const names = dm.models || [];
+    const mat = dm.win_pct || [];
+    if (!names.length || !mat.length) {
+      matEl.innerHTML = '<div class="empty-state">Top duel matrix not exported yet.</div>';
+      return;
+    }
+    const N = names.length, cell = Math.max(18, Math.floor(240 / N)), ML = 135, MT = 95;
+    let msvg = `<svg viewBox="0 0 ${ML + N * cell + 16} ${MT + N * cell + 16}">`;
+    names.forEach((nm, j) => {
+      msvg += `<text x="${ML + j * cell + cell/2}" y="${MT - 6}" font-size="9.5" text-anchor="start" fill="#1a1d21" transform="rotate(-45 ${ML + j * cell + cell/2} ${MT - 6})">${esc(nm.slice(0,18))}</text>`;
+    });
+    for (let i = 0; i < N; i++) {
+      msvg += `<text x="${ML - 6}" y="${MT + i * cell + cell*0.72}" font-size="9.5" text-anchor="end" fill="#1a1d21">${esc(names[i].slice(0,20))}</text>`;
+      for (let j = 0; j < N; j++) {
+        const val = mat[i][j];
+        const x = ML + j * cell, y = MT + i * cell;
+        let fill = "#f3f4f6";
+        if (i !== j && val != null) {
+          if (val >= 50) {
+            const a = Math.min(1, (val - 50) / 50);
+            fill = `rgba(0, 107, 164, ${(0.18 + 0.72 * a).toFixed(2)})`;
+          } else {
+            const a = Math.min(1, (50 - val) / 50);
+            fill = `rgba(255, 128, 14, ${(0.18 + 0.72 * a).toFixed(2)})`;
+          }
+        }
+        const tipStr = i === j ? esc(names[i]) : `<b>${esc(names[i])}</b> beats <b>${esc(names[j])}</b><br/>Win rate: <b>${fmt(val,1)}%</b>`;
+        msvg += `<rect x="${x}" y="${y}" width="${cell-1}" height="${cell-1}" fill="${fill}" class="pt-hover" data-tip="${esc(tipStr)}" />`;
+      }
+    }
+    msvg += `</svg>`;
+    matEl.innerHTML = msvg;
+    matEl.querySelectorAll(".pt-hover").forEach(el => {
+      el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+      el.addEventListener("mouseleave", hideTip);
+    });
+  }
+
+  function renderEvolution() {
+    const evo = DATA.evolution || {};
+    const gens = evo.ga_generations || [];
+    const es = evo.es_tailguard || {};
+    const curveEl = document.getElementById("evo-curve-chart");
+    const gridEl = document.getElementById("map-elites-chart");
+    const esWrap = document.getElementById("es-weights-wrap");
+
+    const series = gens.length ? gens : (es.generations || []);
+    if (!series.length) {
+      curveEl.innerHTML = '<div class="empty-state">Evolutionary fitness curve updates during GA / ES / MAP-Elites optimization.</div>';
+    } else {
+      const yKey = series[0].best_cv_rmse != null ? "best_cv_rmse" : (series[0].best_rmse != null ? "best_rmse" : "best_fitness");
+      const W = 430, H = 220, PL = 58, PR = 18, PT = 18, PB = 34;
+      const vals = series.map(s => Number(s[yKey])).filter(v => !Number.isNaN(v));
+      const minY = Math.min(...vals) * 0.998, maxY = Math.max(...vals) * 1.002;
+      const sx = idx => PL + (idx / Math.max(1, series.length - 1)) * (W - PL - PR);
+      const sy = v => H - PB - ((v - minY) / Math.max(1e-6, maxY - minY)) * (H - PT - PB);
+      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+      const path = series.map((s, i) => `${sx(i).toFixed(1)},${sy(Number(s[yKey])).toFixed(1)}`).join(" L ");
+      svg += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${H-PB}" stroke="#cbd5e1"/>`;
+      svg += `<line x1="${PL}" y1="${H-PB}" x2="${W-PR}" y2="${H-PB}" stroke="#cbd5e1"/>`;
+      svg += `<text x="${PL-6}" y="${PT+6}" text-anchor="end" font-size="10" fill="#5b636e">${maxY.toFixed(5)}</text>`;
+      svg += `<text x="${PL-6}" y="${H-PB}" text-anchor="end" font-size="10" fill="#5b636e">${minY.toFixed(5)}</text>`;
+      svg += `<path d="M ${path}" fill="none" stroke="#ff800e" stroke-width="2.4" />`;
+      svg += `<text x="${(PL+W-PR)/2}" y="${H-8}" text-anchor="middle" font-size="11" fill="#5b636e">Generation (1 .. ${series.length}) · metric: ${yKey}</text>`;
+      svg += `</svg>`;
+      curveEl.innerHTML = svg;
+    }
+
+    const me = evo.map_elites_grid || {};
+    const cells = me.cells || [];
+    if (!cells.length) {
+      gridEl.innerHTML = '<div class="empty-state">2D MAP-Elites Quality-Diversity grid populates after TPU MAP-Elites swarm runs.</div>';
+    } else {
+      const bins = me.grid_bins || 6, cs = 32, ML = 42, MT = 16;
+      const cvs = cells.map(c => c.cv_rmse).filter(v => v != null);
+      const lo = Math.min(...cvs), hi = Math.max(...cvs);
+      let svg = `<svg viewBox="0 0 ${ML + bins * cs + 30} ${MT + bins * cs + 32}">`;
+      for (const c of cells) {
+        const x = ML + c.b_tree * cs, y = MT + (bins - 1 - c.b_lin) * cs;
+        const t = c.cv_rmse != null ? 1.0 - (c.cv_rmse - lo) / Math.max(1e-6, hi - lo) : 0;
+        const fill = c.cv_rmse != null ? `rgba(0, 107, 164, ${(0.20 + 0.72 * t).toFixed(2)})` : "#f3f4f6";
+        const tipStr = `Niche [${c.b_tree},${c.b_lin}]<br/>Mode: <b>${esc(c.mode_name || c.mode)}</b><br/>CV: <b>${fmt(c.cv_rmse,5)}</b>`;
+        svg += `<rect x="${x}" y="${y}" width="${cs-2}" height="${cs-2}" rx="4" fill="${fill}" class="pt-hover" data-tip="${esc(tipStr)}" />`;
+        if (c.mode != null) {
+          svg += `<text x="${x+cs/2-1}" y="${y+cs/2+3}" text-anchor="middle" font-size="10" fill="#1a1d21" font-weight="700">M${c.mode}</text>`;
+        }
+      }
+      svg += `<text x="${ML + (bins*cs)/2}" y="${MT + bins*cs + 20}" text-anchor="middle" font-size="10.5" fill="#5b636e">Tree Weight Niche Bin</text>`;
+      svg += `</svg>`;
+      gridEl.innerHTML = svg;
+      gridEl.querySelectorAll(".pt-hover").forEach(el => {
+        el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+        el.addEventListener("mouseleave", hideTip);
+      });
+    }
+
+    const wEntries = Object.entries(es.weights || {}).filter(([, w]) => w >= 0.005).sort((a, b) => b[1] - a[1]);
+    const rEntries = Object.entries(es.radii || {}).sort((a, b) => a[1] - b[1]);
+    if (wEntries.length) {
+      esWrap.innerHTML = `<div style="font-size:13px;font-weight:600;margin-bottom:6px;">Joint Tail-Guard ES Learned Portfolio (Nested CV: ${fmt(es.cv_rmse, 5)})</div>` +
+        `<table class="data-table"><thead><tr><th>Model</th><th>ES Weight</th><th>Soft Tail-Guard Radius (log)</th></tr></thead><tbody>` +
+        wEntries.map(([m, w]) => `<tr><td>${esc(m)}</td><td><b>${(w * 100).toFixed(2)}%</b></td><td>${es.radii && es.radii[m] != null ? fmt(es.radii[m], 3) : 'bounded'}</td></tr>`).join("") +
+        `</tbody></table>`;
+    } else {
+      esWrap.innerHTML = "";
+    }
+  }
+
+  function renderBanditAndKaggle() {
+    const b = DATA.bandit || {};
+    const fams = b.families || [];
+    const bEl = document.getElementById("bandit-chart");
+    if (!fams.length) {
+      bEl.innerHTML = '<div class="empty-state">Thompson Sampling / UCB family posteriors appear after Wave 1 Arena completion.</div>';
+    } else {
+      const W = 430, H = Math.max(200, fams.length * 26 + 34), PL = 165, PR = 55, PT = 14, PB = 24;
+      const sorted = fams.slice().sort((a, x) => (x.ucb_score || 0) - (a.ucb_score || 0));
+      const maxU = Math.max(...sorted.map(f => Math.abs(f.ucb_score || f.mean_reward || 1)), 0.001);
+      const sx = v => PL + Math.max(0, Math.min(1, v / maxU)) * (W - PL - PR);
+      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+      sorted.forEach((f, i) => {
+        const y = PT + i * 25;
+        const val = Math.max(0, f.ucb_score != null ? f.ucb_score : (f.mean_reward || 0));
+        svg += `<text x="${PL-6}" y="${y+13}" text-anchor="end" font-size="10.5" fill="#1a1d21">${esc(f.name.slice(0,24))}</text>`;
+        svg += `<rect x="${PL}" y="${y+3}" width="${Math.max(4, sx(val)-PL)}" height="14" rx="3" fill="#006ba4" opacity="0.85"/>`;
+        svg += `<text x="${sx(val)+6}" y="${y+13}" font-size="10" fill="#5b636e">n=${f.pulls || 0} (${fmt(val,4)})</text>`;
+      });
+      svg += `</svg>`;
+      bEl.innerHTML = svg;
+    }
+
+    const subs = (DATA.kaggle_submissions || []).slice();
+    const kEl = document.getElementById("kaggle-chart");
+    const validLb = subs.filter(s => s.public_lb != null);
+    if (!validLb.length) {
+      kEl.innerHTML = '<div class="empty-state">No Kaggle submissions recorded.</div>';
+    } else {
+      const W = 430, H = 230, PL = 54, PR = 20, PT = 22, PB = 42;
+      const allY = validLb.flatMap(s => [s.public_lb, s.cv_rmse].filter(Boolean));
+      const minY = Math.min(...allY) - 0.0015, maxY = Math.max(...allY) + 0.0015;
+      const sx = idx => PL + (idx / Math.max(1, validLb.length - 1)) * (W - PL - PR);
+      const sy = v => H - PB - ((v - minY) / Math.max(1e-6, maxY - minY)) * (H - PT - PB);
+      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+      svg += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${H-PB}" stroke="#cbd5e1"/>`;
+      svg += `<line x1="${PL}" y1="${H-PB}" x2="${W-PR}" y2="${H-PB}" stroke="#cbd5e1"/>`;
+      const lbPath = validLb.map((s, i) => `${sx(i).toFixed(1)},${sy(s.public_lb).toFixed(1)}`).join(" L ");
+      svg += `<path d="M ${lbPath}" fill="none" stroke="#ff800e" stroke-width="2.5"/>`;
+      validLb.forEach((s, i) => {
+        const cx = sx(i), cy = sy(s.public_lb);
+        svg += `<circle cx="${cx}" cy="${cy}" r="4.8" fill="#ff800e" stroke="#fff" stroke-width="1.2" class="pt-hover" data-tip="${esc(s.version + ': LB=' + fmt(s.public_lb,5) + ', CV=' + fmt(s.cv_rmse,5) + (s.rank ? ', Rank #' + s.rank : ''))}" />`;
+        svg += `<text x="${cx}" y="${H-PB+15}" text-anchor="middle" font-size="9.5" fill="#5b636e">${esc(s.version)}</text>`;
+        if (s.cv_rmse != null) {
+          svg += `<circle cx="${cx}" cy="${sy(s.cv_rmse)}" r="3.5" fill="#006ba4" opacity="0.8" />`;
+        }
+      });
+      svg += `<circle cx="${PL+12}" cy="${PT}" r="4" fill="#ff800e"/><text x="${PL+20}" y="${PT+4}" font-size="10" fill="#1a1d21">Public LB</text>`;
+      svg += `<circle cx="${PL+90}" cy="${PT}" r="3.5" fill="#006ba4"/><text x="${PL+98}" y="${PT+4}" font-size="10" fill="#1a1d21">Honest CV</text>`;
+      svg += `</svg>`;
+      kEl.innerHTML = svg;
+      kEl.querySelectorAll(".pt-hover").forEach(el => {
+        el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+        el.addEventListener("mouseleave", hideTip);
+      });
+    }
+  }
+
+  function renderArchaeology() {
+    const a = DATA.residual_archaeology || {};
+    const el = document.getElementById("arch-content");
+    const pockets = a.worst_pockets || [];
+    document.getElementById("arch-summary-label").textContent =
+      `Adversarial AUC: ${a.adv_auc != null ? fmt(a.adv_auc, 4) : 'pending'} · Top 1% MSE share: ${a.top1pct_mse_share != null ? fmt(a.top1pct_mse_share, 1) + '%' : 'pending'}`;
+    if (!pockets.length) {
+      el.innerHTML = '<div class="empty-state">Residual Archaeology pockets populate after the Arena error scan completes.</div>';
+      return;
+    }
+    el.innerHTML = `<table class="data-table"><thead><tr><th>Segment / Feature</th><th>Category Level</th><th>Count</th><th>Mean Residual</th><th>Segment RMSE</th></tr></thead><tbody>` +
+      pockets.map(p => `<tr><td>${esc(p.feature)}</td><td>${esc(p.value)}</td><td>${p.count}</td><td>${fmt(p.mean_resid, 4)}</td><td><b>${fmt(p.rmse, 5)}</b></td></tr>`).join("") +
+      `</tbody></table>`;
+  }
+
+  function renderBenchSummary() {
+    const el = document.getElementById("bench-summary-wrap");
+    if (!el) return;
+    const suites = BENCH_DATA.suite_totals || {};
+    const tiers = BENCH_DATA.tiers || {};
+    const order = ["cpu", "t4", "l4", "tpu_v5e1"].filter(k => suites[k]);
+    if (!order.length) {
+      el.innerHTML = '<div class="empty-state">Compute benchmark data not loaded. See Research Blog section for full CPU/GPU/TPU tables.</div>';
+      return;
+    }
+    const rowsHtml = order.map(k => {
+      const s = suites[k];
+      const hw = (tiers[k] && tiers[k].hardware) || {};
+      const cpuDesc = hw.gpu_name ? `${hw.gpu_name} (${hw.gpu_vram_gb}GB) + ${hw.cpu_count} vCPU` : (`${hw.cpu_count || ''} vCPU ${hw.cpu_model || ''}`);
+      return `<tr>
+        <td><b>${esc(s.tier_label)}</b><br/><span style="font-size:11px;color:#5b636e;">${esc(cpuDesc)}</span></td>
+        <td><b>${fmt(s.cu_per_hr, 2)}</b> ($${fmt(s.usd_per_hr, 3)}/h)</td>
+        <td>${fmt(s.gbdt_suite_steady_s, 1)}s</td>
+        <td><b>${fmt(s.gbdt_suite_cost_milli_cu, 2)} mCU</b></td>
+        <td>${fmt(s.jax_swarm_steady_s, 1)}s</td>
+        <td><b>${fmt(s.jax_swarm_cost_milli_cu, 2)} mCU</b></td>
+      </tr>`;
+    }).join("");
+    el.innerHTML = `<table class="data-table"><thead><tr>
+      <th>Colab Runtime Tier</th><th>Burn Rate</th>
+      <th>4x GBDT Time</th><th>4x GBDT Cost</th>
+      <th>4-Model JAX Swarm Time</th><th>4-Model JAX Cost</th>
+    </tr></thead><tbody>${rowsHtml}</tbody></table>`;
+  }
+
+  function renderModelsTable() {
+    const raw = Object.entries(DATA.models || {}).map(([name, m]) => Object.assign({ model: name }, m));
+    const filtered = raw.filter(r => {
+      const dt = devType(r.device);
+      if (devFilter === "L4" && dt !== "L4") return false;
+      if (devFilter === "TPU" && dt !== "TPU") return false;
+      if (devFilter === "CPU" && dt !== "CPU") return false;
+      if (paretoOnly && !r.is_pareto_diversity && !r.is_pareto_stability) return false;
+      if (searchQ) {
+        const hay = (r.model + " " + (r.family || "") + " " + (r.target_space || "")).toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      return true;
+    });
+    filtered.sort((a, b) => {
+      const av = a[sortCol], bv = b[sortCol];
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (typeof av === "string") return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+      return sortAsc ? (av - bv) : (bv - av);
+    });
+    document.getElementById("models-count-label").textContent = `${filtered.length} shown of ${raw.length} models`;
+    const cols = [
+      ["model", "Model"], ["family", "Family"], ["device", "Device"], ["target_space", "Target Space"],
+      ["cv_rmse", "All1460 CV"], ["cv_norm1458", "Norm1458 CV"], ["fold_std", "Fold Std"], ["res_corr_vs_best_gbdt", "Res Corr"],
+      ["elo", "ELO"], ["win_rate_pct", "Win %"], ["ensemble_weight", "Weight"], ["runtime_s", "Time(s)"]
+    ];
+    const htmlRows = filtered.map(r => {
+      const parBadge = (r.is_pareto_diversity || r.is_pareto_stability) ? ' <span class="badge badge-pareto">Pareto</span>' : '';
+      const bc = devBadgeClass(r.device);
+      return `<tr>
+        <td><b>${esc(r.model)}</b>${parBadge}</td>
+        <td>${esc(r.family)}</td>
+        <td><span class="badge ${bc}">${esc(r.device)}</span></td>
+        <td>${esc(r.target_space || 'y_log')}</td>
+        <td><b>${fmt(r.cv_rmse, 5)}</b></td>
+        <td>${r.cv_norm1458 != null ? fmt(r.cv_norm1458, 5) : '—'}</td>
+        <td>${fmt(r.fold_std, 5)}</td>
+        <td>${fmt(r.res_corr_vs_best_gbdt, 4)}</td>
+        <td>${r.elo != null ? fmt(r.elo, 0) : '—'}</td>
+        <td>${r.win_rate_pct != null ? fmt(r.win_rate_pct, 1) + '%' : '—'}</td>
+        <td>${r.ensemble_weight != null ? (r.ensemble_weight * 100).toFixed(1) + '%' : '—'}</td>
+        <td>${r.runtime_s != null ? fmt(r.runtime_s, 1) : '—'}</td>
+      </tr>`;
+    }).join("");
+    document.getElementById("models-table-wrap").innerHTML = `<table class="data-table"><thead><tr>` +
+      cols.map(([c, lbl]) => `<th onclick="window.__swarmUI.sortBy('${c}')">${lbl}${sortCol===c?(sortAsc?' ▲':' ▼'):''}</th>`).join("") +
+      `</tr></thead><tbody>${htmlRows || '<tr><td colspan="12">No matching models.</td></tr>'}</tbody></table>`;
+  }
+
+  function renderGallery() {
+    const imgs = [
+      ["./assets/anim_kaggle_evolution.gif", "Live Kaggle Public LB & Honest CV Progression Replay"],
+      ["./assets/anim_frontier_swarm_elo.gif", "Frontier 8-Pillar ELO Arena Duel Race"],
+      ["./assets/tpu_swarm_arena.png", "Frontier 8-Pillar Swarm (L4 + TPU + CPU) & ELO Finalists"],
+      ["./assets/pareto_evolution_dashboard.png", "Pareto Frontier, 2D MAP-Elites QD & Meta Allocations"],
+      ["./assets/kaggle_live_climb.png", "Live Kaggle Public LB vs Honest CV Trajectory"],
+      ["./assets/compute_cost_benchmark.png", "CPU vs GPU (T4/L4) vs TPU v5e-1 Speed & Cost-Efficiency Benchmark"],
+      ["./assets/residual_archaeology_and_paradigms.png", "Residual Archaeology & Multi-Cycle Convergence"],
+      ["./assets/elo_arena_duels.png", "Pairwise ELO Duel Matrix & Regime Mastery"]
+    ];
+    document.getElementById("live-gallery").innerHTML = imgs.map(([src, cap]) =>
+      `<div class="gallery-item"><img src="${src}" alt="${esc(cap)}" loading="lazy" onerror="this.parentElement.style.display='none'" /><div class="gallery-cap">${esc(cap)}</div></div>`
+    ).join("");
+  }
+
+  function renderAll() {
+    if (!document.getElementById("live-kpis")) return;
+    renderKPIs();
+    renderWorkersAndEvents();
+    renderPareto();
+    renderELO();
+    renderEvolution();
+    renderBanditAndKaggle();
+    renderArchaeology();
+    renderBenchSummary();
+    renderModelsTable();
+    renderGallery();
+  }
+
+  let CASMI_DATA = JSON.parse((document.getElementById("embedded-casmi26-live-data") || {textContent:"{}"}).textContent || "{}");
+  const IS_TABBED = !!document.getElementById("tab-btn-blog");
+  let activeTab = IS_TABBED ? "blog" : "casmi26-live";
+  let casmiFetchState = "loading";
+  let casmiFetchError = "";
+  let casmiParetoMode = "diversity";
+  let casmiDevFilter = "ALL";
+  let casmiParetoOnly = false;
+  let casmiSearchQ = "";
+  let casmiSortCol = "composite_mrr";
+  let casmiSortAsc = false;
+
+  function casmiDevBucket(backend) {
+    const s = String(backend || "").toUpperCase();
+    if (s.includes("GPU") || s.includes("L4") || s.includes("T4") || s.includes("A100") || s.includes("CUDA")) return "GPU";
+    return "CPU";
+  }
+
+  function renderCasmiStatusBanner() {
+    const el = document.getElementById("casmi-status-banner");
+    if (!el) return;
+    const meta = CASMI_DATA.meta || {};
+    const hasData = Object.keys(CASMI_DATA.models || {}).length > 0 || Object.keys(CASMI_DATA.workers || {}).length > 0;
+    const updatedStr = meta.updated_at_utc || "";
+    const updatedMs = updatedStr ? Date.parse(updatedStr) : NaN;
+    const ageMin = Number.isFinite(updatedMs) ? Math.max(0, Math.round((Date.now() - updatedMs) / 60000)) : null;
+    const isStale = ageMin != null && ageMin > 30;
+    const ageTxt = ageMin == null ? "unknown age" : (ageMin < 60 ? `${ageMin}m ago` : `${(ageMin / 60).toFixed(1)}h ago`);
+
+    if (casmiFetchState === "loading") {
+      el.className = "status-banner loading";
+      el.innerHTML = hasData
+        ? `<strong>Loading telemetry:</strong> checking <code>casmi26_live_status.json</code> for fresher runs (embedded snapshot from <code>${esc(updatedStr || "unknown")}</code> visible below)...`
+        : "<strong>Loading telemetry:</strong> fetching latest <code>casmi26_live_status.json</code>...";
+    } else if (casmiFetchState === "error" || !hasData) {
+      el.className = "status-banner error";
+      const reason = casmiFetchError ? ` (${esc(casmiFetchError)})` : "";
+      el.innerHTML = hasData
+        ? `<strong>Telemetry update unavailable${reason}:</strong> displaying bundled fallback snapshot from <code>${esc(updatedStr || "unknown")}</code> (${ageTxt}). Click <em>Refresh Now</em> to retry.`
+        : `<strong>Telemetry unavailable${reason}:</strong> no CASMI 2026 live status data could be loaded.`;
+    } else if (isStale) {
+      el.className = "status-banner stale";
+      el.innerHTML = `<strong>Stale telemetry (${ageTxt}):</strong> last update at <code>${esc(updatedStr)}</code> (&gt; 30 min old). Background runs may be finished or paused.`;
+    } else {
+      el.className = "status-banner ok";
+      el.innerHTML = `<strong>Live telemetry connected:</strong> updated <code>${esc(updatedStr || "just now")}</code> (${ageTxt}) &middot; ${esc(meta.phase || "Active")}`;
+    }
+  }
+
+  function updateHeaderStatus() {
+    const isCasmi = !IS_TABBED || activeTab.startsWith("casmi26");
+    const activeMeta = (isCasmi ? CASMI_DATA.meta : DATA.meta) || {};
+    const hpStatus = ((DATA.meta && DATA.meta.status) || "idle").toLowerCase();
+    const casmiStatus = ((CASMI_DATA.meta && CASMI_DATA.meta.status) || "running").toLowerCase();
+
+    const hpPill = document.getElementById("live-tab-pill");
+    if (hpPill) {
+      hpPill.textContent = hpStatus === "running" ? "LIVE" : hpStatus.toUpperCase();
+      hpPill.className = "tab-pill" + (hpStatus === "running" ? " live-running" : "");
+    }
+    const cPill = document.getElementById("casmi26-live-tab-pill");
+    if (cPill) {
+      cPill.textContent = casmiStatus === "running" ? "LIVE" : casmiStatus.toUpperCase();
+      cPill.className = "tab-pill" + (casmiStatus === "running" ? " live-running" : "");
+    }
+    const status = (activeMeta.status || "idle").toLowerCase();
+    const dotEl = document.getElementById("live-dot");
+    if (dotEl) dotEl.className = "dot" + (status === "running" ? " running" : "");
+    const updEl = document.getElementById("live-updated-label");
+    if (updEl) {
+      updEl.textContent = (isCasmi ? "CASMI Updated: " : "HP Updated: ") + (activeMeta.updated_at_utc || "loading");
+    }
+  }
+
+  function renderCasmiKPIs() {
+    const meta = CASMI_DATA.meta || {};
+    const models = Object.entries(CASMI_DATA.models || {});
+    const workers = Object.values(CASMI_DATA.workers || {});
+    const runningW = workers.filter(w => w.status === "running").length;
+    const eloTop = (CASMI_DATA.elo_arena && CASMI_DATA.elo_arena.rankings && CASMI_DATA.elo_arena.rankings[0]) || null;
+    const bestMrr = meta.best_cv_mrr != null ? fmt(meta.best_cv_mrr, 5) : "Pending";
+    const bestB = meta.best_bench_b_mrr != null ? fmt(meta.best_bench_b_mrr, 5) : "Pending";
+    const bestLb = meta.best_lb_mrr != null ? fmt(meta.best_lb_mrr, 4) : "Pending";
+    const lbSub = meta.best_lb_rank ? ("Rank #" + meta.best_lb_rank + " / " + (meta.team_count || 6935)) : "Awaiting v1 notebook";
+    const nGpu = models.filter(([, m]) => casmiDevBucket(m.backend) === "GPU").length;
+    const nCpu = models.length - nGpu;
+
+    const cards = [
+      { label: "Best Composite MRR@25", val: bestMrr, sub: "0.25*A + 0.55*B + 0.20*C" },
+      { label: "Bench B (Zero-Spectra)", val: bestB, sub: "Pure zero-leak retrieval/rerank" },
+      { label: "Best Kaggle LB", val: bestLb, sub: lbSub },
+      { label: "Models Logged", val: String(models.length), sub: `${nGpu} GPU / ${nCpu} CPU` },
+      { label: "Active Workers", val: runningW + " / " + Math.max(workers.length, runningW), sub: esc(meta.cycle || "cycle0") },
+      { label: "ELO Champion", val: eloTop ? fmt(eloTop.elo, 0) : "Pending", sub: eloTop ? esc(eloTop.model) : "Awaiting ELO Arena" },
+      { label: "Daily Quota", val: (meta.daily_submissions_used || 0) + " / " + (meta.daily_submissions_limit || 5), sub: esc(meta.phase || "Phase 1") }
+    ];
+    document.getElementById("casmi-live-kpis").innerHTML = cards.map(c =>
+      `<div class="kpi-card"><div class="kpi-label">${c.label}</div><div class="kpi-val">${c.val}</div><div class="kpi-sub">${c.sub}</div></div>`
+    ).join("");
+    document.getElementById("casmi-worker-phase-label").textContent = (meta.cycle || "") + " / " + (meta.phase || "");
+  }
+
+  function renderCasmiWorkersAndEvents() {
+    const workers = Object.entries(CASMI_DATA.workers || {});
+    const wEl = document.getElementById("casmi-live-workers");
+    if (!workers.length) {
+      wEl.innerHTML = '<div class="empty-state">Waiting for Colab L4 GPU / Devbox CPU / Kaggle workers to emit telemetry.</div>';
+    } else {
+      wEl.innerHTML = workers.map(([id, w]) => {
+        const pct = Math.max(0, Math.min(100, Math.round(Number(w.progress_pct || 0))));
+        const bc = casmiDevBucket(w.backend) === "GPU" ? "badge-l4" : "badge-cpu";
+        return `<div class="worker-row">
+          <div class="worker-top">
+            <span>${esc(id)} <span class="badge ${bc}">${esc(w.backend || "CPU")}</span></span>
+            <span><span class="badge ${w.status === 'running' ? 'badge-run' : 'badge-done'}">${esc(w.status)}</span> ${pct}%</span>
+          </div>
+          <div class="prog-track"><div class="prog-fill" style="width:${pct}%"></div></div>
+          <div style="font-size:12px;color:#5b636e;">${esc(w.task || '')} &middot; ${esc(w.updated_at_utc || '')}</div>
+        </div>`;
+      }).join("");
+    }
+    const evs = (CASMI_DATA.events || []).slice().reverse();
+    document.getElementById("casmi-event-count-label").textContent = evs.length + " recent events";
+    document.getElementById("casmi-live-events").innerHTML = evs.length ? evs.map(e =>
+      `<div class="event-line">${esc(e.formatted || ("[" + e.timestamp_utc + "] [" + e.backend + "] " + e.message))}</div>`
+    ).join("") : '<div style="color:#9aa3b2">No live events yet.</div>';
+  }
+
+  function renderCasmiPareto() {
+    const models = Object.entries(CASMI_DATA.models || {}).map(([name, m]) => Object.assign({ model: name }, m));
+    const yKey = casmiParetoMode === "diversity" ? "orthogonality_vs_lib" : "fold_std";
+    const yLabel = casmiParetoMode === "diversity" ? "Orthogonality vs Base Library (higher = more diverse)" : "5-Fold MRR@25 Std Dev (lower = more stable)";
+    const pts = models.filter(m => m.composite_mrr != null && m[yKey] != null);
+    const chartEl = document.getElementById("casmi-pareto-chart");
+    const tblEl = document.getElementById("casmi-pareto-table-wrap");
+    if (!pts.length) {
+      chartEl.innerHTML = '<div class="empty-state">Pareto frontier appears once Cycle 0/1 contenders finish scoring on Bench A / Bench B / Bench C.</div>';
+      tblEl.innerHTML = "";
+      return;
+    }
+
+    const W = 860, H = 350, PL = 68, PR = 28, PT = 22, PB = 48;
+    const xs = pts.map(p => Number(p.composite_mrr)), ys = pts.map(p => Number(p[yKey]));
+    let xmin = Math.min(...xs), xmax = Math.max(...xs);
+    let ymin = Math.min(...ys), ymax = Math.max(...ys);
+    const xpad = Math.max((xmax - xmin) * 0.1, 0.01), ypad = Math.max((ymax - ymin) * 0.12, 0.005);
+    xmin = Math.max(0, xmin - xpad); xmax += xpad; ymin = Math.max(0, ymin - ypad); ymax += ypad;
+    const sx = v => PL + ((v - xmin) / Math.max(1e-6, xmax - xmin)) * (W - PL - PR);
+    const sy = v => H - PB - ((v - ymin) / Math.max(1e-6, ymax - ymin)) * (H - PT - PB);
+
+    const sorted = pts.slice().sort((a, b) => Number(b.composite_mrr) - Number(a.composite_mrr));
+    const front = [];
+    if (casmiParetoMode === "diversity") {
+      let bestOrth = -Infinity;
+      for (const r of sorted) {
+        if (Number(r[yKey]) > bestOrth + 1e-12) { front.push(r); bestOrth = Number(r[yKey]); }
+      }
+    } else {
+      let bestStd = Infinity;
+      for (const r of sorted) {
+        if (Number(r[yKey]) < bestStd - 1e-12) { front.push(r); bestStd = Number(r[yKey]); }
+      }
+    }
+    const frontSet = new Set(front.map(f => f.model));
+
+    let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+    for (let i = 0; i <= 4; i++) {
+      const xv = xmin + (i / 4) * (xmax - xmin);
+      const yv = ymin + (i / 4) * (ymax - ymin);
+      svg += `<line x1="${sx(xv)}" y1="${PT}" x2="${sx(xv)}" y2="${H-PB}" stroke="#eef1f5" />`;
+      svg += `<text x="${sx(xv)}" y="${H-PB+18}" text-anchor="middle" font-size="11" fill="#5b636e">${xv.toFixed(3)}</text>`;
+      svg += `<line x1="${PL}" y1="${sy(yv)}" x2="${W-PR}" y2="${sy(yv)}" stroke="#eef1f5" />`;
+      svg += `<text x="${PL-8}" y="${sy(yv)+4}" text-anchor="end" font-size="11" fill="#5b636e">${yv.toFixed(3)}</text>`;
+    }
+    svg += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${H-PB}" stroke="#cbd5e1" />`;
+    svg += `<line x1="${PL}" y1="${H-PB}" x2="${W-PR}" y2="${H-PB}" stroke="#cbd5e1" />`;
+    svg += `<text x="${(PL+W-PR)/2}" y="${H-10}" text-anchor="middle" font-size="12" font-weight="600" fill="#1a1d21">Composite Honest MRR@25 (higher is better)</text>`;
+    svg += `<text x="16" y="${(PT+H-PB)/2}" text-anchor="middle" font-size="12" font-weight="600" fill="#1a1d21" transform="rotate(-90 16 ${(PT+H-PB)/2})">${yLabel}</text>`;
+    if (front.length >= 2) {
+      const pathPts = front.map(f => `${sx(f.composite_mrr).toFixed(1)},${sy(f[yKey]).toFixed(1)}`).join(" L ");
+      svg += `<path d="M ${pathPts}" fill="none" stroke="#6b4fbb" stroke-width="2" stroke-dasharray="5,4" />`;
+    }
+    for (const p of pts) {
+      const cx = sx(p.composite_mrr), cy = sy(p[yKey]);
+      const isGpu = casmiDevBucket(p.backend) === "GPU";
+      const col = isGpu ? "#6b4fbb" : "#006ba4";
+      const isPar = frontSet.has(p.model);
+      const tipHtml = `<b>${esc(p.model)}</b><br/>Family: ${esc(p.family)} (${esc(p.backend)})<br/>Composite MRR@25: ${fmt(p.composite_mrr,5)}<br/>Bench A: ${fmt(p.bench_a_mrr,4)} | B: ${fmt(p.bench_b_mrr,4)} | C: ${fmt(p.bench_c_mrr,4)}${p.recall_at_25!=null?'<br/>Recall@25: '+fmt(p.recall_at_25,4):''}`;
+      if (isPar) svg += `<circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="#ff800e" stroke-width="2" />`;
+      svg += isGpu
+        ? `<polygon points="${cx},${cy-7} ${cx+6.5},${cy+5} ${cx-6.5},${cy+5}" fill="${col}" stroke="#fff" stroke-width="1.2" class="pt-hover" data-tip="${esc(tipHtml)}" />`
+        : `<circle cx="${cx}" cy="${cy}" r="5.5" fill="${col}" stroke="#fff" stroke-width="1.2" class="pt-hover" data-tip="${esc(tipHtml)}" />`;
+      if (isPar) svg += `<text x="${cx+9}" y="${cy-6}" font-size="10.5" font-weight="600" fill="#1a1d21">${esc(p.model)}</text>`;
+    }
+    svg += `</svg>`;
+    chartEl.innerHTML = svg;
+    chartEl.querySelectorAll(".pt-hover").forEach(el => {
+      el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+      el.addEventListener("mouseleave", hideTip);
+    });
+    tblEl.innerHTML = `<table class="data-table"><thead><tr><th>Pareto Contender</th><th>Family</th><th>Composite MRR</th><th>Bench A</th><th>Bench B</th><th>Bench C</th></tr></thead><tbody>` +
+      front.map(f => `<tr><td><b>${esc(f.model)}</b></td><td>${esc(f.family)}</td><td><b>${fmt(f.composite_mrr,5)}</b></td><td>${fmt(f.bench_a_mrr,4)}</td><td>${fmt(f.bench_b_mrr,4)}</td><td>${fmt(f.bench_c_mrr,4)}</td></tr>`).join("") +
+      `</tbody></table>`;
+  }
+
+  function renderCasmiTiersAndKaggle() {
+    const models = Object.entries(CASMI_DATA.models || {}).map(([name, m]) => Object.assign({ model: name }, m))
+      .filter(m => m.composite_mrr != null)
+      .sort((a, b) => Number(b.composite_mrr) - Number(a.composite_mrr))
+      .slice(0, 8);
+    const tEl = document.getElementById("casmi-tier-chart");
+    if (!models.length) {
+      tEl.innerHTML = '<div class="empty-state">3-tier breakdown updates after Bench A / Bench B / Bench C scoring completes.</div>';
+    } else {
+      const W = 440, H = Math.max(210, models.length * 34 + 36), PL = 150, PR = 22, PT = 22, PB = 26;
+      const sx = v => PL + Math.min(1, Math.max(0, Number(v || 0))) * (W - PL - PR);
+      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+      svg += `<rect x="${PL}" y="4" width="9" height="9" fill="#1f8b4c"/><text x="${PL+13}" y="12" font-size="10" fill="#1a1d21">Bench A (Lib)</text>`;
+      svg += `<rect x="${PL+90}" y="4" width="9" height="9" fill="#006ba4"/><text x="${PL+103}" y="12" font-size="10" fill="#1a1d21">Bench B (Zero-Spec)</text>`;
+      svg += `<rect x="${PL+205}" y="4" width="9" height="9" fill="#ff800e"/><text x="${PL+218}" y="12" font-size="10" fill="#1a1d21">Bench C (Scaffold)</text>`;
+      models.forEach((m, i) => {
+        const y = PT + i * 32;
+        svg += `<text x="${PL-6}" y="${y+16}" text-anchor="end" font-size="10" fill="#1a1d21">${esc(m.model.slice(0,22))}</text>`;
+        [["bench_a_mrr", "#1f8b4c", 0], ["bench_b_mrr", "#006ba4", 8], ["bench_c_mrr", "#ff800e", 16]].forEach(([k, c, dy]) => {
+          const val = Number(m[k] || 0);
+          svg += `<rect x="${PL}" y="${y+dy}" width="${Math.max(2, sx(val)-PL)}" height="6.5" rx="2" fill="${c}" class="pt-hover" data-tip="${esc(m.model + ' ' + k + ': ' + fmt(val,4))}" />`;
+        });
+      });
+      svg += `</svg>`;
+      tEl.innerHTML = svg;
+      tEl.querySelectorAll(".pt-hover").forEach(el => {
+        el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+        el.addEventListener("mouseleave", hideTip);
+      });
+    }
+
+    const subs = (CASMI_DATA.kaggle_submissions || []).slice();
+    const kEl = document.getElementById("casmi-kaggle-chart");
+    const validLb = subs.filter(s => s.public_lb != null || s.composite_mrr != null);
+    if (!validLb.length) {
+      kEl.innerHTML = '<div class="empty-state">No Kaggle Code-Competition submissions yet. First v1 notebook runs in Phase 2.</div>';
+    } else {
+      const W = 440, H = 220, PL = 54, PR = 20, PT = 22, PB = 42;
+      const allY = validLb.flatMap(s => [s.public_lb, s.composite_mrr].filter(v => v != null));
+      const minY = Math.max(0, Math.min(...allY) - 0.03), maxY = Math.min(1, Math.max(...allY) + 0.03);
+      const sx = idx => PL + (idx / Math.max(1, validLb.length - 1)) * (W - PL - PR);
+      const sy = v => H - PB - ((v - minY) / Math.max(1e-6, maxY - minY)) * (H - PT - PB);
+      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+      svg += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${H-PB}" stroke="#cbd5e1"/>`;
+      svg += `<line x1="${PL}" y1="${H-PB}" x2="${W-PR}" y2="${H-PB}" stroke="#cbd5e1"/>`;
+      const lbPts = validLb.filter(s => s.public_lb != null);
+      if (lbPts.length >= 2) {
+        const path = validLb.map((s, i) => s.public_lb != null ? `${sx(i).toFixed(1)},${sy(s.public_lb).toFixed(1)}` : null).filter(Boolean).join(" L ");
+        svg += `<path d="M ${path}" fill="none" stroke="#ff800e" stroke-width="2.4"/>`;
+      }
+      validLb.forEach((s, i) => {
+        const cx = sx(i);
+        if (s.public_lb != null) {
+          svg += `<circle cx="${cx}" cy="${sy(s.public_lb)}" r="4.8" fill="#ff800e" stroke="#fff" stroke-width="1.2" class="pt-hover" data-tip="${esc(s.version + ': LB=' + fmt(s.public_lb,4) + ', CV=' + fmt(s.composite_mrr,4))}"/>`;
+        }
+        if (s.composite_mrr != null) {
+          svg += `<circle cx="${cx}" cy="${sy(s.composite_mrr)}" r="3.6" fill="#006ba4"/>`;
+        }
+        svg += `<text x="${cx}" y="${H-PB+15}" text-anchor="middle" font-size="9.5" fill="#5b636e">${esc(s.version)}</text>`;
+      });
+      svg += `<circle cx="${PL+12}" cy="${PT}" r="4" fill="#ff800e"/><text x="${PL+20}" y="${PT+4}" font-size="10" fill="#1a1d21">Public LB MRR</text>`;
+      svg += `<circle cx="${PL+105}" cy="${PT}" r="3.5" fill="#006ba4"/><text x="${PL+113}" y="${PT+4}" font-size="10" fill="#1a1d21">Composite CV</text>`;
+      svg += `</svg>`;
+      kEl.innerHTML = svg;
+      kEl.querySelectorAll(".pt-hover").forEach(el => {
+        el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+        el.addEventListener("mouseleave", hideTip);
+      });
+    }
+  }
+
+  function renderCasmiELO() {
+    const elo = CASMI_DATA.elo_arena || {};
+    const ranks = (elo.rankings || []).slice(0, 14);
+    const eloEl = document.getElementById("casmi-elo-chart");
+    const matEl = document.getElementById("casmi-duel-matrix-chart");
+    if (!ranks.length) {
+      eloEl.innerHTML = '<div class="empty-state">Bradley-Terry ELO Arena rankings appear after Cycle 1 contenders complete 300 slice duels.</div>';
+      matEl.innerHTML = '<div class="empty-state">Pairwise duel win matrix awaits Cycle 1 ELO run.</div>';
+      return;
+    }
+    document.getElementById("casmi-elo-summary-label").textContent = `${ranks.length} contenders · ${elo.n_slices || 300} slices (${(elo.total_duels || 0).toLocaleString()} duels)`;
+    const W = 460, H = Math.max(220, ranks.length * 26 + 34), PL = 175, PR = 75, PT = 14, PB = 20;
+    const minE = Math.min(...ranks.map(r => r.ci_low || r.elo)) - 50;
+    const maxE = Math.max(...ranks.map(r => r.ci_high || r.elo)) + 50;
+    const sx = v => PL + ((v - minE) / Math.max(1, maxE - minE)) * (W - PL - PR);
+    let svg = `<svg viewBox="0 0 ${W} ${H}">`;
+    ranks.forEach((r, idx) => {
+      const y = PT + idx * 26;
+      const bw = Math.max(2, sx(r.elo) - PL);
+      const col = idx === 0 ? "#ff800e" : (idx < 3 ? "#006ba4" : "#808996");
+      svg += `<text x="${PL-6}" y="${y+13}" text-anchor="end" font-size="10.5" fill="#1a1d21">${esc(r.model.slice(0,26))}</text>`;
+      svg += `<rect x="${PL}" y="${y+2}" width="${bw}" height="15" rx="3" fill="${col}" opacity="0.9"/>`;
+      if (r.ci_low != null && r.ci_high != null) {
+        svg += `<line x1="${sx(r.ci_low)}" y1="${y+9.5}" x2="${sx(r.ci_high)}" y2="${y+9.5}" stroke="#1a1d21" stroke-width="1.3"/>`;
+      }
+      svg += `<text x="${sx(r.ci_high || r.elo)+6}" y="${y+13}" font-size="10" fill="#5b636e">${fmt(r.elo,0)} (${fmt(r.composite_mrr,4)})</text>`;
+    });
+    svg += `</svg>`;
+    eloEl.innerHTML = svg;
+
+    const dm = elo.duel_matrix || {};
+    const names = dm.models || [];
+    const mat = dm.matrix || [];
+    if (!names.length || !mat.length) {
+      matEl.innerHTML = '<div class="empty-state">Top duel matrix not exported yet.</div>';
+      return;
+    }
+    const N = names.length, cell = Math.max(18, Math.floor(240 / N)), ML = 135, MT = 95;
+    let msvg = `<svg viewBox="0 0 ${ML + N * cell + 16} ${MT + N * cell + 16}">`;
+    names.forEach((nm, j) => {
+      msvg += `<text x="${ML + j * cell + cell/2}" y="${MT - 6}" font-size="9.5" text-anchor="start" fill="#1a1d21" transform="rotate(-45 ${ML + j * cell + cell/2} ${MT - 6})">${esc(nm.slice(0,18))}</text>`;
+    });
+    for (let i = 0; i < N; i++) {
+      msvg += `<text x="${ML - 6}" y="${MT + i * cell + cell*0.72}" font-size="9.5" text-anchor="end" fill="#1a1d21">${esc(names[i].slice(0,20))}</text>`;
+      for (let j = 0; j < N; j++) {
+        const val = mat[i][j];
+        const x = ML + j * cell, y = MT + i * cell;
+        let fill = "#f3f4f6";
+        if (i !== j && val != null) {
+          fill = val >= 50
+            ? `rgba(0, 107, 164, ${(0.18 + 0.72 * Math.min(1, (val - 50) / 50)).toFixed(2)})`
+            : `rgba(255, 128, 14, ${(0.18 + 0.72 * Math.min(1, (50 - val) / 50)).toFixed(2)})`;
+        }
+        const tipStr = i === j ? esc(names[i]) : `<b>${esc(names[i])}</b> vs <b>${esc(names[j])}</b><br/>Win rate: <b>${fmt(val,1)}%</b>`;
+        msvg += `<rect x="${x}" y="${y}" width="${cell-1}" height="${cell-1}" fill="${fill}" class="pt-hover" data-tip="${esc(tipStr)}"/>`;
+      }
+    }
+    msvg += `</svg>`;
+    matEl.innerHTML = msvg;
+    matEl.querySelectorAll(".pt-hover").forEach(el => {
+      el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
+      el.addEventListener("mouseleave", hideTip);
+    });
+  }
+
+  function renderCasmiArch() {
+    const a = CASMI_DATA.residual_archaeology || {};
+    const el = document.getElementById("casmi-arch-content");
+    const pockets = a.worst_pockets || [];
+    const summaryEl = document.getElementById("casmi-arch-summary-label");
+    if (a.summary) summaryEl.textContent = esc(a.summary);
+    if (!pockets.length) {
+      el.innerHTML = '<div class="empty-state">Residual Archaeology pockets populate once Cycle 0/1 scoring completes.</div>';
+      return;
+    }
+    el.innerHTML = `<table class="data-table"><thead><tr><th>Dimension / Slice</th><th>Regime</th><th>Molecules</th><th>Recall@25</th><th>Mean MRR@25</th></tr></thead><tbody>` +
+      pockets.map(p => `<tr><td>${esc(p.feature)}</td><td>${esc(p.value)}</td><td>${p.count}</td><td>${p.recall_at_25 != null ? (p.recall_at_25*100).toFixed(1)+'%' : '—'}</td><td><b>${fmt(p.mrr_at_25, 4)}</b></td></tr>`).join("") +
+      `</tbody></table>`;
+  }
+
+  function renderCasmiModelsTable() {
+    const raw = Object.entries(CASMI_DATA.models || {}).map(([name, m]) => Object.assign({ model: name }, m));
+    const filtered = raw.filter(r => {
+      const db = casmiDevBucket(r.backend);
+      if (casmiDevFilter !== "ALL" && db !== casmiDevFilter) return false;
+      if (casmiParetoOnly && !r.pareto_optimal) return false;
+      if (casmiSearchQ) {
+        const hay = (r.model + " " + (r.family || "") + " " + (r.notes || "")).toLowerCase();
+        if (!hay.includes(casmiSearchQ)) return false;
+      }
+      return true;
+    });
+    filtered.sort((a, b) => {
+      const av = a[casmiSortCol], bv = b[casmiSortCol];
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (typeof av === "string") return casmiSortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
+      return casmiSortAsc ? (av - bv) : (bv - av);
+    });
+    document.getElementById("casmi-models-count-label").textContent = `${filtered.length} shown of ${raw.length} contenders`;
+    const cols = [
+      ["model", "Model"], ["family", "Family"], ["backend", "Backend"],
+      ["composite_mrr", "Composite MRR"], ["bench_a_mrr", "Bench A"],
+      ["bench_b_mrr", "Bench B"], ["bench_b_prior_free_mrr", "Bench B (NoPrior)"],
+      ["bench_c_mrr", "Bench C"], ["recall_at_25", "Recall@25"],
+      ["orthogonality_vs_lib", "Orthog."], ["elo", "ELO"], ["runtime_s", "Time(s)"]
+    ];
+    const htmlRows = filtered.map(r => {
+      const parBadge = r.pareto_optimal ? ' <span class="badge badge-pareto">Pareto</span>' : '';
+      const bc = casmiDevBucket(r.backend) === "GPU" ? "badge-l4" : "badge-cpu";
+      return `<tr>
+        <td><b>${esc(r.model)}</b>${parBadge}</td>
+        <td>${esc(r.family)}</td>
+        <td><span class="badge ${bc}">${esc(r.backend)}</span></td>
+        <td><b>${fmt(r.composite_mrr, 5)}</b></td>
+        <td>${fmt(r.bench_a_mrr, 4)}</td>
+        <td>${fmt(r.bench_b_mrr, 4)}</td>
+        <td>${fmt(r.bench_b_prior_free_mrr, 4)}</td>
+        <td>${fmt(r.bench_c_mrr, 4)}</td>
+        <td>${r.recall_at_25 != null ? (r.recall_at_25*100).toFixed(1)+'%' : '—'}</td>
+        <td>${fmt(r.orthogonality_vs_lib, 3)}</td>
+        <td>${r.elo != null ? fmt(r.elo, 0) : '—'}</td>
+        <td>${r.runtime_s != null ? fmt(r.runtime_s, 1) : '—'}</td>
+      </tr>`;
+    }).join("");
+    document.getElementById("casmi-models-table-wrap").innerHTML = `<table class="data-table"><thead><tr>` +
+      cols.map(([c, lbl]) => `<th onclick="window.__casmiUI.sortBy('${c}')">${lbl}${casmiSortCol===c?(casmiSortAsc?' ▲':' ▼'):''}</th>`).join("") +
+      `</tr></thead><tbody>${htmlRows || '<tr><td colspan="12">No CASMI 2026 contenders logged yet.</td></tr>'}</tbody></table>`;
+  }
+
+  function renderCasmiGallery() {
+    const items = (CASMI_DATA.gallery && CASMI_DATA.gallery.length) ? CASMI_DATA.gallery : [];
+    const el = document.getElementById("casmi-live-gallery");
+    if (!items.length) {
+      el.innerHTML = '<div class="empty-state">EDA and model visualizations will populate here during Phase 1 & Cycle 0/1.</div>';
+      return;
+    }
+    el.innerHTML = items.map(it =>
+      `<div class="gallery-item"><img src="${esc(it.src)}" alt="${esc(it.caption)}" loading="lazy" onerror="this.parentElement.style.display='none'" /><div class="gallery-cap">${esc(it.caption)}</div></div>`
+    ).join("");
+  }
+
+  function renderCasmiAll() {
+    if (!document.getElementById("casmi-live-kpis")) return;
+    renderCasmiStatusBanner();
+    renderCasmiKPIs();
+    renderCasmiWorkersAndEvents();
+    renderCasmiPareto();
+    renderCasmiTiersAndKaggle();
+    renderCasmiELO();
+    renderCasmiArch();
+    renderCasmiModelsTable();
+    renderCasmiGallery();
+  }
+
+  async function refreshRemote() {
+    casmiFetchState = "loading";
+    renderCasmiStatusBanner();
+    const t = Date.now();
+    const tasks = [
+      fetch("./casmi26_live_status.json?t=" + t, { cache: "no-store" })
+        .then(r => {
+          if (!r.ok) throw new Error("HTTP " + r.status);
+          return r.json();
+        })
+        .then(j => {
+          if (!j || typeof j !== "object") throw new Error("Invalid JSON");
+          CASMI_DATA = j;
+          casmiFetchState = "ok";
+          casmiFetchError = "";
+          renderCasmiAll();
+        })
+        .catch(err => {
+          casmiFetchState = "error";
+          casmiFetchError = (err && err.message) ? err.message : "Fetch failed";
+          renderCasmiStatusBanner();
+        })
+    ];
+    if (document.getElementById("live-kpis")) {
+      tasks.push(
+        fetch("./live_status.json?t=" + t, { cache: "no-store" })
+          .then(r => r.ok ? r.json() : null)
+          .then(j => { if (j) { DATA = j; renderAll(); } })
+          .catch(() => {})
+      );
+    }
+    await Promise.all(tasks);
+    updateHeaderStatus();
+  }
+
+  function switchTab(tab) {
+    if (!IS_TABBED) return;
+    const validTabs = ["blog", "live", "casmi26-blog", "casmi26-log", "casmi26-live"];
+    const target = validTabs.includes(tab) ? tab : "blog";
+    activeTab = target;
+    validTabs.forEach(t => {
+      const p = document.getElementById("panel-" + t);
+      const b = document.getElementById("tab-btn-" + t);
+      if (p) p.classList.toggle("active", t === target);
+      if (b) b.classList.toggle("active", t === target);
+    });
+    const lmb = document.querySelector(".live-meta-bar");
+    if (lmb) lmb.style.display = (target === "live" || target === "casmi26-live") ? "flex" : "none";
+    if (window.location.hash !== "#" + target) {
+      history.replaceState(null, "", "#" + target);
+    }
+    if (target === "live") renderAll();
+    if (target === "casmi26-live") renderCasmiAll();
+    updateHeaderStatus();
+  }
+
+  function toggleAuto(btn) {
+    autoOn = !autoOn;
+    btn.classList.toggle("active", autoOn);
+    btn.textContent = "Auto 30s: " + (autoOn ? "ON" : "OFF");
+    if (autoTimer) { clearInterval(autoTimer); autoTimer = null; }
+    if (autoOn) { autoTimer = setInterval(refreshRemote, 30000); }
+  }
+
+  const hpSearchEl = document.getElementById("model-search");
+  if (hpSearchEl) {
+    hpSearchEl.addEventListener("input", function(e) {
+      searchQ = String(e.target.value || "").trim().toLowerCase();
+      renderModelsTable();
+    });
+  }
+  const casmiSearchEl = document.getElementById("casmi-model-search");
+  if (casmiSearchEl) {
+    casmiSearchEl.addEventListener("input", function(e) {
+      casmiSearchQ = String(e.target.value || "").trim().toLowerCase();
+      renderCasmiModelsTable();
+    });
+  }
+
+  window.__swarmUI = {
+    switchTab: switchTab,
+    refresh: refreshRemote,
+    toggleAuto: toggleAuto,
+    setParetoMode: function(m) {
+      paretoMode = m;
+      document.getElementById("pareto-mode-div").classList.toggle("active", m === "diversity");
+      document.getElementById("pareto-mode-stab").classList.toggle("active", m === "stability");
+      renderPareto();
+    },
+    setDevFilter: function(d, btn) {
+      devFilter = d;
+      document.querySelectorAll("[data-dev]").forEach(b => b.classList.toggle("active", b === btn));
+      renderModelsTable();
+    },
+    toggleParetoOnly: function(btn) {
+      paretoOnly = !paretoOnly;
+      btn.classList.toggle("active", paretoOnly);
+      renderModelsTable();
+    },
+    sortBy: function(c) {
+      if (sortCol === c) sortAsc = !sortAsc;
+      else { sortCol = c; sortAsc = (c === "cv_rmse" || c === "fold_std" || c === "res_corr_vs_best_gbdt" || c === "runtime_s"); }
+      renderModelsTable();
+    }
+  };
+
+  window.__casmiUI = {
+    setParetoMode: function(m) {
+      casmiParetoMode = m;
+      document.getElementById("casmi-pareto-mode-div").classList.toggle("active", m === "diversity");
+      document.getElementById("casmi-pareto-mode-stab").classList.toggle("active", m === "stability");
+      renderCasmiPareto();
+    },
+    setDevFilter: function(d, btn) {
+      casmiDevFilter = d;
+      document.querySelectorAll("[data-casmi-dev]").forEach(b => b.classList.toggle("active", b === btn));
+      renderCasmiModelsTable();
+    },
+    toggleParetoOnly: function(btn) {
+      casmiParetoOnly = !casmiParetoOnly;
+      btn.classList.toggle("active", casmiParetoOnly);
+      renderCasmiModelsTable();
+    },
+    sortBy: function(c) {
+      if (casmiSortCol === c) casmiSortAsc = !casmiSortAsc;
+      else { casmiSortCol = c; casmiSortAsc = (c === "fold_std" || c === "runtime_s"); }
+      renderCasmiModelsTable();
+    }
+  };
+
+  function hashTab() {
+    return (window.location.hash || "").replace(/^#/, "");
+  }
+
+  window.addEventListener("hashchange", function() {
+    switchTab(hashTab());
+  });
+
+  if (IS_TABBED) {
+    renderAll();
+    renderCasmiAll();
+    switchTab(hashTab() || "blog");
+  } else {
+    renderCasmiAll();
+    updateHeaderStatus();
+  }
+  refreshRemote();
+  autoTimer = setInterval(refreshRemote, 30000);
+})();
+</script>
+</body>
+</html>

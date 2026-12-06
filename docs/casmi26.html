@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Enveda CASMI 2026: Identifying Unknown Natural Products from Tandem Mass Spectra</title>
+<meta name="description" content="Identifying unknown natural products from tandem mass spectra: three validation regimes, leakage traps, MSCP-FPNet, forward fragmentation simulators, and honest Kaggle limits." />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="Enveda CASMI 2026: Identifying Unknown Natural Products from Tandem Mass Spectra" />
+<meta property="og:description" content="Identifying unknown natural products from tandem mass spectra: three validation regimes, leakage traps, MSCP-FPNet, forward fragmentation simulators, and honest Kaggle limits." />
+<style>
+  :root {
+    --bg: #fcfcfa;
+    --surface: #ffffff;
+    --surface-alt: #f7f9fc;
+    --ink: #1a1d21;
+    --muted: #5b636e;
+    --accent: #006ba4;
+    --accent2: #ff800e;
+    --accent-green: #1f8b4c;
+    --accent-purple: #6b4fbb;
+    --border: #e4e7ec;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Georgia, serif;
+    font-size: 18px;
+    line-height: 1.72;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 36px 24px 92px;
+  }
+  .topbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+    font-size: 14px;
+    color: var(--muted);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .topbar a {
+    color: var(--accent);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .topbar a:hover { text-decoration: underline; }
+  .tabbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 26px;
+    padding: 8px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .tab-buttons {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-size: 15px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border-radius: 8px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s ease;
+  }
+  .tab-btn:hover { background: var(--surface-alt); color: var(--ink); }
+  .tab-btn.active {
+    background: var(--accent);
+    color: #ffffff;
+  }
+  .tab-pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(255,255,255,0.2);
+    color: inherit;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .tab-btn:not(.active) .tab-pill {
+    background: #eef4fa;
+    color: var(--accent);
+  }
+  .tab-btn:not(.active) .tab-pill.live-running {
+    background: #fff1e5;
+    color: #c85600;
+  }
+  .live-meta-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    color: var(--muted);
+    flex-wrap: wrap;
+  }
+  .btn-mini {
+    border: 1px solid var(--border);
+    background: var(--surface-alt);
+    color: var(--ink);
+    font-size: 12px;
+    font-weight: 600;
+    padding: 5px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .btn-mini:hover { background: #eaf0f7; }
+  .btn-mini.active { background: #e8f3fa; border-color: var(--accent); color: var(--accent); }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+    background: #8c96a4;
+  }
+  .dot.running { background: #1f8b4c; box-shadow: 0 0 0 3px rgba(31,139,76,0.2); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Blog styles */
+  .kicker {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin-bottom: 10px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  h1 {
+    font-size: clamp(1.9rem, 4vw, 2.55rem);
+    line-height: 1.18;
+    letter-spacing: -0.025em;
+    margin: 0 0 22px;
+  }
+  h2 {
+    font-size: 1.52rem;
+    line-height: 1.28;
+    margin: 44px 0 14px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+  }
+  h3 {
+    font-size: 1.18rem;
+    margin: 28px 0 10px;
+  }
+  p { margin: 0 0 18px; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.86em;
+    background: #f1f3f5;
+    padding: 2px 6px;
+    border-radius: 4px;
+  }
+  pre {
+    background: #14181f;
+    color: #f4f6f8;
+    padding: 16px 20px;
+    border-radius: 10px;
+    overflow-x: auto;
+    font-size: 0.88em;
+    line-height: 1.55;
+  }
+  pre code { background: none; padding: 0; color: inherit; }
+  figure {
+    margin: 28px 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.04);
+  }
+  figure img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 6px;
+  }
+  figcaption {
+    margin-top: 10px;
+    font-size: 0.86rem;
+    color: var(--muted);
+    text-align: center;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 24px 0;
+    font-size: 0.92rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+    display: block;
+    overflow-x: auto;
+  }
+  th, td {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+  }
+  th {
+    background: #f5f7fa;
+    font-weight: 600;
+  }
+  tr:last-child td { border-bottom: none; }
+  ol, ul { margin: 0 0 18px; padding-left: 24px; }
+  li { margin-bottom: 8px; }
+
+  /* Live Dashboard styles */
+  #panel-live, #panel-casmi26-live {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.5;
+  }
+  .kpi-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 22px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.03);
+  }
+  .kpi-label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 4px;
+  }
+  .kpi-val {
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--ink);
+    line-height: 1.2;
+  }
+  .kpi-sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 4px;
+  }
+  .live-grid-2 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+    gap: 18px;
+    margin-bottom: 20px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.03);
+    margin-bottom: 20px;
+  }
+  .card-head {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 14px;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0;
+  }
+  .card-sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .worker-row {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: var(--surface-alt);
+  }
+  .worker-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+  }
+  .badge-tpu { background: #fff0e2; color: #c75300; }
+  .badge-l4 { background: #f2edff; color: #5637b3; }
+  .badge-cpu { background: #e8f3fa; color: #005887; }
+  .badge-run { background: #e6f5ec; color: #19743f; }
+  .badge-done { background: #eef1f4; color: #47505a; }
+  .badge-pareto { background: #f2edff; color: #5637b3; }
+  .prog-track {
+    height: 8px;
+    background: #e6ebf1;
+    border-radius: 999px;
+    overflow: hidden;
+    margin-bottom: 4px;
+  }
+  .prog-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+  .prog-fill.tpu { background: var(--accent2); }
+  .event-feed {
+    max-height: 290px;
+    overflow-y: auto;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    background: #14181f;
+    color: #e4e8ee;
+    border-radius: 8px;
+    padding: 10px 12px;
+    line-height: 1.5;
+  }
+  .event-line { margin-bottom: 4px; border-bottom: 1px solid rgba(255,255,255,0.06); padding-bottom: 3px; }
+  .chart-box { position: relative; width: 100%; }
+  .chart-box svg { width: 100%; height: auto; display: block; }
+  .svg-tooltip {
+    position: fixed;
+    pointer-events: none;
+    background: rgba(20,24,31,0.95);
+    color: #fff;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    z-index: 9999;
+    display: none;
+    max-width: 280px;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.22);
+  }
+  .filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    margin-bottom: 12px;
+  }
+  .filter-input {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 13px;
+    min-width: 200px;
+  }
+  .data-table {
+    font-size: 13px;
+    margin: 0;
+  }
+  .data-table th {
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .data-table th:hover { background: #e8eef6; }
+  .data-table td { white-space: nowrap; }
+  .empty-state {
+    padding: 20px;
+    text-align: center;
+    color: var(--muted);
+    background: var(--surface-alt);
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    font-size: 13px;
+  }
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 14px;
+  }
+  .gallery-item {
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px;
+    background: var(--surface-alt);
+  }
+  .gallery-item img {
+    width: 100%;
+    height: auto;
+    border-radius: 4px;
+    display: block;
+  }
+  .gallery-cap {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 6px;
+    text-align: center;
+  }
+  .status-banner {
+    padding: 12px 16px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    margin-bottom: 18px;
+    font-size: 14px;
+    line-height: 1.5;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .status-banner.loading { background: #eff6ff; border-color: #bfdbfe; color: #1e40af; }
+  .status-banner.ok { background: #ecfdf5; border-color: #a7f3d0; color: #065f46; }
+  .status-banner.stale { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+  .status-banner.error { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+  .doc-nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 22px;
+    padding: 8px 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+  }
+  .doc-pill {
+    padding: 5px 12px;
+    border-radius: 7px;
+    color: var(--muted);
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .doc-pill:hover { background: var(--surface-alt); color: var(--ink); text-decoration: none; }
+  .doc-pill.active { background: var(--accent); color: #ffffff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <span><a href="https://github.com/ArkAung/skills">ArkAung/skills</a> / Enveda CASMI 2026</span>
+    <span><a href="./casmi26_blog.md">Article Markdown</a> &middot; <a href="./casmi26_experiment_log.md">Log Markdown</a> &middot; <a href="./casmi26_live_status.json">Live JSON</a> &middot; <a href="https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra">Kaggle Competition</a></span>
+  </div>
+  <nav class="doc-nav" aria-label="CASMI 2026 Navigation">
+    <a class="doc-pill active" href="./casmi26.html">Research Article</a>
+    <a class="doc-pill" href="./casmi26_log.html">Experiment Log</a>
+    <a class="doc-pill" href="./casmi26_live.html">Live Dashboard</a>
+    <a class="doc-pill" href="./index.html">All Projects Hub</a>
+  </nav>
+  <article>
+    <div class="kicker">Applied ML Research Note &middot; Enveda CASMI 2026</div>
+    <h1>Enveda CASMI 2026: Identifying Unknown Natural Products from Tandem Mass Spectra</h1>
+    <p><em>For full cycle-by-cycle ablation tables, hyperparameters, debugging logs, and L4 GPU vs CPU cost benchmarks, read the <a href="./casmi26_log.html">CASMI 2026 Experiment Log</a> (<a href="./casmi26_experiment_log.md">Markdown</a>). For live model weights, ELO duels, and submission telemetry, open the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</em></p>
+<h2>1. The Blind Chemical Identification Problem</h2>
+<p>Suppose an extract from a medicinal plant produces a promising biological signal, and a high-resolution mass spectrometer isolates a single unknown compound weighing 676.2367 Daltons with elemental formula <code>C33H40O15</code>. Knowing the formula alone does not tell a chemist which molecule sits in the vial. Hundreds or thousands of chemically valid molecules share the exact same atomic formula, differ only in how atoms are wired together (constitutional isomers) or oriented in three dimensions, and exhibit completely different pharmacology.</p>
+<p>This structural elucidation bottleneck sits at the heart of the <a href="https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra">Enveda CASMI 2026 Kaggle competition</a>. Given only experimental tandem mass spectrometry (<code>MS/MS</code>) scans and precursor properties for an unknown small molecule, a predictive system must return an ordered list of up to 25 candidate Simplified Molecular Input Line Entry System (<code>SMILES</code>) strings ranked by probability. Unlike standard supervised classification where every test label appears cleanly in training, metabolomics and natural-product discovery face three incompatible identification regimes mixed together in unknown proportions: compounds whose reference spectra already exist, known chemical structures that have never had a reference MS/MS scan recorded before, and genuinely novel molecular scaffolds missing from spectral libraries altogether.</p>
+<p>Over four iterative research cycles spanning 2,539,608 training scans (82,889,678 peaks) across 274,198 canonical molecules, I learned that high validation scores in CASMI can collapse badly on hidden screening spectra unless validation, feature design, and neural architectures explicitly respect both fragmentation physics and database leakage.</p>
+<h2>2. What Tandem Mass Spectrometry Actually Measures</h2>
+<p>If you cannot inspect a molecule directly with a camera, the next best physical measurement is to break it apart in a vacuum and weigh the surviving pieces. Liquid chromatography tandem mass spectrometry (<code>LC-MS/MS</code>) turns one neutral molecule into an interpretable barcode through four sequential steps:</p>
+<ol>
+<li><strong>Ionisation and Adduct Formation</strong>: Inside the source, the neutral molecule (<code>M</code>) picks up or loses a small charged species rather than flying bare. In positive ionisation mode it commonly binds a proton (<code>[M+H]+</code>, adding <code>+1.0073 Da</code>) or sodium ion (<code>[M+Na]+</code>, adding <code>+22.9892 Da</code>). In negative mode it loses a proton (<code>[M-H]-</code>) or pairs with formate from the solvent (<code>[M+CH2O2-H]-</code>, adding <code>+44.9982 Da</code>). Because two scans of the same compound under different adducts start from shifted precursor mass-to-charge ratios (<code>m/z</code>), any pipeline that compares spectra directly without first removing the adduct mass shift fails across modes.</li>
+<li><strong>Precursor Isolation</strong>: A quadrupole filter and, on trapped ion mobility time-of-flight (<code>timsTOF</code>) instruments, an ion mobility stage isolate ions matching one narrow precursor <code>m/z</code> window before fragmentation begins.</li>
+<li><strong>Collision-Induced Dissociation (Collision Energy)</strong>: Selected precursor ions pass through neutral nitrogen or argon gas inside a collision cell. Raising the collision energy (<code>eV</code>) transfers greater vibrational energy into bonds: low voltages (10 to 20 eV) snap labile outer linkages such as sugar-oxygen glycosidic bonds first, whereas high voltages (50 to 80 eV) shatter the harder heterocyclic rings inside the core scaffold.</li>
+<li><strong>Fragment Detection</strong>: A detector records each charged daughter fragment's <code>m/z</code> and normalised relative intensity.</li>
+</ol>
+<figure><img alt="" src="./assets/casmi26_fig1_msms_and_real_spectrum.png" loading="lazy" /><figcaption>How Tandem Mass Spectrometry Turns One Molecule into Complementary Fragment Signatures</figcaption></figure>
+<p>The teaching example above shows real scans recorded in the training dataset for the flavonoid glycoside <code>TZJALUIVHRYQQB</code> (<code>C33H40O15</code>, neutral mass <code>676.2367 Da</code>, represented across 12 scans). Notice how physically legible the fragmentation cascade becomes even to a newcomer:</p>
+<ul>
+<li>In positive <code>[M+H]+</code> mode at <strong>20 eV</strong> (bottom left), the intact protonated precursor survives at <code>m/z 677.24</code> (<code>10.3%</code> relative intensity), the base peak (<code>100%</code>) appears at <code>m/z 531.19</code> after losing exactly <code>146.06 Da</code> (one deoxyhexose / rhamnose sugar ring), and losing a further <code>162.05 Da</code> (one hexose / glucose sugar ring) leaves the core aglycone at <code>m/z 369.13</code> (<code>25.0%</code>). Every major gap corresponds to a real chemical bond cleavage.</li>
+<li>Pushing the exact same ion to <strong>60 eV</strong> (bottom right, upper trace) drives secondary cleavage into the prenyl substituent (<code>-C4H8</code>, leaving <code>m/z 313.07</code> at <code>100%</code>), whereas negative-mode formate adduct fragmentation at <strong>50 eV</strong> (<code>[M+CH2O2-H]-</code>, lower mirror trace) exposes complementary deprotonated sugar-loss (<code>513.18</code>) and aglycone (<code>367.12</code>) ions.</li>
+</ul>
+<p>That multi-scan complementarity carries directly over to evaluation. Across the 400 unseen public test compounds (<code>1,213</code> spectra total), each molecule provides between 1 and 9 scans (median <code>3</code>), spanning <code>987</code> positive scans (<code>959</code> <code>[M+H]+</code>, <code>22</code> <code>[M+Na]+</code>) and <code>226</code> negative scans (<code>193</code> <code>[M-H]-</code>, <code>31</code> <code>[M+CH2O2-H]-</code>). Models that inspect only a single scan discard cross-polarity and cross-energy constraints sitting in the same molecular query.</p>
+<h2>3. Three Identification Regimes and Three Real Leakage Traps</h2>
+<p>Before training any ranker, an exploratory audit revealed why a single cross-validation (<code>CV</code>) number hides almost everything important in CASMI. A realistic test batch blends three fundamentally distinct identification difficulties:</p>
+<ul>
+<li><strong>Tier A (Known Reference Spectra)</strong>: At least one experimental MS/MS spectrum of the target molecule already sits in the training library, recorded under another collision energy, instrument (<code>Orbitrap</code> vs <code>timsTOF</code>), or adduct. Here direct spectral matching excels because experimental fragmentation motifs mostly repeat.</li>
+<li><strong>Tier B (Known Structure, Zero Reference Spectra)</strong>: The molecule's 2D graph sits inside large chemical catalogues such as <a href="https://pubchem.ncbi.nlm.nih.gov/">PubChem</a> or natural-product repositories, yet zero reference spectra exist for it in the training library. Direct spectral lookup scores zero (<code>0.0000</code> in my initial baseline); a model must bridge experimental peaks to candidate graphs either by predicting molecular substructures from spectra or by simulating spectra from candidate graphs.</li>
+<li><strong>Tier C (Unseen Molecular Scaffold)</strong>: Neither reference spectra nor closely analogous training scaffolds exist. Generalisation relies on physical fragmentation grammar, conserved neutral-loss chemistry, elemental composition bounds, and out-of-distribution structural reasoning.</li>
+</ul>
+<figure><img alt="" src="./assets/casmi26_fig2_three_tiers_and_leakage.png" loading="lazy" /><figcaption>Three Validation Regimes and Three Leakage Traps</figcaption></figure>
+<p>While building splits to mirror Tiers A, B, and C, I uncovered three severe leakage hazards that would otherwise make offline scores look far better than external test performance:</p>
+<ol>
+<li><strong>Tautomer Key Drift Under Pinned RDKit (<code>1.61%</code> Silent Leak)</strong>: Molecules such as keto-enol or imine-amine heterocycles can be drawn in multiple valid tautomeric SMILES that convert to identical connectivity keys under the competition's scoring standard. Running the pinned <a href="https://www.rdkit.org/">RDKit</a> <code>2026.03.3</code> tautomer canonicaliser showed that <code>4,459</code> of <code>277,566</code> unique training SMILES (<code>1.606%</code>) switch the 14-character connectivity layer of the International Chemical Identifier key (<code>InChIKey14</code>) relative to the raw training column. Splitting folds by raw string instead of canonical <code>metric_key</code> leaks identical underlying molecules across train and validation. In addition, inferring inside an older RDKit build silently mismatches canonical keys at test time; I packaged the exact <code>2026.03.3</code> wheel into Kaggle kernels so training, validation, and submission agree identically.</li>
+<li><strong>Catalogue Popularity Bias (<code>+0.249</code> Fake Validation Jump)</strong>: Examining data provenance showed that <code>99.6%</code> of <code>enveda-np-examples</code> compounds appear in curated natural-product databases, compared with only <code>0.1%</code> of <code>enveda-180</code> screening compounds. When I tested adding just four catalogue-membership metadata flags in Cycle 1, internal zero-spectra CV leapt from <code>0.4970</code> to <code>0.7462</code> (<code>+0.2492</code>). That gain came mostly from teaching tree rankers to pick famous catalogue molecules by provenance metadata whenever spectra were ambiguous, instead of reading fragment peaks. When I later stripped priors out for an honest first Kaggle probe (<code>v1</code>), Public Leaderboard (<code>LB</code>) landed at <code>0.119</code>.</li>
+<li><strong>Pretrained Foundation Model Overlap (<code>Spec2Mol</code> Audit)</strong>: Publicly pretrained spectral models often train on MassBank, Global Natural Products Social Molecular Networking (<code>GNPS</code>), or National Institute of Standards and Technology (<code>NIST</code>) mixtures that overlap competition folds. When I audited held-out molecules against <a href="https://github.com/KavrakiLab/Spec2Mol">Spec2Mol</a> training coverage, <code>100.0%</code> (<code>250/250</code>) of <code>Slice_NP250_FoldSafe</code> molecules were clean, whereas only <code>6.17%</code> (<code>74/1,200</code>) of Fold-0 in-distribution (<code>ID</code>) molecules and <code>5.79%</code> (<code>56/967</code>) of low-citation molecules were unseen (<code>93.83%</code> had already appeared during pretraining). Excluding <code>Spec2Mol</code> from Fold-0 evaluation prevented false optimism.</li>
+</ol>
+<h2>4. End-to-End Architecture and the <code>MRR@25</code> Scoring Rule</h2>
+<p>Every candidate identification pipeline in CASMI separates into three sequential stages with strict error bounds:</p>
+<figure><img alt="" src="./assets/casmi26_fig3_pipeline_architecture.png" loading="lazy" /><figcaption>System Pipeline and MRR@25 Scoring Rule</figcaption></figure>
+<p><strong>Stage 0 (Query Pooling and Precursor Repair)</strong>: All scans belonging to one test compound are grouped together, neutral precursor masses are derived using validated adduct offsets, and anomalous precursor errors (<code>51,295</code> scans or <code>2.02%</code> exceeded <code>50</code> parts per million (<code>ppm</code>) mass error in training, alongside <code>27,789</code> adduct string corrections) are repaired or flagged before retrieval.</p>
+<p><strong>Stage 1 (Candidate Retrieval)</strong>: Because brute-force neural scoring over <code>100M+</code> molecules per query would time out, candidate generation slices a neutral monoisotopic mass window (<code>+-10 ppm</code>, capturing instrument mass uncertainty) out of a pre-indexed <code>710,701</code>-molecule unified pool built from training structures, public MS/MS references, and natural-product catalogues. For each molecule, up to <code>160</code> retained candidates form the Stage 1 candidate slate. On internal validation <code>Bench-V2</code> (<code>1,450</code> molecules), this Stage 1 pool captures <code>1,449 / 1,450</code> true answers (<code>99.93%</code> recall ceiling), while a second memory-mapped tier over <code>105.9M</code> PubChem structures supplies fallback candidates whenever a screening query misses the unified pool (<code>3,225</code> PubChem rescues injected during Kaggle <code>v2</code> inference over the <code>400</code> public test queries). Notice the mathematical constraint: <strong>no ranker in Stage 3 can recover a molecule missing from Stage 1</strong>.</p>
+<p><strong>Stage 2 (Multi-Modal Scoring Channels)</strong>: Every <code>(query, candidate)</code> pair inside the slate receives heterogeneous evidence signals spanning four complementary paradigms: library spectral matching (<code>Spectral Entropy</code>, <code>Modified Cosine</code>, <a href="https://github.com/pluskal-lab/DreaMS"><code>DreaMS</code></a>), molecular fingerprint predictors (<code>FPNet</code>, <code>MSCP-FPNet</code>), forward fragmentation simulators (<a href="https://arxiv.org/html/2606.29161v1"><code>GLACIER</code></a>, <a href="https://iceberg-ms.mit.edu/"><code>ICEBERG</code></a>), and physical/elemental features (mass ppm error, double-bond equivalents, neutral-loss counts, formula match).</p>
+<p><strong>Stage 3 (Listwise Meta-Ranking and Top-25 Deduplication)</strong>: Listwise gradient-boosted decision tree (<code>GBDT</code>) rankers (<code>LightGBM</code>, <code>CatBoost</code>, <code>XGBoost</code>) and <code>IsoDiff-Net</code> (a set-transformer listwise ranker applying self-attention across all competing candidates in one query's slate so exact-mass isomers are compared relative to each other) combine Stage 2 scores per candidate pool, apply an explicit Rank-1 lock guard when direct library cosine confirmation exceeds <code>0.96</code> with a <code>&gt;= 0.08</code> margin, and deduplicate output predictions by canonical <code>InChIKey14</code> into 25 slots.</p>
+<p>All 25 slots are evaluated by <strong>Mean Reciprocal Rank at 25 (<code>MRR@25</code>)</strong>. If the true <code>InChIKey14</code> lands at rank <code>r</code> between 1 and 25, that molecule scores <code>1 / r</code>; if it misses the top 25, it scores <code>0.00</code>:</p>
+<ul>
+<li>Rank 1 earns <code>1.00</code>, Rank 2 earns <code>0.50</code>, Rank 3 earns <code>0.33</code>, Rank 5 earns <code>0.20</code>, Rank 10 earns <code>0.10</code>, Rank 25 earns <code>0.04</code>, and Rank 26+ earns <code>0.00</code>.</li>
+</ul>
+<p>Dropping just one slot from Rank 1 to Rank 2 sacrifices <code>0.50</code> MRR points, equal to fixing twelve rank-25 rescues combined. Fine-grained discrimination among chemically plausible exact-mass isomers therefore matters far more for top leaderboard gains than weak heuristics.</p>
+<h2>5. Multi-Modal Scoring: Why Fingerprints, Embeddings, and Multi-Scan Attention Diverge</h2>
+<p>Before comparing architectures, it helps to see why two broad scoring families provide fundamentally different evidence:</p>
+<ul>
+<li><strong>Direct Spectral Similarity (<code>Modified Cosine</code> and <code>Spectral Entropy</code>)</strong>: Compares fragment peak <code>m/z</code> values and intensities directly between the unknown query scan and stored reference spectra. It is fast and accurate (<code>0.8620</code> MRR@25, <code>97.25%</code> Recall@25 on <code>Tier A</code> in Cycle 0) whenever the molecule has a reference scan in the library, yet scores <code>0.0000</code> on <code>Tier B</code> and <code>Tier C</code> where zero reference scans exist (<code>0.2155</code> overall <code>Bench V1</code> composite).</li>
+<li><strong>Molecular Fingerprints (<code>10,226</code> Structural Bits)</strong>: Instead of expecting a prior reference scan, a fingerprint neural network translates experimental MS/MS peaks into a binary vector indicating which local chemical motifs (rings, functional groups, circular <code>Morgan</code> atom neighborhoods, and <code>MACCS</code> structural keys) appear in the unknown structure. Every candidate molecule in the retrieved pool already has an exact computed fingerprint vector, allowing zero-spectra matching across novel <code>Tier B</code> and <code>Tier C</code> candidates. Moving from spectral lookup to gradient-boosted rankers armed with analogue voting, neutral-loss rules, and predicted fingerprints lifted <code>Tier B</code> (<code>0.0000 -&gt; 0.3689</code>) and <code>Tier C</code> (<code>0.0000 -&gt; 0.4047</code>), raising <code>Bench V1</code> prior-free MetaBlend to <code>0.4970</code> (<code>82.17%</code> Recall@25).</li>
+</ul>
+<p>To climb higher on novel structures without leaning on catalogue-popularity cheats, Stage 2 needs three genuinely orthogonal neural views of how peaks map onto molecular graphs:</p>
+<ul>
+<li><strong>Spectral Embeddings (<a href="https://github.com/pluskal-lab/DreaMS"><code>DreaMS</code></a>)</strong>: A self-supervised transformer pretrained across 201 million MS/MS spectra learns 1,024-dimensional embeddings capturing biochemical neighborhood similarity even when peak ratios shift across instruments. Crucially, <code>DreaMS</code> must remain in <code>bfloat16</code>/<code>float32</code> precision during inference; early tests under <code>float16</code> overflowed peak attention projections into <code>NaN</code> values until cast cleanly to <code>bf16</code>/<code>fp32</code>.</li>
+<li><strong>Single-Polarity Fingerprint Networks (<code>FPNet</code>)</strong>: Supervised encoders predict the <code>10,226</code>-bit structural vector per single scan and average predictions across scans afterward, missing interactions between opposite polarities or stepped energies.</li>
+<li><strong>Multi-Scan Cross-Polarity Network (<code>MSCP-FPNet</code>)</strong>: Because compounds such as <code>TZJALUIVHRYQQB</code> pair positive glycoside cleavages with negative-mode aglycone fragments, I designed <code>MSCP-FPNet</code> to ingest up to 8 scans per molecule simultaneously:</li>
+</ul>
+<figure><img alt="" src="./assets/casmi26_fig4_mscp_architecture.png" loading="lazy" /><figcaption>MSCP-FPNet Conceptual Flow and Hard-Isomer Gate Progression</figcaption></figure>
+<p>Inside <code>MSCP-FPNet</code>, continuous <code>m/z</code> positions and precursor neutral losses pass through multi-scale Fourier encodings conditioned on ionisation polarity, adduct type, and collision energy. Intra-scan transformer layers extract local fragmentation motifs inside each scan, and cross-scan attention pools positive and negative fragments together before branching into three heads:</p>
+<ol>
+<li><strong>Head A (<code>10,226</code>-bit Fingerprint Logits)</strong> predicting fine structural keys for candidate filtering.</li>
+<li><strong>Head B (Elemental Vector)</strong> regressing core atom counts (<code>C, H, N, O, P, S</code>, halogens) to penalise mismatched formulas.</li>
+<li><strong>Head C (256-d Isomer Bi-Encoder)</strong> learning a joint contrastive space between multi-scan spectra and molecular graphs.</li>
+</ol>
+<p>In Cycle 3, I tested whether random in-batch negatives limit Head C's resolution. Random pairs differ heavily in molecular mass and heteroatom counts, so a contrastive encoder can separate them without examining subtle fragment intensity differences. Replacing random negatives with online mining over <code>K = 16</code> <strong>same-formula hard decoys</strong> forced <code>MSCP-FPNet-v2</code> to separate constitutional isomers sharing exact mass and elemental formula.</p>
+<p>Because <code>Bench-V2</code> weights slices as <code>0.40 * ID_Fold0 + 0.45 * NP250_FoldSafe + 0.15 * LowCit_Novel</code>, whereas my Cycle 3 orthogonality gate evaluates strictly on a balanced <code>50/50 Composite</code> (<code>0.50 * ID_Fold0 + 0.50 * NP250_FoldSafe</code>) giving the 250 fold-safe natural products half of the total weight, the baseline <code>FPNet_fold0</code> score reads <code>0.6908</code> under <code>Bench-V2</code> weighting and <code>0.6741</code> on the balanced <code>50/50</code> gate. Measured directly on that zero-leak <code>50/50</code> gate:</p>
+<ul>
+<li>Hard-formula negative mining boosted standalone <code>MSCP-FPNet</code> by <code>+0.0331</code> (<code>0.5783 -&gt; 0.6114</code>), improving both <code>NP250</code> (<code>0.4346 -&gt; 0.4673</code> / <code>0.4729</code>) and <code>ID_Fold0</code> (<code>0.7219 -&gt; 0.7554</code>).</li>
+<li>Blending <code>MSCP-FPNet-v2</code> with single-polarity <code>FPNet_fold0</code> raised the zero-leak neural ensemble from <code>0.6741</code> (<code>FPNet</code> alone) and <code>0.6871</code> (<code>FPNet + C2 MSCP</code>) up to <code>0.6959</code> (<code>71.75%</code> Top-1 on Fold-0, <code>40.40%</code> on NP250), proving true signal diversity prior to any GBDT meta-ranker. Scaled across <code>274,178</code> canonical training molecules (<code>2,539,303</code> scans in <code>840.1s</code> on an L4 GPU), full training reached <code>77.61%</code> top-1 fingerprint accuracy and <code>79.20%</code> contrastive isomer accuracy.</li>
+</ul>
+<h2>6. Separating Exact-Mass Isomers With Forward Physical Simulators</h2>
+<p>Why do inverse fingerprint models still struggle on closely related constitutional isomers, even with multi-scan attention? Consider two real <code>C11H12N4O3S</code> isomers from the training set (shown below, bottom left): <code>VLYWMPOKSSWJAL</code> (<code>[M+H]+ 281.0703</code>) and <code>FXHCNYQRORUGQO</code> (<code>[M+H]+ 281.0704</code>). Both share the exact same elemental formula, nearly identical precursor mass (<code>0.0001 Da</code> apart, far tighter than instrument resolution), and overlapping heteroaromatic ring bits. Yet under fragmentation, <code>VLYWMPOKSSWJAL</code> produces <code>m/z 126.07</code>, <code>156.01</code>, and <code>124.09</code>, while <code>FXHCNYQRORUGQO</code> cleaves at <code>m/z 139.00</code>, <code>123.06</code>, and <code>97.08</code>, yielding a fragment cosine similarity of just <code>0.0399</code>.</p>
+<p>Compressing a rich MS/MS spectrum into bit probabilities loses bond-cleavage specificity. <strong>Forward physical simulators</strong> reverse the modelling direction:</p>
+<figure><img alt="" src="./assets/casmi26_fig5_forward_simulation.png" loading="lazy" /><figcaption>Forward Spectral Prediction and Exact-Mass Isomer Separation</figcaption></figure>
+<p>Rather than predicting molecular bits from peaks, a forward simulator accepts each candidate's explicit 2D chemical graph plus query conditions (adduct type and collision energy) and predicts the synthetic fragmentation spectrum that structure would generate inside the collision cell. Measuring direct spectral similarity between each simulated candidate spectrum and the true experimental scan separates isomers whose bulk substructure bits look nearly indistinguishable.</p>
+<p>Integrating two neural fragmentation predictors from the <a href="https://github.com/coleygroup/ms-pred">ms-pred</a> ecosystem inside an isolated Python 3.13 L4 environment tested forward simulation across <code>1,226</code> multi-isomer query molecules eligible for simulator reranking within the <code>1,450</code>-molecule <code>Bench-V2</code> evaluation:</p>
+<ul>
+<li><strong><a href="https://iceberg-ms.mit.edu/">ICEBERG</a> (Two-Stage Fragment Graph Predictor)</strong>: Enumerates bond disconnections and hydrogen transfers before scoring peak intensities (<code>4.86 GB</code> GPU memory (<code>VRAM</code>), <code>51.7 pred/s</code>). ICEBERG boosted protonated queries cleanly (<code>Composite 0.8804 -&gt; 0.8851</code>, raising <code>ID_Fold0_timsTOF</code> <code>0.9229 -&gt; 0.9346</code>). Because ICEBERG supports <code>[M+H]+</code> adducts only, however, it covered just <code>616 / 1,226</code> (<code>50.2%</code>) of multi-isomer molecules and left <code>Slice_NP250_FoldSafe</code> unchanged (<code>0.8794 -&gt; 0.8794</code>) where formate, sodium, and negative ions dominated.</li>
+<li><strong><a href="https://arxiv.org/html/2606.29161v1">GLACIER</a> (Single-Pass Object-Detection Frag Predictor)</strong>: Predicts multi-breakpoint cleavage across all major ionisation modes and adducts in a single pass (<code>117.3 pred/s</code>), reaching <code>1,225 / 1,226</code> (<code>99.9%</code>) coverage and lifting <code>Bench-V2</code> MetaBlend by <code>+0.0219</code> (<code>0.8804 -&gt; 0.9023</code>), including <code>+0.0268</code> on <code>NP250</code> (<code>0.8794 -&gt; 0.9062</code>).</li>
+<li><strong>Combined Physical Alignment (<code>ICEBERG + GLACIER</code>)</strong>: Pairing both complementary simulators atop the 4-family listwise ranker plus Rank-1 library lock (<code>cosine &gt;= 0.96</code>, margin <code>&gt;= 0.08</code>) pushed <code>Bench-V2</code> to <strong><code>0.9058</code> Composite MRR@25</strong> (<code>84.48%</code> Rank-1 exact hit accuracy, <code>ID_Fold0 = 0.9017</code>, <code>timsTOF = 0.9393</code>, <code>NP250 = 0.9083</code>, <code>LowCit = 0.9094</code>).</li>
+</ul>
+<h2>7. Non-Comparable Benchmarks, External Kaggle Reality, and Honest Caveats</h2>
+<p>Plotting validation scores from different cycles onto one continuous curve implies apples-to-apples progress when underlying molecule pools and feature policies changed fundamentally. In CASMI, internal benchmarks evolved deliberately across cycles as leak audits closed loopholes, creating four non-equivalent evaluation regimes:</p>
+<figure><img alt="" src="./assets/casmi26_fig6_offline_vs_lb_and_benchmarks.png" loading="lazy" /><figcaption>Three Non-Equivalent Evaluation Regimes: Bench V1, Bench V2, and External Public LB</figcaption></figure>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Evaluation Regime</th>
+<th style="text-align:left">Molecules / Source</th>
+<th style="text-align:left">Candidate Pool Size</th>
+<th style="text-align:left">Prior / Leakage Policy</th>
+<th style="text-align:left">Best Honest Score</th>
+<th style="text-align:left">What It Actually Proves</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong>Internal Bench V1</strong> (<code>C0</code> - <code>C1</code>)</td>
+<td style="text-align:left"><code>2,000</code> (<code>400</code> Tier A / <code>1,200</code> B / <code>400</code> C)</td>
+<td style="text-align:left"><code>1,130,944</code> unified catalog</td>
+<td style="text-align:left">Synthetic zero-spec split; <code>95.75%</code> Tier B / <code>85.25%</code> Tier C pool recall</td>
+<td style="text-align:left"><code>0.4970</code> prior-free (<code>0.7462</code> rejected w/ priors)</td>
+<td style="text-align:left">Value of supervised fingerprints (<code>0.2155 -&gt; 0.4970</code>) and catalogue leakage trap (<code>+0.249</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Internal Bench V2</strong> (<code>C2</code>)</td>
+<td style="text-align:left"><code>1,450</code> (<code>1,200</code> Fold-0 ID + <code>250</code> FoldSafe NP)</td>
+<td style="text-align:left"><code>710,701</code> pool + <code>105.9M</code> PubChem (<code>99.93%</code> recall)</td>
+<td style="text-align:left">Strict <code>metric_key</code> fold hygiene; <code>Spec2Mol</code> excluded from Fold-0</td>
+<td style="text-align:left"><code>0.7490</code> prior-free (<code>0.9058</code> swarm w/ GL+ICE+priors)</td>
+<td style="text-align:left">Orthogonality of 4 rankers + all-adduct forward physics (<code>+0.0254</code> from ICE+GL)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>External Kaggle Public LB <code>v1</code></strong></td>
+<td style="text-align:left"><code>400</code> blind test (<code>1,213</code> scans)</td>
+<td style="text-align:left"><code>1.13M</code> CPU pool (no PubChem Channel B)</td>
+<td style="text-align:left">Zero catalogue priors; prior-free <code>v1</code> baseline</td>
+<td style="text-align:left"><strong><code>0.119</code></strong> (Rank <code>6541 / 6997</code>)</td>
+<td style="text-align:left">Reality check: public test behaves largely like uncatalogued / novel Tier B-C queries</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>External Kaggle Public LB <code>v2</code></strong></td>
+<td style="text-align:left"><code>400</code> blind test (<code>1,213</code> scans)</td>
+<td style="text-align:left"><code>710k</code> pool + <code>105.9M</code> PubChem (<code>3,225</code> hits)</td>
+<td style="text-align:left">CPU fallback (<code>1019.9s</code>, T4 GPU queued &gt;900s; <code>0/400</code> ICE/GL)</td>
+<td style="text-align:left"><strong>Pending scoring</strong> (<code>ref=59457362</code>, audited OK)</td>
+<td style="text-align:left">Tests <code>FPNet + MSCP + DreaMS + 4-Fam MetaRankers + PubChem</code> under Kaggle CPU constraints</td>
+</tr>
+</tbody>
+</table>
+<p>Four scientific caveats and negative results govern how these numbers should be interpreted:</p>
+<ol>
+<li><strong>Catalogue Priors Explain Most of the Offline vs <code>v1</code> Gap</strong>: When I stripped <code>NP250</code> molecules out of our local index and forced recovery purely from the <code>105.9M</code> PubChem tier, prior-free <code>FPNet</code> scored <code>0.2923</code>, jumping to <code>0.8891</code> (<code>+0.25</code> prior) and <code>0.9457</code> (<code>+0.50</code> prior) when PubChem citation weights were added. That boost holds reliably on well-studied natural products (<code>99.6%</code> catalogue presence), yet provides much less help on obscure screening molecules (<code>0.1%</code> catalogue coverage). Until external Kaggle <code>v2</code> (<code>ref=59457362</code>) returns its hidden score, <code>0.9058</code> represents an internal benchmark with catalogue priors rather than a direct forecast of Public LB.</li>
+<li><strong>Bradley-Terry ELO Ranking Methodological Caveat</strong>: To compare ranker stability visually in telemetry, we fitted Bradley-Terry ELO ratings across <code>300</code> stratified bootstrap subsamples drawn from <code>Bench-V2</code> (<code>C2_FullSwarm_ICE_GL = 7715.1</code>, <code>99.69%</code> pairwise win rate vs <code>C2_4Fam_MetaBlend = 6355.5</code>, <code>68.19%</code>). Because those <code>300</code> subsamples resample the same <code>1,450</code> compounds with replacement, ELO scores quantify <strong>intra-benchmark ranking consistency across subsets</strong>, rather than 300 independent validation trials. Complete 13-model duel tables sit in the <a href="./casmi26_log.html">Experiment Log</a>.</li>
+<li><strong>GPU Speedup vs Kaggle Queue Constraints</strong>: On isolated 400-molecule microbenchmarks, <code>MSCP-FPNet</code> ran in <code>0.343s</code> on an L4 GPU (<code>0.00026</code> Compute Units per 400 molecules at <code>2.73 CU/hr</code>) compared with <code>14.635s</code> on CPU (<code>42.66x</code> GPU speedup). In practice, Kaggle <code>Tesla T4</code> kernel queues blocked past 900 seconds during <code>v2</code> deployment, forcing an automated fallback to a CPU kernel (<code>1019.9s</code>, <code>3,225</code> PubChem rescues, active <code>RDKit 2026.03.3</code>, zero tracebacks) where <code>ICEBERG</code> and <code>GLACIER</code> had to be disabled (<code>0/400</code> coverage) to meet inference time limits.</li>
+<li><strong>Aggregate Metrics Conceal Tier Gaps</strong>: Even on our improved prior-free <code>MSCP-FPNet-v2</code> gate, <code>ID_Fold0</code> sits at <code>0.7554</code> while unseen-spectrum <code>NP250</code> sits at <code>0.4673</code> (<code>0.4729</code> Head A+C) - nearly a <code>0.29</code> gap disguised if only the composite number is quoted.</li>
+</ol>
+<h2>8. What Remains Unsolved and Next Steps</h2>
+<p>Three structural barriers still limit automatic molecular elucidation from spectra alone:</p>
+<ul>
+<li><strong>Novel Molecules Absent from Retrieved Pools</strong>: Neither a <code>710,701</code>-compound local pool nor <code>105.9M</code> PubChem structures can rescue a genuinely uncatalogued metabolite (<code>Tier C</code>). De novo molecular generation (constrained SMILES or graph generation conditioned on fragment peaks, paired with formula-tree search) is required to propose structures outside lookup indexes, while peak-to-graph cross-attention (<code>FragCross-Net</code>) is planned next to sharpen hard-isomer ranking inside retrieved candidate pools.</li>
+<li><strong>CPU Inference Latency for Heavy Forward Simulators</strong>: Distilling GPU-only physical predictors (<code>ICEBERG</code> and <code>GLACIER</code>) or tightening candidate rerank budgets (<code>top-12</code> instead of <code>top-48</code>) is essential whenever Kaggle GPU queues force CPU execution.</li>
+<li><strong>Fine Stereoisomers and Glycosylation Branch Regioisomers</strong>: One-dimensional MS/MS fragment masses carry weak geometric contrast when identical sugar substituents attach to symmetric phenolic sites on a flavonoid scaffold, driving many residual failures highlighted in our <a href="./casmi26_live.html">Live Dashboard</a>.</li>
+</ul>
+<p>For complete model hyperparameters, cycle-by-cycle ablation tables across all contenders, residual error breakdowns, and compute cost logs, continue to the <a href="./casmi26_log.html">CASMI 2026 Experiment Log</a>. For active worker telemetry, live submission tracking, and Pareto/ELO drill-downs, visit the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</p>
+
+  </article>
+</div>
+
+</body>
+</html>
