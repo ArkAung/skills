@@ -1110,13 +1110,6 @@
     if (autoOn) { autoTimer = setInterval(refreshRemote, 30000); }
   }
 
-  const hpSearchEl = document.getElementById("model-search");
-  if (hpSearchEl) {
-    hpSearchEl.addEventListener("input", function(e) {
-      searchQ = String(e.target.value || "").trim().toLowerCase();
-      renderModelsTable();
-    });
-  }
   const casmiSearchEl = document.getElementById("casmi-model-search");
   if (casmiSearchEl) {
     casmiSearchEl.addEventListener("input", function(e) {
@@ -1128,28 +1121,7 @@
   window.__swarmUI = {
     switchTab: switchTab,
     refresh: refreshRemote,
-    toggleAuto: toggleAuto,
-    setParetoMode: function(m) {
-      paretoMode = m;
-      document.getElementById("pareto-mode-div").classList.toggle("active", m === "diversity");
-      document.getElementById("pareto-mode-stab").classList.toggle("active", m === "stability");
-      renderPareto();
-    },
-    setDevFilter: function(d, btn) {
-      devFilter = d;
-      document.querySelectorAll("[data-dev]").forEach(b => b.classList.toggle("active", b === btn));
-      renderModelsTable();
-    },
-    toggleParetoOnly: function(btn) {
-      paretoOnly = !paretoOnly;
-      btn.classList.toggle("active", paretoOnly);
-      renderModelsTable();
-    },
-    sortBy: function(c) {
-      if (sortCol === c) sortAsc = !sortAsc;
-      else { sortCol = c; sortAsc = (c === "cv_rmse" || c === "fold_std" || c === "res_corr_vs_best_gbdt" || c === "runtime_s"); }
-      renderModelsTable();
-    }
+    toggleAuto: toggleAuto
   };
 
   window.__casmiUI = {
