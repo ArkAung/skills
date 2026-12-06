@@ -1,7 +1,7 @@
 {
   "meta": {
     "status": "running",
-    "phase": "Cycle 2 Step 1: Staging Zero-NIST Frontier Assets & Building Bench-V2",
+    "phase": "Cycle 2 Step 2: Training Novel MSCP-FPNet (Multi-Scan Cross-Polarity Fourier Transformer) on L4 GPU",
     "cycle": "cycle2",
     "competition": "enveda-CASMI26-molecule-id-mass-spectra",
     "metric": "MRR@25",
@@ -14,22 +14,22 @@
     "team_count": 6935,
     "daily_submissions_used": 1,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-06T10:13:34Z"
+    "updated_at_utc": "2026-12-06T10:50:42Z"
   },
   "workers": {
     "devbox-cpu": {
       "status": "running",
       "backend": "CPU (2 vCPU)",
-      "task": "Orchestrating Cycle 2 Frontier Swarm (MSCP-FPNet, IsoDiff-Net, PubChem memmap, ICE/GL) & updating telemetry",
-      "progress_pct": 15.0,
-      "updated_at_utc": "2026-12-06T10:13:34Z"
+      "task": "Preparing Cycle 2 Step 3 (ICEBERG/GLACIER/DreaMS/IsoDiff-Net swarm) & monitoring MSCP-FPNet",
+      "progress_pct": 30.0,
+      "updated_at_utc": "2026-12-06T10:50:42Z"
     },
     "colab-l4": {
       "status": "running",
       "backend": "GPU L4 (22 GB)",
-      "task": "Staging Zero-NIST datasets (v2-pool, fold-safe FPNet, DreaMS, Spec2Mol, ICEBERG, GLACIER, LOTUS) & auditing contracts",
-      "progress_pct": 10.0,
-      "updated_at_utc": "2026-12-06T10:13:34Z"
+      "task": "spec128 (2.54M spectra) & Bench-V2 (1,450 mols, 0 leak) built; training MSCP-FPNet-FoldSafe (16m bf16 run)",
+      "progress_pct": 35.0,
+      "updated_at_utc": "2026-12-06T10:50:42Z"
     }
   },
   "models": {
@@ -713,6 +713,12 @@
       "backend": "COLAB-L4",
       "message": "Cycle 2 Step 1 started: staging verified Zero-NIST frontier models/pools & inspecting byte contracts on casmi-l4",
       "formatted": "[2026-12-06T10:13:34Z] [COLAB-L4] Cycle 2 Step 1 started: staging verified Zero-NIST frontier models/pools & inspecting byte contracts on casmi-l4"
+    },
+    {
+      "timestamp_utc": "2026-12-06T10:50:42Z",
+      "backend": "COLAB-L4",
+      "message": "Bench-V2 frozen (1,450 zero-leak mols: 1,200 ID-Fold0 + 250 NP250 + 967 LowCit-Novel); launching MSCP-FPNet Run 2A",
+      "formatted": "[2026-12-06T10:50:42Z] [COLAB-L4] Bench-V2 frozen (1,450 zero-leak mols: 1,200 ID-Fold0 + 250 NP250 + 967 LowCit-Novel); launching MSCP-FPNet Run 2A"
     }
   ],
   "gallery": [
