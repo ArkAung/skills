@@ -1,8 +1,8 @@
 {
   "meta": {
-    "updated_at_utc": "2026-12-06T02:23:01Z",
+    "updated_at_utc": "2026-12-06T02:39:59Z",
     "cycle": "cycle7",
-    "phase": "Cycle 7 Track B/C on GPU L4 (RealMLP done, TabM-D & GNN/MoE running)",
+    "phase": "Cycle 7 Track C (GATv2, RealTabR, Switch-MoE, FT-Transformer) & Stage-2 running on GPU L4",
     "status": "running",
     "accelerator": "GPU L4 (22GB) + TPU v5e-1 + 24-vCPU",
     "best_cv_rmse": 0.104419,
@@ -141,7 +141,7 @@
       "total": 12,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:23:01Z",
+      "updated_at": "2026-12-06T02:39:59Z",
       "elapsed_s": 0.0,
       "last_metric": "Guard_TPU_SpectralARD_v2_Elast Norm=0.10896"
     },
@@ -154,7 +154,7 @@
       "total": 25,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:23:01Z",
+      "updated_at": "2026-12-06T02:39:59Z",
       "elapsed_s": 0.0,
       "last_metric": "Guard_Cauchy_SplineLasso_v2 Norm=0.10828"
     },
@@ -162,38 +162,38 @@
       "name": "Cycle 7 Track A: GPU L4 LLM & DeBERTa-v3",
       "device": "GPU L4",
       "state": "completed",
-      "current_step": "LLM suite complete (12 L4 models saved)",
+      "current_step": "LLM suite complete (18 L4 models saved)",
       "done": 4,
       "total": 4,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:23:01Z",
+      "updated_at": "2026-12-06T02:39:59Z",
       "elapsed_s": 0.0,
       "last_metric": "TabPFN_v2_Multimodal_LLM Norm=0.10494"
     },
     "c7_l4_foundation": {
       "name": "Cycle 7 Track B: GPU L4 TabPFN v2 + RealMLP + TabM-D",
       "device": "GPU L4",
-      "state": "running",
-      "current_step": "Running 5x TabPFN v2 + RealMLP-TD + TabM-D",
-      "done": 0,
+      "state": "completed",
+      "current_step": "Track B Complete",
+      "done": 9,
       "total": 9,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:23:01Z",
+      "updated_at": "2026-12-06T02:39:59Z",
       "elapsed_s": 0.0,
-      "last_metric": "9 foundation runs ready"
+      "last_metric": "Complete"
     },
     "c7_l4_gnn_moe": {
       "name": "Cycle 7 Track C: GPU L4 GATv2 + RealTabR + Switch-MoE + FT",
       "device": "GPU L4",
-      "state": "queued",
-      "current_step": "Queued on L4 after Track B",
+      "state": "running",
+      "current_step": "Running GNN + RealTabR + Switch-MoE",
       "done": 0,
       "total": 5,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T02:23:01Z",
+      "updated_at": "2026-12-06T02:39:59Z",
       "elapsed_s": 0.0,
       "last_metric": "4 neural paradigms ready"
     }
@@ -1800,7 +1800,7 @@
       "cv_norm1458": 0.105881,
       "fold_std": 0.019046,
       "res_corr_vs_best_gbdt": 0.9413,
-      "runtime_s": 0.0,
+      "runtime_s": 290.1,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1813,7 +1813,7 @@
       "cv_norm1458": 0.105671,
       "fold_std": 0.017997,
       "res_corr_vs_best_gbdt": 0.9227,
-      "runtime_s": 0.0,
+      "runtime_s": 218.2,
       "cycle": "cycle7",
       "is_pareto_diversity": true,
       "is_pareto_stability": true
@@ -1891,7 +1891,7 @@
       "cv_norm1458": 0.105915,
       "fold_std": 0.018698,
       "res_corr_vs_best_gbdt": 0.9161,
-      "runtime_s": 0.0,
+      "runtime_s": 291.4,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1904,7 +1904,7 @@
       "cv_norm1458": 0.10532,
       "fold_std": 0.020902,
       "res_corr_vs_best_gbdt": 0.9066,
-      "runtime_s": 0.0,
+      "runtime_s": 291.0,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1917,7 +1917,7 @@
       "cv_norm1458": 0.104939,
       "fold_std": 0.01891,
       "res_corr_vs_best_gbdt": 0.913,
-      "runtime_s": 0.0,
+      "runtime_s": 244.0,
       "cycle": "cycle7",
       "is_pareto_diversity": true,
       "is_pareto_stability": false
@@ -1956,7 +1956,7 @@
       "cv_norm1458": 0.112039,
       "fold_std": 0.018798,
       "res_corr_vs_best_gbdt": 0.9263,
-      "runtime_s": 0.0,
+      "runtime_s": 294.5,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1969,7 +1969,85 @@
       "cv_norm1458": 0.10814,
       "fold_std": 0.021127,
       "res_corr_vs_best_gbdt": 0.8936,
+      "runtime_s": 290.9,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "GATv2_CompSales_GNN": {
+      "family": "GATv2 Comp-Sales GNN",
+      "device": "GPU L4",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.123625,
+      "cv_norm1458": 0.115791,
+      "fold_std": 0.020588,
+      "res_corr_vs_best_gbdt": 0.8746,
       "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_GATv2_CompSales_GNN": {
+      "family": "GATv2 Comp-Sales GNN",
+      "device": "GPU L4",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.116225,
+      "cv_norm1458": 0.112931,
+      "fold_std": 0.016377,
+      "res_corr_vs_best_gbdt": 0.9224,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_RealMLP_TD_Clean1458": {
+      "family": "RealMLP-TD (PyTabKit)",
+      "device": "GPU L4",
+      "target_space": "Clean-1458 Tail-Guarded",
+      "cv_rmse": 0.113014,
+      "cv_norm1458": 0.109611,
+      "fold_std": 0.017308,
+      "res_corr_vs_best_gbdt": 0.9502,
+      "runtime_s": 291.5,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_RealTabR_Retrieval_All1460": {
+      "family": "RealTabR Retrieval",
+      "device": "GPU L4",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.117504,
+      "cv_norm1458": 0.114241,
+      "fold_std": 0.016528,
+      "res_corr_vs_best_gbdt": 0.8866,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "RealTabR_Retrieval_All1460": {
+      "family": "RealTabR Retrieval",
+      "device": "GPU L4",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.127286,
+      "cv_norm1458": 0.120696,
+      "fold_std": 0.017928,
+      "res_corr_vs_best_gbdt": 0.8099,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "TabM_D_PyTabKit_Multimodal": {
+      "family": "TabM-D (PyTabKit CUDA)",
+      "device": "GPU L4",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.119359,
+      "cv_norm1458": 0.111376,
+      "fold_std": 0.022968,
+      "res_corr_vs_best_gbdt": 0.9048,
+      "runtime_s": 187.4,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -5159,6 +5237,12 @@
       "device": "L4+TPU+CPU",
       "message": "Cycle 7 Live Sync: 45 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)",
       "formatted": "[2026-12-06T02:23:01Z] [L4+TPU+CPU] Cycle 7 Live Sync: 45 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)"
+    },
+    {
+      "timestamp_utc": "2026-12-06T02:39:59Z",
+      "device": "L4+TPU+CPU",
+      "message": "Cycle 7 Live Sync: 51 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)",
+      "formatted": "[2026-12-06T02:39:59Z] [L4+TPU+CPU] Cycle 7 Live Sync: 51 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)"
     }
   ]
 }
