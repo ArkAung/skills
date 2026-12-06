@@ -1,0 +1,70 @@
+{
+  "meta": {
+    "status": "running",
+    "phase": "Phase 1: Data Audit & Zero-Leak Split Construction",
+    "cycle": "cycle0_init",
+    "competition": "enveda-CASMI26-molecule-id-mass-spectra",
+    "metric": "MRR@25",
+    "best_cv_mrr": null,
+    "best_bench_a_mrr": null,
+    "best_bench_b_mrr": null,
+    "best_bench_c_mrr": null,
+    "best_lb_mrr": null,
+    "best_lb_rank": null,
+    "team_count": 6935,
+    "daily_submissions_used": 0,
+    "daily_submissions_limit": 5,
+    "updated_at_utc": "2026-12-06T04:05:10Z"
+  },
+  "workers": {
+    "devbox-cpu": {
+      "status": "running",
+      "backend": "CPU (2 vCPU)",
+      "task": "Official data verified; preparing Colab L4 GPU EDA & 3-tier benchmark",
+      "progress_pct": 100.0,
+      "updated_at_utc": "2026-12-06T04:05:10Z"
+    },
+    "colab-l4": {
+      "status": "pending",
+      "backend": "GPU L4 (22 GB)",
+      "task": "Waiting to provision L4 GPU for full 2.54M spectra audit",
+      "progress_pct": 0.0,
+      "updated_at_utc": "2026-12-06T04:05:10Z"
+    }
+  },
+  "models": {},
+  "elo_arena": {
+    "rankings": [],
+    "duel_matrix": {
+      "models": [],
+      "matrix": []
+    },
+    "n_slices": 0,
+    "total_duels": 0
+  },
+  "evolution": {},
+  "bandit": {
+    "families": []
+  },
+  "residual_archaeology": {
+    "bench_tier_breakdown": [],
+    "worst_pockets": [],
+    "notes": []
+  },
+  "kaggle_submissions": [],
+  "events": [
+    {
+      "timestamp_utc": "2026-12-06T04:03:14Z",
+      "backend": "DEVBOX",
+      "message": "Initialized CASMI 2026 live telemetry store",
+      "formatted": "[2026-12-06T04:03:14Z] [DEVBOX] Initialized CASMI 2026 live telemetry store"
+    },
+    {
+      "timestamp_utc": "2026-12-06T04:05:10Z",
+      "backend": "DEVBOX",
+      "message": "Downloaded official CASMI 2026 train.parquet (3.03 GB), test.parquet (4.85 MB), sample_submission.csv",
+      "formatted": "[2026-12-06T04:05:10Z] [DEVBOX] Downloaded official CASMI 2026 train.parquet (3.03 GB), test.parquet (4.85 MB), sample_submission.csv"
+    }
+  ],
+  "gallery": []
+}
