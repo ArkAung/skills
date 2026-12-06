@@ -40,21 +40,51 @@ Running full-table `rdkit==2026.03.3` standardization and sub-50 ppm adduct reco
 
 ## The frozen 3-tier zero-leak benchmark
 
-Before submitting any code notebook against my 5-per-day quota, I evaluate every candidate generator and ranker on the frozen 5-fold, `2,000`-molecule (`5,416` query spectra, median `3.0` per molecule, `81.0%` positive polarity) Bruker `timsTOF` suite drawn exclusively from `enveda-180` and `enveda-np-examples`:
+Auditing library chemistry against the open natural-product catalogs revealed an important split in `train.parquet`. The largest `timsTOF` block, `enveda-180` (`182,941` molecules), behaves like a synthetic screening set (`0.0%` glycosides and only `0.1%`, or `254`, overlapping COCONUT, PubChemLite, or ChEBI). By contrast, `enveda-np-examples` (`250` `timsTOF` compounds, `12.4%` glycosides) has `99.6%` overlap (`249/250`), alongside `MassBank` (`84.4%`), `MoNA` (`77.6%`), `RIKEN` (`71.3%`), and `GNPS` (`39.0%`). Running an initial zero-spectra check blindly over `enveda-180` confirmed only `0.3%` catalog recall (`4/1,200`), blinding ranker selection.
+
+I calibrated the frozen 5-fold, `2,000`-molecule benchmark (`6,836` query spectra, median `4.0` scans/molecule, `32.4%` glycoside motifs) so every tier tests its true chemical regime under zero-leakage excision:
 
 | Validation Tier | Molecules (5x400) | Excision and Leakage Guarantee | Signal Measured |
 | :--- | :---: | :--- | :--- |
-| **Bench A (Library-Known)** | 400 (`80/fold`) | Hold out `timsTOF` query scans; keep distinct reference scans in library | Cross-CE / cross-adduct matching and Rank-1 confidence gating |
-| **Bench B (Zero-Spectra Retrieval)** | 1,200 (`240/fold`) | **100% of query `metric_key` spectra excised** from libraries and fold training sets | Mass/formula lookup, analog Tanimoto, FPNet, `DreaMS`, `GLACIER` |
-| **Bench C (Scaffold-Disjoint / Novel)** | 400 (`80/fold`) | Entire **Bemis-Murcko scaffold** excised from fold training spectra | Out-of-distribution generalization and analog de novo editing |
+| **Bench A (Library-Known)** | 400 (`80/fold`) | Hold out `timsTOF` query scans (`enveda-180`); keep distinct reference scans in library | Cross-CE / cross-adduct matching and Rank-1 confidence gating |
+| **Bench B (Zero-Spectra Open-Catalog)** | 1,200 (`240/fold`) | `503` `timsTOF` open-catalog queries (`249` `enveda-np-examples` + `254` `enveda-180`) + `697` `MassBank`/`MoNA`/`RIKEN`/`GNPS`/`pluskal_ms2`; **100% of query spectra excised** + train-only candidates blocked | Mass/formula lookup, analog propagation, FPNet, `DreaMS`, `GLACIER` |
+| **Bench C (Scaffold-Disjoint Open)** | 400 (`80/fold`) | Entire **Bemis-Murcko scaffold** excised from fold training spectra + train-only candidates blocked | Out-of-distribution generalization across unseen scaffolds |
 
-My primary offline selection metric weights all three regimes (`Composite MRR@25 = 0.25 * Bench A + 0.55 * Bench B + 0.20 * Bench C`), while every learning ranker trains in both **Prior-Free** and **Prior-Included** modes so I can isolate catalog bias explicitly.
+My primary offline metric weights all three regimes (`Composite MRR@25 = 0.25 * Bench A + 0.55 * Bench B + 0.20 * Bench C`), and I also track the pure Bruker `timsTOF` slice inside Bench B separately alongside an explicit Prior-Included ablation to measure catalog-popularity inflation.
+
+## Cycle 0 and Cycle 1: Multi-spectrum library physics to 1.13M open universe rankers
+
+In **Cycle 0**, I packed all `2,539,608` spectra (`82,889,678` peaks) into contiguous Numba arrays and evaluated five pooling engines in `12.4s`. All five scored exactly `0.0000` on Bench B and Bench C (confirming zero leakage), while unweighted [Spectral Entropy similarity](https://www.nature.com/articles/s41592-021-01331-z) (`C0_Entropy_MaxPool`) jumped to `Bench A MRR = 0.8620` (`79.75%` Top-1, `97.25%` Recall@25), outperforming Modified Cosine (`0.7811`) by `+0.0809` MRR and disagreeing on `18.45%` of Top-1 predictions. Neutral-Loss cosine (`0.7651`) disagreed on `33.30%`, showing strong complementarity despite lower standalone rank precision. Residual Archaeology pinpointed positive-mode acquisitions (`0.822` vs `0.914` negative-only) and multi-scan ambiguous compounds (`>= 3` scans, `0.790`) as the main library failure modes.
+
+In **Cycle 1**, I assembled a `1,130,944`-structure Zero-NIST Open Candidate Universe deduplicated on canonical `metric_key` (`Train`: `274,115`, COCONUT 2.0: `436,389`, PubChemLite CC0: `385,693`, ChEBI + LIPID MAPS: `93,783`), computed packed `Morgan2048` and `MACCS` bitvectors, verified shared-average rank tie invariance (`method="average"`) on zero-library Bench B queries, and blocked train-only candidates (`n_open_sources == 0`) on excised folds. Sub-ppm multi-adduct pool generation retrieved **`99.8%`** of Bench A, **`95.8%`** of Bench B (`1,149/1,200`, median pool size `121`), and **`85.2%`** of Bench C (`341/400`).
+
+| Contender (5-Fold Zero-Leak OOF) | Composite MRR@25 | Bench A | Bench B (timsTOF) | Bench C | Recall@25 | 300-Slice ELO |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `C0_ModCosine_MaxPool` | `0.19528` | `0.7811` | `0.0000` (`n/a`) | `0.0000` | `18.95%` | `-407` |
+| `C0_Entropy_MaxPool` | `0.21550` | `0.8620` | `0.0000` (`n/a`) | `0.0000` | `19.45%` | `1097` |
+| `C1_AnalogProp_Pure` | `0.30048` | `0.8156` | `0.1125` (`0.0572`) | `0.1734` | `58.33%` | `1441` |
+| `C1_Linear_LogOdds_PriorFree` | `0.42278` | `0.7630` | `0.2955` (`0.2937`) | `0.3475` | `81.10%` | `1752` |
+| `C1_CatBoost_YetiRank_PriorFree` | `0.48809` | `0.8506` | `0.3580` (`0.4105`) | `0.3926` | `82.68%` | `2098` |
+| `C1_XGB_RankNDCG_PriorFree` | `0.49166` | `0.8421` | `0.3646` (`0.4100`) | `0.4030` | `82.22%` | `2315` |
+| `C1_LGBM_LambdaRank_PriorFree` | `0.49364` | `0.8586` | `0.3612` (`0.3985`) | `0.4016` | `81.05%` | `2418` |
+| **`C1_MetaBlend_PriorFree` (`[0.6, 0.1, 0.3]`)** | **`0.49702`** | `0.8528` | **`0.3689` (`0.4143`)** | **`0.4047`** | `82.17%` | **`2834` (`90.6%` win)** |
+| `C1_LGBM_WithPriors_Ablation` *(Rejected Bias)* | `0.74622` | `0.8414` | `0.6884` (`0.6996`) | `0.7862` | `94.35%` | `3229` |
+
+Two findings stand out clearly in the zero-leak comparison and paired ELO duels:
+
+![CASMI 2026 Tier Progression and Residual Archaeology](./assets/casmi26_cv_vs_tier_archaeology.png)
+
+Pure Tanimoto analog voting (`0.30048`) misses subtle substructure, formula-adduct consensus, and fragment neutral-loss interactions (`162.05`, `132.04`, `79.96` Da). Learning `47` strictly Prior-Free physics, analog, and shared-rank features lifts Composite MRR by `+0.1965` (`0.49702`), reaching `0.4143` MRR on zero-spectra `timsTOF` queries and `0.4047` on unseen scaffolds (`2834` ELO, `90.6%` win rate across `23,400` 50%-molecule slice duels).
+
+![CASMI 2026 Pareto Frontier and Bradley-Terry ELO Arena](./assets/casmi26_pareto_elo_arena.png)
+
+Nested out-of-fold optimization selected weights `[0.6, 0.1, 0.3]` (`LGBM / CatBoost / XGB`) with hard Rank-1 lock disabled (`0.49702` vs `0.49463`), while adding four catalog-membership flags (`WithPriors_Ablation`) boosted offline score artificially to `0.74622` (`+0.249` fake CV) because reference compounds in MassBank, MoNA, and ChEBI are curated natural products compared to rare isomers in mass windows. Exporting strictly **Prior-Free** native boosters guarantees my `v1` baseline transfers honestly to hidden competition molecules.
 
 ### Multi-cycle experimental roadmap
 
-1. **Cycle 0 (Multi-Spectrum Library Engine)**: I start with base-peak noise filtering, precursor masking, Modified Cosine, Weighted Spectral Entropy, Neutral-Loss cosine, and `timsTOF`-weighted pooling across all spectra of each molecule.
-2. **Cycle 1 (Open Candidate Universe and Clean Baseline Ranker)**: I build a canonical `metric_key`-deduplicated COCONUT 2.0, PubChemLite, and Training structure universe with sub-ppm adduct consensus and spectral-analog Tanimoto propagation, train `LightGBM LambdaRank`, `CatBoost YetiRank`, and `XGBoost rank:ndcg`, and ship offline notebook submission `v1`.
-3. **Cycles 2 to 5 (Multi-Backend Swarm)**: Once `v1` clears hidden-test verification, I scale to spectrum-to-fingerprint ensembles (`FPNet` + Peak-Set Transformer), self-supervised `DreaMS` representations, MassSpecGym-only `GLACIER` + `ICEBERG` forward simulation, analog-mutation de novo synthesis, and Bradley-Terry ELO meta-evolution across GPUs and Colab/Kaggle runtimes.
+1. **Cycle 0 (Multi-Spectrum Library Engine)**: Complete (`Bench A Entropy = 0.8620`, zero leak confirmed).
+2. **Cycle 1 (Open Candidate Universe and Prior-Free Meta-Ranker)**: Complete (`1.13M` keys, `0.49702` Composite MRR@25, packaging offline Kaggle Code Notebook `v1`).
+3. **Cycles 2 to 5 (Multi-Backend Swarm)**: After `v1` clears hidden-test verification, I scale to MassSpecGym-trained `FPNet` (`6,930`-bit spectral fingerprint prediction), self-supervised `DreaMS` representations, `GLACIER` and `ICEBERG` forward simulation, `105.9M` PubChem mass expansion (`Bench B` non-catalog compounds), analog de novo synthesis, and Bradley-Terry ELO evolution across L4/Kaggle runtimes.
 
 ---
 

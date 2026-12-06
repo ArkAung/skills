@@ -1,20 +1,20 @@
 {
   "meta": {
     "status": "running",
-    "phase": "Phase 1: Data Audit & Zero-Leak Split Construction",
-    "cycle": "cycle0_init",
+    "phase": "Phase 2: Open Universe Rankers Complete -> Preparing v1 Submission",
+    "cycle": "cycle1",
     "competition": "enveda-CASMI26-molecule-id-mass-spectra",
     "metric": "MRR@25",
-    "best_cv_mrr": null,
-    "best_bench_a_mrr": null,
-    "best_bench_b_mrr": null,
-    "best_bench_c_mrr": null,
+    "best_cv_mrr": 0.49702,
+    "best_bench_a_mrr": 0.85282,
+    "best_bench_b_mrr": 0.36886,
+    "best_bench_c_mrr": 0.40471,
     "best_lb_mrr": null,
     "best_lb_rank": null,
     "team_count": 6935,
     "daily_submissions_used": 0,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-06T04:45:42Z"
+    "updated_at_utc": "2026-12-06T05:36:07Z"
   },
   "workers": {
     "devbox-cpu": {
@@ -27,29 +27,603 @@
     "colab-l4": {
       "status": "running",
       "backend": "GPU L4 (22 GB)",
-      "task": "EDA + 5F Zero-Leak Splits complete (274,198 keys); launching Cycle 0 Library Engine",
-      "progress_pct": 50.0,
-      "updated_at_utc": "2026-12-06T04:45:42Z"
+      "task": "Featurized 1,130,944 open universe keys; running Numba pools & 5F rankers",
+      "progress_pct": 82.0,
+      "updated_at_utc": "2026-12-06T05:18:34Z"
     }
   },
-  "models": {},
-  "elo_arena": {
-    "rankings": [],
-    "duel_matrix": {
-      "models": [],
-      "matrix": []
+  "models": {
+    "C0_ModCosine_MaxPool": {
+      "family": "Spectral Library (ModCosine)",
+      "backend": "Colab L4 (CPU)",
+      "bench_a_mrr": 0.78111,
+      "bench_b_mrr": 0.0,
+      "bench_b_prior_free_mrr": 0.0,
+      "bench_c_mrr": 0.0,
+      "composite_mrr": 0.19528,
+      "recall_at_25": 0.1895,
+      "top1_acc": 0.14,
+      "fold_std": 0.00271,
+      "orthogonality_vs_lib": 0.0,
+      "runtime_s": 12.4,
+      "pareto_optimal": true,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true,
+      "elo": -407.4,
+      "win_rate_pct": 7.28
     },
-    "n_slices": 0,
-    "total_duels": 0
+    "C0_Entropy_MaxPool": {
+      "family": "Spectral Library (Entropy)",
+      "backend": "Colab L4 (CPU)",
+      "bench_a_mrr": 0.86199,
+      "bench_b_mrr": 0.0,
+      "bench_b_prior_free_mrr": 0.0,
+      "bench_c_mrr": 0.0,
+      "composite_mrr": 0.2155,
+      "recall_at_25": 0.1945,
+      "top1_acc": 0.1595,
+      "fold_std": 0.00468,
+      "orthogonality_vs_lib": 0.1845,
+      "runtime_s": 12.4,
+      "pareto_optimal": true,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true,
+      "elo": 1097.0,
+      "win_rate_pct": 33.25
+    },
+    "C0_NeutralLoss_MaxPool": {
+      "family": "Spectral Library (NeutralLoss)",
+      "backend": "Colab L4 (CPU)",
+      "bench_a_mrr": 0.76508,
+      "bench_b_mrr": 0.0,
+      "bench_b_prior_free_mrr": 0.0,
+      "bench_c_mrr": 0.0,
+      "composite_mrr": 0.19127,
+      "recall_at_25": 0.1895,
+      "top1_acc": 0.138,
+      "fold_std": 0.00897,
+      "orthogonality_vs_lib": 0.333,
+      "runtime_s": 12.4,
+      "pareto_optimal": false,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false,
+      "elo": -738.4,
+      "win_rate_pct": 1.08
+    },
+    "C0_TimsTOF_Weighted_MaxPool": {
+      "family": "Spectral Library (timsTOF Pool)",
+      "backend": "Colab L4 (CPU)",
+      "bench_a_mrr": 0.81919,
+      "bench_b_mrr": 0.0,
+      "bench_b_prior_free_mrr": 0.0,
+      "bench_c_mrr": 0.0,
+      "composite_mrr": 0.2048,
+      "recall_at_25": 0.192,
+      "top1_acc": 0.15,
+      "fold_std": 0.00326,
+      "orthogonality_vs_lib": 0.195,
+      "runtime_s": 12.4,
+      "pareto_optimal": false,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false,
+      "elo": 237.2,
+      "win_rate_pct": 16.64
+    },
+    "C0_TimsTOF_Weighted_SoftMaxPool": {
+      "family": "Spectral Library (timsTOF SoftMax)",
+      "backend": "Colab L4 (CPU)",
+      "bench_a_mrr": 0.83926,
+      "bench_b_mrr": 0.0,
+      "bench_b_prior_free_mrr": 0.0,
+      "bench_c_mrr": 0.0,
+      "composite_mrr": 0.20981,
+      "recall_at_25": 0.1925,
+      "top1_acc": 0.1555,
+      "fold_std": 0.00311,
+      "orthogonality_vs_lib": 0.214,
+      "runtime_s": 12.4,
+      "pareto_optimal": true,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true,
+      "elo": 718.9,
+      "win_rate_pct": 25.08
+    },
+    "C1_AnalogProp_Pure": {
+      "family": "Analog Tanimoto Propagation",
+      "backend": "Colab L4 (CPU)",
+      "bench_a_mrr": 0.81564,
+      "bench_b_mrr": 0.11253,
+      "bench_b_prior_free_mrr": 0.11253,
+      "bench_c_mrr": 0.17337,
+      "composite_mrr": 0.30048,
+      "recall_at_25": 0.58329,
+      "top1_acc": 0.19103,
+      "fold_std": 0.01202,
+      "orthogonality_vs_lib": 0.0,
+      "runtime_s": 307.1,
+      "pareto_optimal": true,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true,
+      "elo": 1441.2,
+      "win_rate_pct": 41.67
+    },
+    "C1_Linear_LogOdds_PriorFree": {
+      "family": "Linear LogOdds Ranker",
+      "backend": "Colab L4 (CPU)",
+      "bench_a_mrr": 0.76297,
+      "bench_b_mrr": 0.29555,
+      "bench_b_prior_free_mrr": 0.29555,
+      "bench_c_mrr": 0.34745,
+      "composite_mrr": 0.42278,
+      "recall_at_25": 0.811,
+      "top1_acc": 0.27713,
+      "fold_std": 0.02888,
+      "orthogonality_vs_lib": 0.5955,
+      "runtime_s": 307.1,
+      "pareto_optimal": false,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false,
+      "elo": 1751.6,
+      "win_rate_pct": 50.0
+    },
+    "C1_LGBM_LambdaRank_PriorFree": {
+      "family": "LightGBM LambdaRank",
+      "backend": "Colab L4 (CPU)",
+      "bench_a_mrr": 0.85864,
+      "bench_b_mrr": 0.3612,
+      "bench_b_prior_free_mrr": 0.3612,
+      "bench_c_mrr": 0.40159,
+      "composite_mrr": 0.49364,
+      "recall_at_25": 0.81049,
+      "top1_acc": 0.36424,
+      "fold_std": 0.02825,
+      "orthogonality_vs_lib": 0.7412,
+      "runtime_s": 307.1,
+      "pareto_optimal": false,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false,
+      "elo": 2417.5,
+      "win_rate_pct": 74.72
+    },
+    "C1_CatBoost_YetiRank_PriorFree": {
+      "family": "CatBoost YetiRank",
+      "backend": "Colab L4 (CPU)",
+      "bench_a_mrr": 0.85063,
+      "bench_b_mrr": 0.35802,
+      "bench_b_prior_free_mrr": 0.35802,
+      "bench_c_mrr": 0.39261,
+      "composite_mrr": 0.48809,
+      "recall_at_25": 0.8268,
+      "top1_acc": 0.35252,
+      "fold_std": 0.02517,
+      "orthogonality_vs_lib": 0.7397,
+      "runtime_s": 307.1,
+      "pareto_optimal": false,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false,
+      "elo": 2098.4,
+      "win_rate_pct": 61.0
+    },
+    "C1_XGB_RankNDCG_PriorFree": {
+      "family": "XGBoost rank:ndcg",
+      "backend": "Colab L4 (GPU)",
+      "bench_a_mrr": 0.84207,
+      "bench_b_mrr": 0.36463,
+      "bench_b_prior_free_mrr": 0.36463,
+      "bench_c_mrr": 0.40299,
+      "composite_mrr": 0.49166,
+      "recall_at_25": 0.82221,
+      "top1_acc": 0.35863,
+      "fold_std": 0.02648,
+      "orthogonality_vs_lib": 0.7229,
+      "runtime_s": 307.1,
+      "pareto_optimal": false,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false,
+      "elo": 2314.8,
+      "win_rate_pct": 70.03
+    },
+    "C1_LGBM_LambdaRank_WithPriors_Ablation": {
+      "family": "Ablation: Catalog Priors Audit",
+      "backend": "Colab L4 (CPU)",
+      "bench_a_mrr": 0.84135,
+      "bench_b_mrr": 0.68844,
+      "bench_b_prior_free_mrr": null,
+      "bench_c_mrr": 0.78617,
+      "composite_mrr": 0.74622,
+      "recall_at_25": 0.94345,
+      "top1_acc": 0.63729,
+      "fold_std": 0.01941,
+      "orthogonality_vs_lib": 0.7641,
+      "runtime_s": 307.1,
+      "pareto_optimal": true,
+      "is_pareto_diversity": true,
+      "is_pareto_stability": true,
+      "elo": 3229.4,
+      "win_rate_pct": 100.0
+    },
+    "C1_MetaBlend_PriorFree": {
+      "family": "Multi-Ranker Z-Blend",
+      "backend": "Colab L4 (GPU+CPU)",
+      "bench_a_mrr": 0.85282,
+      "bench_b_mrr": 0.36886,
+      "bench_b_prior_free_mrr": 0.36886,
+      "bench_c_mrr": 0.40471,
+      "composite_mrr": 0.49702,
+      "recall_at_25": 0.8217,
+      "top1_acc": 0.3678,
+      "fold_std": 0.03035,
+      "orthogonality_vs_lib": 0.7346,
+      "runtime_s": 307.1,
+      "pareto_optimal": false,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false,
+      "elo": 2834.3,
+      "win_rate_pct": 90.58
+    },
+    "C1_MetaBlend_PriorFree_R1Lock": {
+      "family": "Multi-Ranker + R1-Lock Gate",
+      "backend": "Colab L4 (GPU+CPU)",
+      "bench_a_mrr": 0.85595,
+      "bench_b_mrr": 0.36459,
+      "bench_b_prior_free_mrr": 0.36459,
+      "bench_c_mrr": 0.40062,
+      "composite_mrr": 0.49463,
+      "recall_at_25": 0.8217,
+      "top1_acc": 0.36271,
+      "fold_std": 0.02948,
+      "orthogonality_vs_lib": 0.7183,
+      "runtime_s": 307.1,
+      "pareto_optimal": false,
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false,
+      "elo": 2505.6,
+      "win_rate_pct": 78.67
+    }
+  },
+  "elo_arena": {
+    "rankings": [
+      {
+        "rank": 1,
+        "model": "C1_LGBM_LambdaRank_WithPriors_Ablation",
+        "elo": 3229.4,
+        "ci_low": 3218.0,
+        "ci_high": 3238.6,
+        "win_rate_pct": 100.0,
+        "composite_mrr": 0.74622,
+        "family": "Ablation: Catalog Priors Audit"
+      },
+      {
+        "rank": 2,
+        "model": "C1_MetaBlend_PriorFree",
+        "elo": 2834.3,
+        "ci_low": 2813.9,
+        "ci_high": 2850.8,
+        "win_rate_pct": 90.58,
+        "composite_mrr": 0.49702,
+        "family": "Multi-Ranker Z-Blend"
+      },
+      {
+        "rank": 3,
+        "model": "C1_MetaBlend_PriorFree_R1Lock",
+        "elo": 2505.6,
+        "ci_low": 2486.8,
+        "ci_high": 2523.3,
+        "win_rate_pct": 78.67,
+        "composite_mrr": 0.49463,
+        "family": "Multi-Ranker + R1-Lock Gate"
+      },
+      {
+        "rank": 4,
+        "model": "C1_LGBM_LambdaRank_PriorFree",
+        "elo": 2417.5,
+        "ci_low": 2393.4,
+        "ci_high": 2440.4,
+        "win_rate_pct": 74.72,
+        "composite_mrr": 0.49364,
+        "family": "LightGBM LambdaRank"
+      },
+      {
+        "rank": 5,
+        "model": "C1_XGB_RankNDCG_PriorFree",
+        "elo": 2314.8,
+        "ci_low": 2290.1,
+        "ci_high": 2334.1,
+        "win_rate_pct": 70.03,
+        "composite_mrr": 0.49166,
+        "family": "XGBoost rank:ndcg"
+      },
+      {
+        "rank": 6,
+        "model": "C1_CatBoost_YetiRank_PriorFree",
+        "elo": 2098.4,
+        "ci_low": 2079.3,
+        "ci_high": 2118.8,
+        "win_rate_pct": 61.0,
+        "composite_mrr": 0.48809,
+        "family": "CatBoost YetiRank"
+      },
+      {
+        "rank": 7,
+        "model": "C1_Linear_LogOdds_PriorFree",
+        "elo": 1751.6,
+        "ci_low": 1742.2,
+        "ci_high": 1760.3,
+        "win_rate_pct": 50.0,
+        "composite_mrr": 0.42278,
+        "family": "Linear LogOdds Ranker"
+      },
+      {
+        "rank": 8,
+        "model": "C1_AnalogProp_Pure",
+        "elo": 1441.2,
+        "ci_low": 1432.8,
+        "ci_high": 1449.4,
+        "win_rate_pct": 41.67,
+        "composite_mrr": 0.30048,
+        "family": "Analog Tanimoto Propagation"
+      },
+      {
+        "rank": 9,
+        "model": "C0_Entropy_MaxPool",
+        "elo": 1097.0,
+        "ci_low": 1088.3,
+        "ci_high": 1107.5,
+        "win_rate_pct": 33.25,
+        "composite_mrr": 0.2155,
+        "family": "Spectral Library (Entropy)"
+      },
+      {
+        "rank": 10,
+        "model": "C0_TimsTOF_Weighted_SoftMaxPool",
+        "elo": 718.9,
+        "ci_low": 709.2,
+        "ci_high": 732.7,
+        "win_rate_pct": 25.08,
+        "composite_mrr": 0.20981,
+        "family": "Spectral Library (timsTOF SoftMax)"
+      },
+      {
+        "rank": 11,
+        "model": "C0_TimsTOF_Weighted_MaxPool",
+        "elo": 237.2,
+        "ci_low": 227.8,
+        "ci_high": 247.7,
+        "win_rate_pct": 16.64,
+        "composite_mrr": 0.2048,
+        "family": "Spectral Library (timsTOF Pool)"
+      },
+      {
+        "rank": 12,
+        "model": "C0_ModCosine_MaxPool",
+        "elo": -407.4,
+        "ci_low": -432.6,
+        "ci_high": -383.9,
+        "win_rate_pct": 7.28,
+        "composite_mrr": 0.19528,
+        "family": "Spectral Library (ModCosine)"
+      },
+      {
+        "rank": 13,
+        "model": "C0_NeutralLoss_MaxPool",
+        "elo": -738.4,
+        "ci_low": -799.0,
+        "ci_high": -688.6,
+        "win_rate_pct": 1.08,
+        "composite_mrr": 0.19127,
+        "family": "Spectral Library (NeutralLoss)"
+      }
+    ],
+    "duel_matrix": {
+      "models": [
+        "C1_LGBM_LambdaRank_WithPriors_Ablation",
+        "C1_MetaBlend_PriorFree",
+        "C1_MetaBlend_PriorFree_R1Lock",
+        "C1_LGBM_LambdaRank_PriorFree",
+        "C1_XGB_RankNDCG_PriorFree",
+        "C1_CatBoost_YetiRank_PriorFree",
+        "C1_Linear_LogOdds_PriorFree",
+        "C1_AnalogProp_Pure",
+        "C0_Entropy_MaxPool",
+        "C0_TimsTOF_Weighted_SoftMaxPool"
+      ],
+      "matrix": [
+        [
+          0.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          0.0,
+          98.7,
+          93.0,
+          95.3,
+          100.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          1.3,
+          0.0,
+          66.7,
+          80.7,
+          95.3,
+          100.0,
+          100.0,
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          7.0,
+          33.3,
+          0.0,
+          67.3,
+          89.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          4.7,
+          19.3,
+          32.7,
+          0.0,
+          83.7,
+          100.0,
+          100.0,
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          0.0,
+          4.7,
+          11.0,
+          16.3,
+          0.0,
+          100.0,
+          100.0,
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          100.0,
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          100.0,
+          100.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          99.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          1.0,
+          0.0
+        ]
+      ]
+    },
+    "n_slices": 300,
+    "total_duels": 23400
   },
   "evolution": {},
   "bandit": {
     "families": []
   },
   "residual_archaeology": {
-    "bench_tier_breakdown": [],
-    "worst_pockets": [],
-    "notes": []
+    "summary": "Bench A overall MRR=0.8393; Bench B/C = 0.0000 without open candidate retrieval",
+    "worst_pockets": [
+      {
+        "feature": "Tier",
+        "value": "Bench A (Library-Known)",
+        "count": 400,
+        "recall_at_25": 0.9825,
+        "mrr_at_25": 0.8393
+      },
+      {
+        "feature": "Tier",
+        "value": "Bench B (Zero-Spectra)",
+        "count": 1200,
+        "recall_at_25": 0.0,
+        "mrr_at_25": 0.0
+      },
+      {
+        "feature": "Tier",
+        "value": "Bench C (Scaffold-Disjoint)",
+        "count": 400,
+        "recall_at_25": 0.0,
+        "mrr_at_25": 0.0
+      },
+      {
+        "feature": "Bench A Polarity",
+        "value": "Positive mode",
+        "count": 324,
+        "recall_at_25": 0.9815,
+        "mrr_at_25": 0.8216
+      },
+      {
+        "feature": "Bench A Polarity",
+        "value": "Negative-only mode",
+        "count": 76,
+        "recall_at_25": 0.9868,
+        "mrr_at_25": 0.9145
+      },
+      {
+        "feature": "Bench A Motif",
+        "value": "Non-glycoside",
+        "count": 400,
+        "recall_at_25": 0.9825,
+        "mrr_at_25": 0.8393
+      },
+      {
+        "feature": "Bench A Mass Bin",
+        "value": "MW < 300 Da",
+        "count": 85,
+        "recall_at_25": 0.9882,
+        "mrr_at_25": 0.8822
+      },
+      {
+        "feature": "Bench A Scans",
+        "value": "Multi-spectrum (>=3)",
+        "count": 147,
+        "recall_at_25": 0.9796,
+        "mrr_at_25": 0.7897
+      },
+      {
+        "feature": "Bench A Scans",
+        "value": "Single/Dual scan (<3)",
+        "count": 253,
+        "recall_at_25": 0.9842,
+        "mrr_at_25": 0.868
+      }
+    ]
   },
   "kaggle_submissions": [],
   "events": [
@@ -82,12 +656,50 @@
       "backend": "COLAB-L4",
       "message": "EDA done: 2,539,608 train scans, 274,198 RDKit 2026.03.3 keys (4,459 mismatches vs shipped), 27,789 adduct fixes, 2,000-mol 5F zero-leak benchmark frozen",
       "formatted": "[2026-12-06T04:45:42Z] [COLAB-L4] EDA done: 2,539,608 train scans, 274,198 RDKit 2026.03.3 keys (4,459 mismatches vs shipped), 27,789 adduct fixes, 2,000-mol 5F zero-leak benchmark frozen"
+    },
+    {
+      "timestamp_utc": "2026-12-06T04:53:08Z",
+      "backend": "COLAB-L4",
+      "message": "Cycle 0 complete: Entropy MaxPool BenchA=0.8620, BenchB=0.0000, BenchC=0.0000 (zero-leak verified)",
+      "formatted": "[2026-12-06T04:53:08Z] [COLAB-L4] Cycle 0 complete: Entropy MaxPool BenchA=0.8620, BenchB=0.0000, BenchC=0.0000 (zero-leak verified)"
+    },
+    {
+      "timestamp_utc": "2026-12-06T05:18:34Z",
+      "backend": "COLAB-L4",
+      "message": "Open Candidate Universe built: 1,130,944 unique RDKit 2026.03.3 metric_keys; running feature & ranker pipeline",
+      "formatted": "[2026-12-06T05:18:34Z] [COLAB-L4] Open Candidate Universe built: 1,130,944 unique RDKit 2026.03.3 metric_keys; running feature & ranker pipeline"
+    },
+    {
+      "timestamp_utc": "2026-12-06T05:34:42Z",
+      "backend": "COLAB-L4",
+      "message": "Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)",
+      "formatted": "[2026-12-06T05:34:42Z] [COLAB-L4] Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)"
+    },
+    {
+      "timestamp_utc": "2026-12-06T05:35:32Z",
+      "backend": "COLAB-L4",
+      "message": "Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)",
+      "formatted": "[2026-12-06T05:35:32Z] [COLAB-L4] Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)"
+    },
+    {
+      "timestamp_utc": "2026-12-06T05:36:07Z",
+      "backend": "COLAB-L4",
+      "message": "Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)",
+      "formatted": "[2026-12-06T05:36:07Z] [COLAB-L4] Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)"
     }
   ],
   "gallery": [
     {
       "src": "./assets/casmi26_eda_spectra_landscape.png",
-      "caption": "2.54M Training Spectra, RDKit 2026.03.3 Keys & Adduct Audit"
+      "caption": "2.54M Training Spectra, RDKit 2026.3.3 Keys & Adduct Audit"
+    },
+    {
+      "src": "./assets/casmi26_cv_vs_tier_archaeology.png",
+      "caption": "Zero-Leak 3-Tier (Bench A/B/C) MRR@25 & Residual Archaeology"
+    },
+    {
+      "src": "./assets/casmi26_pareto_elo_arena.png",
+      "caption": "Cycle 0-1 Contender Pareto Frontier & 300-Slice ELO Arena"
     }
   ]
 }
