@@ -1,8 +1,8 @@
 {
   "meta": {
     "status": "running",
-    "phase": "v1 Scored (LB 0.119) -> Launching Cycles 2-5 Frontier Swarm",
-    "cycle": "cycle1",
+    "phase": "Cycle 2 Step 1: Staging Zero-NIST Frontier Assets & Building Bench-V2",
+    "cycle": "cycle2",
     "competition": "enveda-CASMI26-molecule-id-mass-spectra",
     "metric": "MRR@25",
     "best_cv_mrr": 0.49702,
@@ -14,22 +14,22 @@
     "team_count": 6935,
     "daily_submissions_used": 1,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-06T06:40:47Z"
+    "updated_at_utc": "2026-12-06T10:13:34Z"
   },
   "workers": {
     "devbox-cpu": {
       "status": "running",
       "backend": "CPU (2 vCPU)",
-      "task": "v1 scored Public LB 0.119 (ref 59426004); updating blog & launching Cycles 2-5",
-      "progress_pct": 100.0,
-      "updated_at_utc": "2026-12-06T06:40:47Z"
+      "task": "Orchestrating Cycle 2 Frontier Swarm (MSCP-FPNet, IsoDiff-Net, PubChem memmap, ICE/GL) & updating telemetry",
+      "progress_pct": 15.0,
+      "updated_at_utc": "2026-12-06T10:13:34Z"
     },
     "colab-l4": {
       "status": "running",
       "backend": "GPU L4 (22 GB)",
-      "task": "Warm & cached (2.54M scans, 1.13M open universe); ready for Cycles 2-5 swarm",
-      "progress_pct": 100.0,
-      "updated_at_utc": "2026-12-06T06:40:47Z"
+      "task": "Staging Zero-NIST datasets (v2-pool, fold-safe FPNet, DreaMS, Spec2Mol, ICEBERG, GLACIER, LOTUS) & auditing contracts",
+      "progress_pct": 10.0,
+      "updated_at_utc": "2026-12-06T10:13:34Z"
     }
   },
   "models": {
@@ -707,6 +707,12 @@
       "backend": "KAGGLE-SUB",
       "message": "Submission v1 (arkaung/casmi26-v1-zero-leak-baseline ver=2, ref=59426004) SCORED Public LB = 0.119 (Prior-Free Composite CV = 0.49702)",
       "formatted": "[2026-12-06T06:40:47Z] [KAGGLE-SUB] Submission v1 (arkaung/casmi26-v1-zero-leak-baseline ver=2, ref=59426004) SCORED Public LB = 0.119 (Prior-Free Composite CV = 0.49702)"
+    },
+    {
+      "timestamp_utc": "2026-12-06T10:13:34Z",
+      "backend": "COLAB-L4",
+      "message": "Cycle 2 Step 1 started: staging verified Zero-NIST frontier models/pools & inspecting byte contracts on casmi-l4",
+      "formatted": "[2026-12-06T10:13:34Z] [COLAB-L4] Cycle 2 Step 1 started: staging verified Zero-NIST frontier models/pools & inspecting byte contracts on casmi-l4"
     }
   ],
   "gallery": [
