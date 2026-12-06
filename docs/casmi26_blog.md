@@ -80,11 +80,19 @@ Pure Tanimoto analog voting (`0.30048`) misses subtle substructure, formula-addu
 
 Nested out-of-fold optimization selected weights `[0.6, 0.1, 0.3]` (`LGBM / CatBoost / XGB`) with hard Rank-1 lock disabled (`0.49702` vs `0.49463`), while adding four catalog-membership flags (`WithPriors_Ablation`) boosted offline score artificially to `0.74622` (`+0.249` fake CV) because reference compounds in MassBank, MoNA, and ChEBI are curated natural products compared to rare isomers in mass windows. Exporting strictly **Prior-Free** native boosters guarantees my `v1` baseline transfers honestly to hidden competition molecules.
 
+## Submission v1: Verified Offline Public LB Anchor
+
+My first Code-Competition entry, `arkaung/casmi26-v1-zero-leak-baseline` (`version=2`, submission `ref 59426004`), cleared the offline CPU Kaggle runtime cleanly with pinned `RDKit 2026.03.3` and scored **`0.119` Public LB (`MRR@25`)**. On the visible `400`-molecule test preview, inference finished in `567.3s` with cached Numba pool retrieval across `1.13M` open-catalog molecules, leaving wide headroom under Kaggle's `9`-hour CPU ceiling and saving GPU quota for deep spectral architectures.
+
+![Enveda CASMI 2026 Public Kaggle LB vs Zero-Leak 3-Tier Validation](./assets/casmi26_kaggle_climb.png)
+
+Comparing the `0.119` Public LB score against my local benchmarks tells an unmistakable story. While my calibrated 3-tier validation hits `0.85282` on `Bench A` (known training molecules) and `0.36886` on `Bench B` (held-out molecules inside curated open catalogs), those numbers assume curated natural-product coverage. Remember from my split audit earlier that the held-out synthetic and dark-matter subsets (`enveda-180`) only overlapped our `1.13M` curated universe at `0.1%` (`254 / 182,941`). When test compounds step outside MassBank, COCONUT, and PubChemLite or lack close spectral analogs in the training set, an open-catalog tree ranker hits a hard retrieval ceiling. That `0.119` anchor tells me exactly where to aim Cycles 2 through 5: widen exact-mass candidate recall into full `105.9M` PubChem and de novo chemical space, and replace analog-dependent heuristics with learned neural spectrum-to-structure encoders (`FPNet`, `DreaMS`, `GLACIER`, `ICEBERG`, and `Spec2Mol`).
+
 ### Multi-cycle experimental roadmap
 
 1. **Cycle 0 (Multi-Spectrum Library Engine)**: Complete (`Bench A Entropy = 0.8620`, zero leak confirmed).
-2. **Cycle 1 (Open Candidate Universe and Prior-Free Meta-Ranker)**: Complete (`1.13M` keys, `0.49702` Composite MRR@25, packaging offline Kaggle Code Notebook `v1`).
-3. **Cycles 2 to 5 (Multi-Backend Swarm)**: After `v1` clears hidden-test verification, I scale to MassSpecGym-trained `FPNet` (`6,930`-bit spectral fingerprint prediction), self-supervised `DreaMS` representations, `GLACIER` and `ICEBERG` forward simulation, `105.9M` PubChem mass expansion (`Bench B` non-catalog compounds), analog de novo synthesis, and Bradley-Terry ELO evolution across L4/Kaggle runtimes.
+2. **Cycle 1 (`v1` Offline Kaggle Anchor)**: Complete (`0.49702` Prior-Free Composite CV, **`0.119` Public LB**, `1.13M` open catalog + 3-family GBDT MetaRanker verified end-to-end).
+3. **Cycles 2 to 5 (Multi-Backend Swarm)**: Launching now from the `v1` baseline: MassSpecGym-style `FPNet` (`6,930`-bit spectral fingerprint prediction), self-supervised `DreaMS` representations, `GLACIER` and `ICEBERG` forward simulation, `Spec2Mol`, `105.9M` PubChem mass expansion for out-of-catalog retrieval, analog de novo synthesis, and Bradley-Terry ELO evolution across L4 and Kaggle runtimes.
 
 ---
 

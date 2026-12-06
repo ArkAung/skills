@@ -1,7 +1,7 @@
 {
   "meta": {
     "status": "running",
-    "phase": "Phase 2: Open Universe Rankers Complete -> Preparing v1 Submission",
+    "phase": "v1 Scored (LB 0.119) -> Launching Cycles 2-5 Frontier Swarm",
     "cycle": "cycle1",
     "competition": "enveda-CASMI26-molecule-id-mass-spectra",
     "metric": "MRR@25",
@@ -9,27 +9,27 @@
     "best_bench_a_mrr": 0.85282,
     "best_bench_b_mrr": 0.36886,
     "best_bench_c_mrr": 0.40471,
-    "best_lb_mrr": null,
+    "best_lb_mrr": 0.119,
     "best_lb_rank": null,
     "team_count": 6935,
-    "daily_submissions_used": 0,
+    "daily_submissions_used": 1,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-06T05:36:07Z"
+    "updated_at_utc": "2026-12-06T06:40:47Z"
   },
   "workers": {
     "devbox-cpu": {
       "status": "running",
       "backend": "CPU (2 vCPU)",
-      "task": "Official data verified; preparing Colab L4 GPU EDA & 3-tier benchmark",
+      "task": "v1 scored Public LB 0.119 (ref 59426004); updating blog & launching Cycles 2-5",
       "progress_pct": 100.0,
-      "updated_at_utc": "2026-12-06T04:05:10Z"
+      "updated_at_utc": "2026-12-06T06:40:47Z"
     },
     "colab-l4": {
       "status": "running",
       "backend": "GPU L4 (22 GB)",
-      "task": "Featurized 1,130,944 open universe keys; running Numba pools & 5F rankers",
-      "progress_pct": 82.0,
-      "updated_at_utc": "2026-12-06T05:18:34Z"
+      "task": "Warm & cached (2.54M scans, 1.13M open universe); ready for Cycles 2-5 swarm",
+      "progress_pct": 100.0,
+      "updated_at_utc": "2026-12-06T06:40:47Z"
     }
   },
   "models": {
@@ -625,7 +625,22 @@
       }
     ]
   },
-  "kaggle_submissions": [],
+  "kaggle_submissions": [
+    {
+      "version": "v1",
+      "kernel_slug": "arkaung/casmi26-v1-zero-leak-baseline",
+      "kernel_version": 2,
+      "bench_a_mrr": 0.85282,
+      "bench_b_mrr": 0.36886,
+      "bench_c_mrr": 0.40471,
+      "composite_mrr": 0.49702,
+      "public_lb": 0.119,
+      "rank": null,
+      "status": "scored",
+      "timestamp_utc": "2026-12-06T06:40:47Z",
+      "notes": "Offline CPU baseline verified: RDKit 2026.03.3 canonical metric_key, Multi-Spectrum Library + 1.13M open catalog + Prior-Free MetaBlend [0.6, 0.1, 0.3] (LGBM/CatBoost/XGB). Ref 59426004 COMPLETE in ~24m. Confirms hidden test is dominated by out-of-catalog novel chemistry, guiding Cycles 2-5 FPNet/DreaMS/PubChem105.9M expansion."
+    }
+  ],
   "events": [
     {
       "timestamp_utc": "2026-12-06T04:03:14Z",
@@ -686,6 +701,12 @@
       "backend": "COLAB-L4",
       "message": "Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)",
       "formatted": "[2026-12-06T05:36:07Z] [COLAB-L4] Cycle 1 + 300-slice ELO Arena complete: Top=C1_LGBM_LambdaRank_WithPriors_Ablation (ELO 3229.4, Comp MRR=0.74622)"
+    },
+    {
+      "timestamp_utc": "2026-12-06T06:40:47Z",
+      "backend": "KAGGLE-SUB",
+      "message": "Submission v1 (arkaung/casmi26-v1-zero-leak-baseline ver=2, ref=59426004) SCORED Public LB = 0.119 (Prior-Free Composite CV = 0.49702)",
+      "formatted": "[2026-12-06T06:40:47Z] [KAGGLE-SUB] Submission v1 (arkaung/casmi26-v1-zero-leak-baseline ver=2, ref=59426004) SCORED Public LB = 0.119 (Prior-Free Composite CV = 0.49702)"
     }
   ],
   "gallery": [
@@ -700,6 +721,10 @@
     {
       "src": "./assets/casmi26_pareto_elo_arena.png",
       "caption": "Cycle 0-1 Contender Pareto Frontier & 300-Slice ELO Arena"
+    },
+    {
+      "src": "./assets/casmi26_kaggle_climb.png",
+      "caption": "CASMI 2026 Zero-Leak Composite CV vs Kaggle Public LB Climb (v1 = 0.119)"
     }
   ]
 }
