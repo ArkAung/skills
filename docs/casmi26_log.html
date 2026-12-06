@@ -484,7 +484,7 @@
   <article>
     <div class="kicker">Supplementary Technical Log &middot; Enveda CASMI 2026</div>
     <h1>Enveda CASMI 2026: Complete Experiment Log, Benchmarks, and Telemetry Reference</h1>
-    <p><em>Companion log to the <a href="./casmi26.html">CASMI 2026 Research Article</a> (<a href="./casmi26_blog.md">Markdown</a>) and the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</em></p>
+<p><em>Companion log to the <a href="./casmi26.html">CASMI 2026 Research Article</a> (<a href="./casmi26_blog.md">Markdown</a>) and the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</em></p>
 <h2>1. Dataset and Pre-Processing Audit</h2>
 <p>Exploratory audit across <code>train.parquet</code>, <code>test.parquet</code>, and provenance tables under <a href="https://www.rdkit.org/">RDKit</a> <code>2026.03.3</code>:</p>
 <table>
@@ -584,6 +584,11 @@
 <li>Policy action: excluded <code>Spec2Mol</code> signals from Fold-0 evaluation and kept quarantined exclusively for verified fold-safe scaffolds.</li>
 </ul>
 <h2>3. Cycle 0 and Cycle 1 Quantitative Ledger (<code>Bench V1</code>)</h2>
+<p><strong>Hyperparameters and Configuration (<code>Bench V1</code>)</strong>:</p>
+<ul>
+<li><code>C1_MetaBlend_PriorFree</code> weights (<code>[LightGBM, CatBoost, XGBoost]</code>): <code>[0.6, 0.1, 0.3]</code> over <code>47</code> strictly prior-free features (<code>method=&quot;average&quot;</code> tie-invariant shared ranks; hard Rank-1 lock disabled at <code>0.49702</code> vs <code>0.49463</code>).</li>
+<li><code>Bench V1</code> open universe: <code>1,130,944</code> canonical keys (<code>Train</code>: <code>274,115</code>, <code>COCONUT 2.0</code>: <code>436,389</code>, <code>PubChemLite CC0</code>: <code>385,693</code>, <code>ChEBI + LIPID MAPS</code>: <code>93,783</code>), <code>Morgan2048</code> + <code>MACCS</code> bitvectors.</li>
+</ul>
 <table>
 <thead>
 <tr>
@@ -682,6 +687,8 @@
 <h2>4. Cycle 2 Full 13-Contender Bench-V2 &amp; ELO Ledger (<code>c2_summary.json</code>)</h2>
 <p><strong>Hyperparameters and Ensemble Configuration (<code>c2_meta</code>)</strong>:</p>
 <ul>
+<li><code>MSCP-FPNet</code> architecture: <code>42,606,271</code> parameters (<code>85.25 MB</code> FP16 / <code>85.3 MB</code> full checkpoint), up to <code>8</code> scans/mol, <code>128</code> peaks/scan (<code>spec128</code> CSR storage: <code>107,298,967</code> peaks, <code>858.4 MB</code>), trained in <code>bfloat16</code> on L4 GPU (<code>1,320.3s</code> C2 full run, <code>loss=2.1788</code>, <code>acc_con=0.6836</code>).</li>
+<li><code>IsoDiff-Net</code>: formula-masked dual-attention listwise set-transformer comparing candidates within one query's slate.</li>
 <li>4-family ranker blend weights (<code>[LGBM, CatBoost, XGBoost, IsoDiff-Net]</code>): <code>[0.35, 0.20, 0.20, 0.25]</code></li>
 <li>Forward simulator rerank weights (<code>[ICEBERG, GLACIER]</code>): <code>[0.65, 0.65]</code> (<code>1,226</code> multi-isomer eligible molecules; <code>ICEBERG</code> cov <code>616/1,226</code>, <code>GLACIER</code> cov <code>1,225/1,226</code>)</li>
 <li>Rank-1 lock guard: triggered when direct spectral <code>wc &gt;= 0.96</code> with score gap <code>&gt;= 0.08</code></li>
@@ -1007,7 +1014,6 @@
 </tbody>
 </table>
 <figure><img alt="" src="./assets/casmi26_kaggle_climb.png" loading="lazy" /><figcaption>CASMI 2026 Kaggle Public LB vs Offline Validation Trajectory</figcaption></figure>
-
   </article>
 </div>
 

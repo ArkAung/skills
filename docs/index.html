@@ -1253,158 +1253,496 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
   <article id="panel-casmi26-blog" class="tab-panel">
     <div class="kicker">Applied ML Research Note &middot; Enveda CASMI 2026</div>
     <h1>Enveda CASMI 2026: Identifying Unknown Natural Products from Tandem Mass Spectra</h1>
-    <p><em>For full cycle-by-cycle ablation tables, hyperparameters, debugging logs, and L4 GPU vs CPU cost benchmarks, read the <a href="./casmi26_log.html">CASMI 2026 Experiment Log</a> (<a href="./casmi26_experiment_log.md">Markdown</a>). For live model weights, ELO duels, and submission telemetry, open the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</em></p>
-<h2>1. The Blind Chemical Identification Problem</h2>
-<p>Suppose an extract from a medicinal plant produces a promising biological signal, and a high-resolution mass spectrometer isolates a single unknown compound weighing 676.2367 Daltons with elemental formula <code>C33H40O15</code>. Knowing the formula alone does not tell a chemist which molecule sits in the vial. Hundreds or thousands of chemically valid molecules share the exact same atomic formula, differ only in how atoms are wired together (constitutional isomers) or oriented in three dimensions, and exhibit completely different pharmacology.</p>
-<p>This structural elucidation bottleneck sits at the heart of the <a href="https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra">Enveda CASMI 2026 Kaggle competition</a>. Given only experimental tandem mass spectrometry (<code>MS/MS</code>) scans and precursor properties for an unknown small molecule, a predictive system must return an ordered list of up to 25 candidate Simplified Molecular Input Line Entry System (<code>SMILES</code>) strings ranked by probability. Unlike standard supervised classification where every test label appears cleanly in training, metabolomics and natural-product discovery face three incompatible identification regimes mixed together in unknown proportions: compounds whose reference spectra already exist, known chemical structures that have never had a reference MS/MS scan recorded before, and genuinely novel molecular scaffolds missing from spectral libraries altogether.</p>
-<p>Over four iterative research cycles spanning 2,539,608 training scans (82,889,678 peaks) across 274,198 canonical molecules, I learned that high validation scores in CASMI can collapse badly on hidden screening spectra unless validation, feature design, and neural architectures explicitly respect both fragmentation physics and database leakage.</p>
-<h2>2. What Tandem Mass Spectrometry Actually Measures</h2>
-<p>If you cannot inspect a molecule directly with a camera, the next best physical measurement is to break it apart in a vacuum and weigh the surviving pieces. Liquid chromatography tandem mass spectrometry (<code>LC-MS/MS</code>) turns one neutral molecule into an interpretable barcode through four sequential steps:</p>
-<ol>
-<li><strong>Ionisation and Adduct Formation</strong>: Inside the source, the neutral molecule (<code>M</code>) picks up or loses a small charged species rather than flying bare. In positive ionisation mode it commonly binds a proton (<code>[M+H]+</code>, adding <code>+1.0073 Da</code>) or sodium ion (<code>[M+Na]+</code>, adding <code>+22.9892 Da</code>). In negative mode it loses a proton (<code>[M-H]-</code>) or pairs with formate from the solvent (<code>[M+CH2O2-H]-</code>, adding <code>+44.9982 Da</code>). Because two scans of the same compound under different adducts start from shifted precursor mass-to-charge ratios (<code>m/z</code>), any pipeline that compares spectra directly without first removing the adduct mass shift fails across modes.</li>
-<li><strong>Precursor Isolation</strong>: A quadrupole filter and, on trapped ion mobility time-of-flight (<code>timsTOF</code>) instruments, an ion mobility stage isolate ions matching one narrow precursor <code>m/z</code> window before fragmentation begins.</li>
-<li><strong>Collision-Induced Dissociation (Collision Energy)</strong>: Selected precursor ions pass through neutral nitrogen or argon gas inside a collision cell. Raising the collision energy (<code>eV</code>) transfers greater vibrational energy into bonds: low voltages (10 to 20 eV) snap labile outer linkages such as sugar-oxygen glycosidic bonds first, whereas high voltages (50 to 80 eV) shatter the harder heterocyclic rings inside the core scaffold.</li>
-<li><strong>Fragment Detection</strong>: A detector records each charged daughter fragment's <code>m/z</code> and normalised relative intensity.</li>
-</ol>
-<figure><img alt="" src="./assets/casmi26_fig1_msms_and_real_spectrum.png" loading="lazy" /><figcaption>How Tandem Mass Spectrometry Turns One Molecule into Complementary Fragment Signatures</figcaption></figure>
-<p>The teaching example above shows real scans recorded in the training dataset for the flavonoid glycoside <code>TZJALUIVHRYQQB</code> (<code>C33H40O15</code>, neutral mass <code>676.2367 Da</code>, represented across 12 scans). Notice how physically legible the fragmentation cascade becomes even to a newcomer:</p>
-<ul>
-<li>In positive <code>[M+H]+</code> mode at <strong>20 eV</strong> (bottom left), the intact protonated precursor survives at <code>m/z 677.24</code> (<code>10.3%</code> relative intensity), the base peak (<code>100%</code>) appears at <code>m/z 531.19</code> after losing exactly <code>146.06 Da</code> (one deoxyhexose / rhamnose sugar ring), and losing a further <code>162.05 Da</code> (one hexose / glucose sugar ring) leaves the core aglycone at <code>m/z 369.13</code> (<code>25.0%</code>). Every major gap corresponds to a real chemical bond cleavage.</li>
-<li>Pushing the exact same ion to <strong>60 eV</strong> (bottom right, upper trace) drives secondary cleavage into the prenyl substituent (<code>-C4H8</code>, leaving <code>m/z 313.07</code> at <code>100%</code>), whereas negative-mode formate adduct fragmentation at <strong>50 eV</strong> (<code>[M+CH2O2-H]-</code>, lower mirror trace) exposes complementary deprotonated sugar-loss (<code>513.18</code>) and aglycone (<code>367.12</code>) ions.</li>
-</ul>
-<p>That multi-scan complementarity carries directly over to evaluation. Across the 400 unseen public test compounds (<code>1,213</code> spectra total), each molecule provides between 1 and 9 scans (median <code>3</code>), spanning <code>987</code> positive scans (<code>959</code> <code>[M+H]+</code>, <code>22</code> <code>[M+Na]+</code>) and <code>226</code> negative scans (<code>193</code> <code>[M-H]-</code>, <code>31</code> <code>[M+CH2O2-H]-</code>). Models that inspect only a single scan discard cross-polarity and cross-energy constraints sitting in the same molecular query.</p>
-<h2>3. Three Identification Regimes and Three Real Leakage Traps</h2>
-<p>Before training any ranker, an exploratory audit revealed why a single cross-validation (<code>CV</code>) number hides almost everything important in CASMI. A realistic test batch blends three fundamentally distinct identification difficulties:</p>
-<ul>
-<li><strong>Tier A (Known Reference Spectra)</strong>: At least one experimental MS/MS spectrum of the target molecule already sits in the training library, recorded under another collision energy, instrument (<code>Orbitrap</code> vs <code>timsTOF</code>), or adduct. Here direct spectral matching excels because experimental fragmentation motifs mostly repeat.</li>
-<li><strong>Tier B (Known Structure, Zero Reference Spectra)</strong>: The molecule's 2D graph sits inside large chemical catalogues such as <a href="https://pubchem.ncbi.nlm.nih.gov/">PubChem</a> or natural-product repositories, yet zero reference spectra exist for it in the training library. Direct spectral lookup scores zero (<code>0.0000</code> in my initial baseline); a model must bridge experimental peaks to candidate graphs either by predicting molecular substructures from spectra or by simulating spectra from candidate graphs.</li>
-<li><strong>Tier C (Unseen Molecular Scaffold)</strong>: Neither reference spectra nor closely analogous training scaffolds exist. Generalisation relies on physical fragmentation grammar, conserved neutral-loss chemistry, elemental composition bounds, and out-of-distribution structural reasoning.</li>
-</ul>
-<figure><img alt="" src="./assets/casmi26_fig2_three_tiers_and_leakage.png" loading="lazy" /><figcaption>Three Validation Regimes and Three Leakage Traps</figcaption></figure>
-<p>While building splits to mirror Tiers A, B, and C, I uncovered three severe leakage hazards that would otherwise make offline scores look far better than external test performance:</p>
-<ol>
-<li><strong>Tautomer Key Drift Under Pinned RDKit (<code>1.61%</code> Silent Leak)</strong>: Molecules such as keto-enol or imine-amine heterocycles can be drawn in multiple valid tautomeric SMILES that convert to identical connectivity keys under the competition's scoring standard. Running the pinned <a href="https://www.rdkit.org/">RDKit</a> <code>2026.03.3</code> tautomer canonicaliser showed that <code>4,459</code> of <code>277,566</code> unique training SMILES (<code>1.606%</code>) switch the 14-character connectivity layer of the International Chemical Identifier key (<code>InChIKey14</code>) relative to the raw training column. Splitting folds by raw string instead of canonical <code>metric_key</code> leaks identical underlying molecules across train and validation. In addition, inferring inside an older RDKit build silently mismatches canonical keys at test time; I packaged the exact <code>2026.03.3</code> wheel into Kaggle kernels so training, validation, and submission agree identically.</li>
-<li><strong>Catalogue Popularity Bias (<code>+0.249</code> Fake Validation Jump)</strong>: Examining data provenance showed that <code>99.6%</code> of <code>enveda-np-examples</code> compounds appear in curated natural-product databases, compared with only <code>0.1%</code> of <code>enveda-180</code> screening compounds. When I tested adding just four catalogue-membership metadata flags in Cycle 1, internal zero-spectra CV leapt from <code>0.4970</code> to <code>0.7462</code> (<code>+0.2492</code>). That gain came mostly from teaching tree rankers to pick famous catalogue molecules by provenance metadata whenever spectra were ambiguous, instead of reading fragment peaks. When I later stripped priors out for an honest first Kaggle probe (<code>v1</code>), Public Leaderboard (<code>LB</code>) landed at <code>0.119</code>.</li>
-<li><strong>Pretrained Foundation Model Overlap (<code>Spec2Mol</code> Audit)</strong>: Publicly pretrained spectral models often train on MassBank, Global Natural Products Social Molecular Networking (<code>GNPS</code>), or National Institute of Standards and Technology (<code>NIST</code>) mixtures that overlap competition folds. When I audited held-out molecules against <a href="https://github.com/KavrakiLab/Spec2Mol">Spec2Mol</a> training coverage, <code>100.0%</code> (<code>250/250</code>) of <code>Slice_NP250_FoldSafe</code> molecules were clean, whereas only <code>6.17%</code> (<code>74/1,200</code>) of Fold-0 in-distribution (<code>ID</code>) molecules and <code>5.79%</code> (<code>56/967</code>) of low-citation molecules were unseen (<code>93.83%</code> had already appeared during pretraining). Excluding <code>Spec2Mol</code> from Fold-0 evaluation prevented false optimism.</li>
-</ol>
-<h2>4. End-to-End Architecture and the <code>MRR@25</code> Scoring Rule</h2>
-<p>Every candidate identification pipeline in CASMI separates into three sequential stages with strict error bounds:</p>
-<figure><img alt="" src="./assets/casmi26_fig3_pipeline_architecture.png" loading="lazy" /><figcaption>System Pipeline and MRR@25 Scoring Rule</figcaption></figure>
-<p><strong>Stage 0 (Query Pooling and Precursor Repair)</strong>: All scans belonging to one test compound are grouped together, neutral precursor masses are derived using validated adduct offsets, and anomalous precursor errors (<code>51,295</code> scans or <code>2.02%</code> exceeded <code>50</code> parts per million (<code>ppm</code>) mass error in training, alongside <code>27,789</code> adduct string corrections) are repaired or flagged before retrieval.</p>
-<p><strong>Stage 1 (Candidate Retrieval)</strong>: Because brute-force neural scoring over <code>100M+</code> molecules per query would time out, candidate generation slices a neutral monoisotopic mass window (<code>+-10 ppm</code>, capturing instrument mass uncertainty) out of a pre-indexed <code>710,701</code>-molecule unified pool built from training structures, public MS/MS references, and natural-product catalogues. For each molecule, up to <code>160</code> retained candidates form the Stage 1 candidate slate. On internal validation <code>Bench-V2</code> (<code>1,450</code> molecules), this Stage 1 pool captures <code>1,449 / 1,450</code> true answers (<code>99.93%</code> recall ceiling), while a second memory-mapped tier over <code>105.9M</code> PubChem structures supplies fallback candidates whenever a screening query misses the unified pool (<code>3,225</code> PubChem rescues injected during Kaggle <code>v2</code> inference over the <code>400</code> public test queries). Notice the mathematical constraint: <strong>no ranker in Stage 3 can recover a molecule missing from Stage 1</strong>.</p>
-<p><strong>Stage 2 (Multi-Modal Scoring Channels)</strong>: Every <code>(query, candidate)</code> pair inside the slate receives heterogeneous evidence signals spanning four complementary paradigms: library spectral matching (<code>Spectral Entropy</code>, <code>Modified Cosine</code>, <a href="https://github.com/pluskal-lab/DreaMS"><code>DreaMS</code></a>), molecular fingerprint predictors (<code>FPNet</code>, <code>MSCP-FPNet</code>), forward fragmentation simulators (<a href="https://arxiv.org/html/2606.29161v1"><code>GLACIER</code></a>, <a href="https://iceberg-ms.mit.edu/"><code>ICEBERG</code></a>), and physical/elemental features (mass ppm error, double-bond equivalents, neutral-loss counts, formula match).</p>
-<p><strong>Stage 3 (Listwise Meta-Ranking and Top-25 Deduplication)</strong>: Listwise gradient-boosted decision tree (<code>GBDT</code>) rankers (<code>LightGBM</code>, <code>CatBoost</code>, <code>XGBoost</code>) and <code>IsoDiff-Net</code> (a set-transformer listwise ranker applying self-attention across all competing candidates in one query's slate so exact-mass isomers are compared relative to each other) combine Stage 2 scores per candidate pool, apply an explicit Rank-1 lock guard when direct library cosine confirmation exceeds <code>0.96</code> with a <code>&gt;= 0.08</code> margin, and deduplicate output predictions by canonical <code>InChIKey14</code> into 25 slots.</p>
-<p>All 25 slots are evaluated by <strong>Mean Reciprocal Rank at 25 (<code>MRR@25</code>)</strong>. If the true <code>InChIKey14</code> lands at rank <code>r</code> between 1 and 25, that molecule scores <code>1 / r</code>; if it misses the top 25, it scores <code>0.00</code>:</p>
-<ul>
-<li>Rank 1 earns <code>1.00</code>, Rank 2 earns <code>0.50</code>, Rank 3 earns <code>0.33</code>, Rank 5 earns <code>0.20</code>, Rank 10 earns <code>0.10</code>, Rank 25 earns <code>0.04</code>, and Rank 26+ earns <code>0.00</code>.</li>
-</ul>
-<p>Dropping just one slot from Rank 1 to Rank 2 sacrifices <code>0.50</code> MRR points, equal to fixing twelve rank-25 rescues combined. Fine-grained discrimination among chemically plausible exact-mass isomers therefore matters far more for top leaderboard gains than weak heuristics.</p>
-<h2>5. Multi-Modal Scoring: Why Fingerprints, Embeddings, and Multi-Scan Attention Diverge</h2>
-<p>Before comparing architectures, it helps to see why two broad scoring families provide fundamentally different evidence:</p>
-<ul>
-<li><strong>Direct Spectral Similarity (<code>Modified Cosine</code> and <code>Spectral Entropy</code>)</strong>: Compares fragment peak <code>m/z</code> values and intensities directly between the unknown query scan and stored reference spectra. It is fast and accurate (<code>0.8620</code> MRR@25, <code>97.25%</code> Recall@25 on <code>Tier A</code> in Cycle 0) whenever the molecule has a reference scan in the library, yet scores <code>0.0000</code> on <code>Tier B</code> and <code>Tier C</code> where zero reference scans exist (<code>0.2155</code> overall <code>Bench V1</code> composite).</li>
-<li><strong>Molecular Fingerprints (<code>10,226</code> Structural Bits)</strong>: Instead of expecting a prior reference scan, a fingerprint neural network translates experimental MS/MS peaks into a binary vector indicating which local chemical motifs (rings, functional groups, circular <code>Morgan</code> atom neighborhoods, and <code>MACCS</code> structural keys) appear in the unknown structure. Every candidate molecule in the retrieved pool already has an exact computed fingerprint vector, allowing zero-spectra matching across novel <code>Tier B</code> and <code>Tier C</code> candidates. Moving from spectral lookup to gradient-boosted rankers armed with analogue voting, neutral-loss rules, and predicted fingerprints lifted <code>Tier B</code> (<code>0.0000 -&gt; 0.3689</code>) and <code>Tier C</code> (<code>0.0000 -&gt; 0.4047</code>), raising <code>Bench V1</code> prior-free MetaBlend to <code>0.4970</code> (<code>82.17%</code> Recall@25).</li>
-</ul>
-<p>To climb higher on novel structures without leaning on catalogue-popularity cheats, Stage 2 needs three genuinely orthogonal neural views of how peaks map onto molecular graphs:</p>
-<ul>
-<li><strong>Spectral Embeddings (<a href="https://github.com/pluskal-lab/DreaMS"><code>DreaMS</code></a>)</strong>: A self-supervised transformer pretrained across 201 million MS/MS spectra learns 1,024-dimensional embeddings capturing biochemical neighborhood similarity even when peak ratios shift across instruments. Crucially, <code>DreaMS</code> must remain in <code>bfloat16</code>/<code>float32</code> precision during inference; early tests under <code>float16</code> overflowed peak attention projections into <code>NaN</code> values until cast cleanly to <code>bf16</code>/<code>fp32</code>.</li>
-<li><strong>Single-Polarity Fingerprint Networks (<code>FPNet</code>)</strong>: Supervised encoders predict the <code>10,226</code>-bit structural vector per single scan and average predictions across scans afterward, missing interactions between opposite polarities or stepped energies.</li>
-<li><strong>Multi-Scan Cross-Polarity Network (<code>MSCP-FPNet</code>)</strong>: Because compounds such as <code>TZJALUIVHRYQQB</code> pair positive glycoside cleavages with negative-mode aglycone fragments, I designed <code>MSCP-FPNet</code> to ingest up to 8 scans per molecule simultaneously:</li>
-</ul>
-<figure><img alt="" src="./assets/casmi26_fig4_mscp_architecture.png" loading="lazy" /><figcaption>MSCP-FPNet Conceptual Flow and Hard-Isomer Gate Progression</figcaption></figure>
-<p>Inside <code>MSCP-FPNet</code>, continuous <code>m/z</code> positions and precursor neutral losses pass through multi-scale Fourier encodings conditioned on ionisation polarity, adduct type, and collision energy. Intra-scan transformer layers extract local fragmentation motifs inside each scan, and cross-scan attention pools positive and negative fragments together before branching into three heads:</p>
-<ol>
-<li><strong>Head A (<code>10,226</code>-bit Fingerprint Logits)</strong> predicting fine structural keys for candidate filtering.</li>
-<li><strong>Head B (Elemental Vector)</strong> regressing core atom counts (<code>C, H, N, O, P, S</code>, halogens) to penalise mismatched formulas.</li>
-<li><strong>Head C (256-d Isomer Bi-Encoder)</strong> learning a joint contrastive space between multi-scan spectra and molecular graphs.</li>
-</ol>
-<p>In Cycle 3, I tested whether random in-batch negatives limit Head C's resolution. Random pairs differ heavily in molecular mass and heteroatom counts, so a contrastive encoder can separate them without examining subtle fragment intensity differences. Replacing random negatives with online mining over <code>K = 16</code> <strong>same-formula hard decoys</strong> forced <code>MSCP-FPNet-v2</code> to separate constitutional isomers sharing exact mass and elemental formula.</p>
-<p>Because <code>Bench-V2</code> weights slices as <code>0.40 * ID_Fold0 + 0.45 * NP250_FoldSafe + 0.15 * LowCit_Novel</code>, whereas my Cycle 3 orthogonality gate evaluates strictly on a balanced <code>50/50 Composite</code> (<code>0.50 * ID_Fold0 + 0.50 * NP250_FoldSafe</code>) giving the 250 fold-safe natural products half of the total weight, the baseline <code>FPNet_fold0</code> score reads <code>0.6908</code> under <code>Bench-V2</code> weighting and <code>0.6741</code> on the balanced <code>50/50</code> gate. Measured directly on that zero-leak <code>50/50</code> gate:</p>
-<ul>
-<li>Hard-formula negative mining boosted standalone <code>MSCP-FPNet</code> by <code>+0.0331</code> (<code>0.5783 -&gt; 0.6114</code>), improving both <code>NP250</code> (<code>0.4346 -&gt; 0.4673</code> / <code>0.4729</code>) and <code>ID_Fold0</code> (<code>0.7219 -&gt; 0.7554</code>).</li>
-<li>Blending <code>MSCP-FPNet-v2</code> with single-polarity <code>FPNet_fold0</code> raised the zero-leak neural ensemble from <code>0.6741</code> (<code>FPNet</code> alone) and <code>0.6871</code> (<code>FPNet + C2 MSCP</code>) up to <code>0.6959</code> (<code>71.75%</code> Top-1 on Fold-0, <code>40.40%</code> on NP250), proving true signal diversity prior to any GBDT meta-ranker. Scaled across <code>274,178</code> canonical training molecules (<code>2,539,303</code> scans in <code>840.1s</code> on an L4 GPU), full training reached <code>77.61%</code> top-1 fingerprint accuracy and <code>79.20%</code> contrastive isomer accuracy.</li>
-</ul>
-<h2>6. Separating Exact-Mass Isomers With Forward Physical Simulators</h2>
-<p>Why do inverse fingerprint models still struggle on closely related constitutional isomers, even with multi-scan attention? Consider two real <code>C11H12N4O3S</code> isomers from the training set (shown below, bottom left): <code>VLYWMPOKSSWJAL</code> (<code>[M+H]+ 281.0703</code>) and <code>FXHCNYQRORUGQO</code> (<code>[M+H]+ 281.0704</code>). Both share the exact same elemental formula, nearly identical precursor mass (<code>0.0001 Da</code> apart, far tighter than instrument resolution), and overlapping heteroaromatic ring bits. Yet under fragmentation, <code>VLYWMPOKSSWJAL</code> produces <code>m/z 126.07</code>, <code>156.01</code>, and <code>124.09</code>, while <code>FXHCNYQRORUGQO</code> cleaves at <code>m/z 139.00</code>, <code>123.06</code>, and <code>97.08</code>, yielding a fragment cosine similarity of just <code>0.0399</code>.</p>
-<p>Compressing a rich MS/MS spectrum into bit probabilities loses bond-cleavage specificity. <strong>Forward physical simulators</strong> reverse the modelling direction:</p>
-<figure><img alt="" src="./assets/casmi26_fig5_forward_simulation.png" loading="lazy" /><figcaption>Forward Spectral Prediction and Exact-Mass Isomer Separation</figcaption></figure>
-<p>Rather than predicting molecular bits from peaks, a forward simulator accepts each candidate's explicit 2D chemical graph plus query conditions (adduct type and collision energy) and predicts the synthetic fragmentation spectrum that structure would generate inside the collision cell. Measuring direct spectral similarity between each simulated candidate spectrum and the true experimental scan separates isomers whose bulk substructure bits look nearly indistinguishable.</p>
-<p>Integrating two neural fragmentation predictors from the <a href="https://github.com/coleygroup/ms-pred">ms-pred</a> ecosystem inside an isolated Python 3.13 L4 environment tested forward simulation across <code>1,226</code> multi-isomer query molecules eligible for simulator reranking within the <code>1,450</code>-molecule <code>Bench-V2</code> evaluation:</p>
-<ul>
-<li><strong><a href="https://iceberg-ms.mit.edu/">ICEBERG</a> (Two-Stage Fragment Graph Predictor)</strong>: Enumerates bond disconnections and hydrogen transfers before scoring peak intensities (<code>4.86 GB</code> GPU memory (<code>VRAM</code>), <code>51.7 pred/s</code>). ICEBERG boosted protonated queries cleanly (<code>Composite 0.8804 -&gt; 0.8851</code>, raising <code>ID_Fold0_timsTOF</code> <code>0.9229 -&gt; 0.9346</code>). Because ICEBERG supports <code>[M+H]+</code> adducts only, however, it covered just <code>616 / 1,226</code> (<code>50.2%</code>) of multi-isomer molecules and left <code>Slice_NP250_FoldSafe</code> unchanged (<code>0.8794 -&gt; 0.8794</code>) where formate, sodium, and negative ions dominated.</li>
-<li><strong><a href="https://arxiv.org/html/2606.29161v1">GLACIER</a> (Single-Pass Object-Detection Frag Predictor)</strong>: Predicts multi-breakpoint cleavage across all major ionisation modes and adducts in a single pass (<code>117.3 pred/s</code>), reaching <code>1,225 / 1,226</code> (<code>99.9%</code>) coverage and lifting <code>Bench-V2</code> MetaBlend by <code>+0.0219</code> (<code>0.8804 -&gt; 0.9023</code>), including <code>+0.0268</code> on <code>NP250</code> (<code>0.8794 -&gt; 0.9062</code>).</li>
-<li><strong>Combined Physical Alignment (<code>ICEBERG + GLACIER</code>)</strong>: Pairing both complementary simulators atop the 4-family listwise ranker plus Rank-1 library lock (<code>cosine &gt;= 0.96</code>, margin <code>&gt;= 0.08</code>) pushed <code>Bench-V2</code> to <strong><code>0.9058</code> Composite MRR@25</strong> (<code>84.48%</code> Rank-1 exact hit accuracy, <code>ID_Fold0 = 0.9017</code>, <code>timsTOF = 0.9393</code>, <code>NP250 = 0.9083</code>, <code>LowCit = 0.9094</code>).</li>
-</ul>
-<h2>7. Non-Comparable Benchmarks, External Kaggle Reality, and Honest Caveats</h2>
-<p>Plotting validation scores from different cycles onto one continuous curve implies apples-to-apples progress when underlying molecule pools and feature policies changed fundamentally. In CASMI, internal benchmarks evolved deliberately across cycles as leak audits closed loopholes, creating four non-equivalent evaluation regimes:</p>
-<figure><img alt="" src="./assets/casmi26_fig6_offline_vs_lb_and_benchmarks.png" loading="lazy" /><figcaption>Three Non-Equivalent Evaluation Regimes: Bench V1, Bench V2, and External Public LB</figcaption></figure>
+<p><em>For full cycle-by-cycle ablation tables, hyperparameters, debugging logs, and L4 GPU vs CPU compute benchmarks, see the <a href="./casmi26_log.html">CASMI 2026 Experiment Log</a> (<a href="./casmi26_experiment_log.md">Markdown</a>). For active worker telemetry, live submission status, and interactive Pareto/ELO drill-downs, open the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</em></p>
+<hr />
+<h2>1. Introduction: Identifying Molecules from Fragmentation Spectra</h2>
+<p>Suppose an extract from a medicinal plant shows promising biological activity, and a high-resolution mass spectrometer isolates a single unknown compound weighing <code>676.2367</code> Daltons (<code>Da</code>) with elemental formula <code>C33H40O15</code>. Knowing the elemental formula alone does not tell a chemist which molecule sits in the vial. Hundreds or thousands of chemically valid structures share the exact same atomic composition, differing only in how atoms are connected (<strong>constitutional isomers</strong>) or arranged in three dimensions (<strong>stereoisomers</strong>), yet exhibiting completely different biological activity.</p>
+<p>Resolving an unknown molecular structure directly from experimental fragmentation measurements is the central challenge of the <a href="https://www.kaggle.com/competitions/enveda-CASMI26-molecule-id-mass-spectra">Enveda CASMI 2026 competition</a> (Critical Assessment of Small Molecule Identification). Given only experimental tandem mass spectrometry (<code>MS/MS</code>) scans and precursor ion properties (mass-to-charge ratio, polarity, adduct type, and collision energy) for an unknown small molecule, a predictive system must return an ordered list of up to <code>25</code> candidate <strong>Simplified Molecular Input Line Entry System (<code>SMILES</code>)</strong> strings ranked from most to least likely.</p>
+<p>Why is this harder than standard supervised classification? First, a mass spectrometer never photographs a 2D molecular graph; it measures only the masses and relative intensities of charged fragments produced when the molecule shatters in a vacuum. Second, two completely different isomers can share identical precursor masses to within <code>0.0001 Da</code>, while the exact same molecule produces noticeably different fragmentation spectra when measured under different collision energies, ionisation polarities, or instruments. Third, real discovery batches mix three fundamentally incompatible regimes: compounds whose reference spectra already exist in public libraries, known chemical structures that have never had a reference <code>MS/MS</code> spectrum recorded before, and genuinely novel molecular scaffolds absent from spectral libraries altogether.</p>
+<p>This article investigates how to build and honestly evaluate a multi-stage molecular identification pipeline across <code>2,539,608</code> training spectra (<code>82,889,678</code> fragment peaks) spanning <code>274,198</code> canonical structures. Specifically, it examines why conventional spectral library matching fails on unseen compounds, how candidate retrieval creates a hard recall ceiling, why weaker standalone models (such as neutral-loss matching, multi-scan encoders, and neural set rankers) still improve an ensemble through residual diversity, how forward physical spectral simulators separate exact-mass isomers, and why offline validation scores can diverge sharply from external leaderboard performance when catalogue priors or pretraining overlaps leak into evaluation.</p>
+<h3>Summary of Internal Validation vs. External Competition Results</h3>
+<p>Because internal benchmarks evolved as leakage audits closed loopholes, offline scores and external Kaggle submissions must be read side by side rather than as a single curve:</p>
 <table>
 <thead>
 <tr>
-<th style="text-align:left">Evaluation Regime</th>
-<th style="text-align:left">Molecules / Source</th>
-<th style="text-align:left">Candidate Pool Size</th>
-<th style="text-align:left">Prior / Leakage Policy</th>
-<th style="text-align:left">Best Honest Score</th>
-<th style="text-align:left">What It Actually Proves</th>
+<th style="text-align:left">Evaluation</th>
+<th style="text-align:left">Result (<code>MRR@25</code>)</th>
+<th style="text-align:left">Status &amp; Context</th>
 </tr>
 </thead>
 <tbody>
 <tr>
-<td style="text-align:left"><strong>Internal Bench V1</strong> (<code>C0</code> - <code>C1</code>)</td>
-<td style="text-align:left"><code>2,000</code> (<code>400</code> Tier A / <code>1,200</code> B / <code>400</code> C)</td>
-<td style="text-align:left"><code>1,130,944</code> unified catalog</td>
-<td style="text-align:left">Synthetic zero-spec split; <code>95.75%</code> Tier B / <code>85.25%</code> Tier C pool recall</td>
-<td style="text-align:left"><code>0.4970</code> prior-free (<code>0.7462</code> rejected w/ priors)</td>
-<td style="text-align:left">Value of supervised fingerprints (<code>0.2155 -&gt; 0.4970</code>) and catalogue leakage trap (<code>+0.249</code>)</td>
-</tr>
-<tr>
-<td style="text-align:left"><strong>Internal Bench V2</strong> (<code>C2</code>)</td>
-<td style="text-align:left"><code>1,450</code> (<code>1,200</code> Fold-0 ID + <code>250</code> FoldSafe NP)</td>
-<td style="text-align:left"><code>710,701</code> pool + <code>105.9M</code> PubChem (<code>99.93%</code> recall)</td>
-<td style="text-align:left">Strict <code>metric_key</code> fold hygiene; <code>Spec2Mol</code> excluded from Fold-0</td>
-<td style="text-align:left"><code>0.7490</code> prior-free (<code>0.9058</code> swarm w/ GL+ICE+priors)</td>
-<td style="text-align:left">Orthogonality of 4 rankers + all-adduct forward physics (<code>+0.0254</code> from ICE+GL)</td>
-</tr>
-<tr>
-<td style="text-align:left"><strong>External Kaggle Public LB <code>v1</code></strong></td>
-<td style="text-align:left"><code>400</code> blind test (<code>1,213</code> scans)</td>
-<td style="text-align:left"><code>1.13M</code> CPU pool (no PubChem Channel B)</td>
-<td style="text-align:left">Zero catalogue priors; prior-free <code>v1</code> baseline</td>
+<td style="text-align:left"><strong>Initial public leaderboard submission (<code>v1</code>)</strong></td>
 <td style="text-align:left"><strong><code>0.119</code></strong> (Rank <code>6541 / 6997</code>)</td>
-<td style="text-align:left">Reality check: public test behaves largely like uncatalogued / novel Tier B-C queries</td>
+<td style="text-align:left"><strong>Submitted external result</strong> — prior-free CPU baseline (<code>1.13M</code> pool, no PubChem fallback, no forward simulators)</td>
 </tr>
 <tr>
-<td style="text-align:left"><strong>External Kaggle Public LB <code>v2</code></strong></td>
-<td style="text-align:left"><code>400</code> blind test (<code>1,213</code> scans)</td>
-<td style="text-align:left"><code>710k</code> pool + <code>105.9M</code> PubChem (<code>3,225</code> hits)</td>
-<td style="text-align:left">CPU fallback (<code>1019.9s</code>, T4 GPU queued &gt;900s; <code>0/400</code> ICE/GL)</td>
-<td style="text-align:left"><strong>Pending scoring</strong> (<code>ref=59457362</code>, audited OK)</td>
-<td style="text-align:left">Tests <code>FPNet + MSCP + DreaMS + 4-Fam MetaRankers + PubChem</code> under Kaggle CPU constraints</td>
+<td style="text-align:left"><strong>Cycle 1 offline benchmark (<code>Bench V1</code>, prior-free MetaBlend)</strong></td>
+<td style="text-align:left"><code>0.49702</code></td>
+<td style="text-align:left"><strong>Internal validation</strong> — 2,000-molecule zero-leak 3-tier split (<code>Bench A = 0.85282</code>, <code>Bench B = 0.36886</code>, <code>Bench C = 0.40471</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Cycle 2 offline benchmark (<code>Bench V2</code>)</strong></td>
+<td style="text-align:left"><code>0.74900</code> (prior-free) / <code>0.90582</code> (full swarm)</td>
+<td style="text-align:left"><strong>New offline benchmark</strong> — 1,450-molecule zero-leak split (<code>710k</code> pool + <code>105.9M</code> PubChem + <code>ICEBERG</code>/<code>GLACIER</code>); not directly comparable to <code>Bench V1</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Cycle 2 competition submission (<code>v2</code>, CPU fallback)</strong></td>
+<td style="text-align:left"><strong>Pending scoring</strong> (<code>ref=59457362</code>)</td>
+<td style="text-align:left"><strong>Submitted external kernel</strong> — audited clean (<code>400</code> rows, <code>3,225</code> PubChem rescues); T4 GPU queue timeout forced CPU fallback with <code>0/400</code> forward simulators</td>
 </tr>
 </tbody>
 </table>
-<p>Four scientific caveats and negative results govern how these numbers should be interpreted:</p>
+<hr />
+<h2>2. Understanding Tandem Mass Spectrometry</h2>
+<p>Before introducing machine learning, it helps to build a physical mental model of what a tandem mass spectrometer actually measures. Liquid chromatography tandem mass spectrometry (<code>LC-MS/MS</code>) separates compounds in a mixture over time and converts each neutral molecule (<code>M</code>) into an interpretable fragmentation barcode through four sequential steps:</p>
 <ol>
-<li><strong>Catalogue Priors Explain Most of the Offline vs <code>v1</code> Gap</strong>: When I stripped <code>NP250</code> molecules out of our local index and forced recovery purely from the <code>105.9M</code> PubChem tier, prior-free <code>FPNet</code> scored <code>0.2923</code>, jumping to <code>0.8891</code> (<code>+0.25</code> prior) and <code>0.9457</code> (<code>+0.50</code> prior) when PubChem citation weights were added. That boost holds reliably on well-studied natural products (<code>99.6%</code> catalogue presence), yet provides much less help on obscure screening molecules (<code>0.1%</code> catalogue coverage). Until external Kaggle <code>v2</code> (<code>ref=59457362</code>) returns its hidden score, <code>0.9058</code> represents an internal benchmark with catalogue priors rather than a direct forecast of Public LB.</li>
-<li><strong>Bradley-Terry ELO Ranking Methodological Caveat</strong>: To compare ranker stability visually in telemetry, we fitted Bradley-Terry ELO ratings across <code>300</code> stratified bootstrap subsamples drawn from <code>Bench-V2</code> (<code>C2_FullSwarm_ICE_GL = 7715.1</code>, <code>99.69%</code> pairwise win rate vs <code>C2_4Fam_MetaBlend = 6355.5</code>, <code>68.19%</code>). Because those <code>300</code> subsamples resample the same <code>1,450</code> compounds with replacement, ELO scores quantify <strong>intra-benchmark ranking consistency across subsets</strong>, rather than 300 independent validation trials. Complete 13-model duel tables sit in the <a href="./casmi26_log.html">Experiment Log</a>.</li>
-<li><strong>GPU Speedup vs Kaggle Queue Constraints</strong>: On isolated 400-molecule microbenchmarks, <code>MSCP-FPNet</code> ran in <code>0.343s</code> on an L4 GPU (<code>0.00026</code> Compute Units per 400 molecules at <code>2.73 CU/hr</code>) compared with <code>14.635s</code> on CPU (<code>42.66x</code> GPU speedup). In practice, Kaggle <code>Tesla T4</code> kernel queues blocked past 900 seconds during <code>v2</code> deployment, forcing an automated fallback to a CPU kernel (<code>1019.9s</code>, <code>3,225</code> PubChem rescues, active <code>RDKit 2026.03.3</code>, zero tracebacks) where <code>ICEBERG</code> and <code>GLACIER</code> had to be disabled (<code>0/400</code> coverage) to meet inference time limits.</li>
-<li><strong>Aggregate Metrics Conceal Tier Gaps</strong>: Even on our improved prior-free <code>MSCP-FPNet-v2</code> gate, <code>ID_Fold0</code> sits at <code>0.7554</code> while unseen-spectrum <code>NP250</code> sits at <code>0.4673</code> (<code>0.4729</code> Head A+C) - nearly a <code>0.29</code> gap disguised if only the composite number is quoted.</li>
+<li><strong>Ionisation and Adduct Formation</strong>: A mass spectrometer can only steer and weigh charged particles, not neutral molecules. Inside the ionisation source, the neutral molecule (<code>M</code>) gains or loses a small charged species to form a <strong>precursor ion</strong> called an <strong>adduct</strong>. In <strong>positive ionisation mode</strong>, it commonly binds a proton (<code>[M+H]+</code>, adding <code>+1.0073 Da</code>) or a sodium ion (<code>[M+Na]+</code>, adding <code>+22.9892 Da</code>). In <strong>negative ionisation mode</strong>, it commonly loses a proton (<code>[M-H]-</code>, subtracting <code>1.0073 Da</code>) or pairs with a formate ion from the solvent (<code>[M+CH2O2-H]-</code>, adding <code>+44.9982 Da</code>). Consequently, two scans of the exact same molecule recorded under different adducts start from shifted precursor <strong>mass-to-charge ratios (<code>m/z</code>)</strong>. Any identification pipeline that compares precursor values without first subtracting the adduct mass shift will fail across modes.</li>
+<li><strong>Precursor Isolation</strong>: A mass filter (quadrupole) — and on trapped ion mobility time-of-flight (<code>timsTOF</code>) instruments, an ion mobility separation stage — isolates ions within one narrow precursor <code>m/z</code> window so that only one compound family enters the fragmentation chamber at a time.</li>
+<li><strong>Collision-Induced Dissociation (Collision Energy)</strong>: Selected precursor ions accelerate through neutral nitrogen or argon gas inside a collision cell. Increasing the <strong>collision energy</strong>, measured in electronvolts (<code>eV</code>), deposits more vibrational energy into chemical bonds: low energies (<code>10–20 eV</code>) selectively break weak outer linkages such as sugar-oxygen glycosidic bonds, whereas high energies (<code>50–80 eV</code>) shatter tougher aromatic and heterocyclic rings inside the core scaffold.</li>
+<li><strong>Fragment Detection (<code>m/z</code> and Peak Intensity)</strong>: A detector weighs the surviving charged <strong>fragment ions</strong> (<code>m/z</code>) and records their <strong>relative peak intensity</strong> normalised to the tallest peak (<strong>base peak = 100%</strong>). Because most small-molecule ions carry a single elementary charge (<code>z = 1</code>), the <code>m/z</code> difference between the precursor ion and a fragment peak directly reveals the mass of an uncharged piece that broke off — a <strong>neutral loss</strong>.</li>
 </ol>
-<h2>8. What Remains Unsolved and Next Steps</h2>
-<p>Three structural barriers still limit automatic molecular elucidation from spectra alone:</p>
+<figure><img alt="" src="./assets/casmi26_fig1_msms_and_real_spectrum.png" loading="lazy" /><figcaption>How Tandem Mass Spectrometry Turns One Molecule into Complementary Fragment Signatures</figcaption></figure>
+<p>Figure 1 illustrates this physical process using real training scans of a single flavonoid glycoside (canonical connectivity key <code>TZJALUIVHRYQQB</code>, formula <code>C33H40O15</code>, neutral monoisotopic mass <code>676.2367 Da</code>, represented across <code>12</code> scans in the dataset):</p>
 <ul>
-<li><strong>Novel Molecules Absent from Retrieved Pools</strong>: Neither a <code>710,701</code>-compound local pool nor <code>105.9M</code> PubChem structures can rescue a genuinely uncatalogued metabolite (<code>Tier C</code>). De novo molecular generation (constrained SMILES or graph generation conditioned on fragment peaks, paired with formula-tree search) is required to propose structures outside lookup indexes, while peak-to-graph cross-attention (<code>FragCross-Net</code>) is planned next to sharpen hard-isomer ranking inside retrieved candidate pools.</li>
-<li><strong>CPU Inference Latency for Heavy Forward Simulators</strong>: Distilling GPU-only physical predictors (<code>ICEBERG</code> and <code>GLACIER</code>) or tightening candidate rerank budgets (<code>top-12</code> instead of <code>top-48</code>) is essential whenever Kaggle GPU queues force CPU execution.</li>
-<li><strong>Fine Stereoisomers and Glycosylation Branch Regioisomers</strong>: One-dimensional MS/MS fragment masses carry weak geometric contrast when identical sugar substituents attach to symmetric phenolic sites on a flavonoid scaffold, driving many residual failures highlighted in our <a href="./casmi26_live.html">Live Dashboard</a>.</li>
+<li><strong>Low-energy positive scan (<code>[M+H]+</code> at <code>20 eV</code>, bottom left)</strong>: The intact protonated precursor appears at <code>m/z 677.24</code> (<code>10.3%</code> relative intensity). The base peak (<code>100%</code>) appears at <code>m/z 531.19</code> — a neutral loss of exactly <code>146.06 Da</code>, the signature mass of a deoxyhexose (rhamnose) sugar ring. A second neutral loss of <code>162.05 Da</code> (one hexose/glucose ring) yields the core aglycone ion at <code>m/z 369.13</code> (<code>25.0%</code>). Every major peak spacing maps directly onto a real bond cleavage.</li>
+<li><strong>High-energy positive vs. negative scan (bottom right)</strong>: Raising collision energy on the same <code>[M+H]+</code> ion to <code>60 eV</code> (upper blue trace) drives secondary fragmentation into the prenyl side chain (<code>-C4H8</code>, shifting the base peak to <code>m/z 313.07</code>). Meanwhile, switching to negative mode with a formate adduct at <code>50 eV</code> (<code>[M+CH2O2-H]-</code>, lower orange mirror trace) produces complementary deprotonated sugar-loss (<code>513.18</code>) and aglycone (<code>367.12</code>) ions.</li>
 </ul>
-<p>For complete model hyperparameters, cycle-by-cycle ablation tables across all contenders, residual error breakdowns, and compute cost logs, continue to the <a href="./casmi26_log.html">CASMI 2026 Experiment Log</a>. For active worker telemetry, live submission tracking, and Pareto/ELO drill-downs, visit the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</p>
-
+<p>Because a single molecule fragments differently across collision energies, polarities, and adducts, inspecting only one scan discards structural constraints visible in its sibling scans. Across the <code>400</code> blind public test molecules (<code>1,213</code> spectra total), each compound carries between <code>1</code> and <code>9</code> scans (median <code>3</code>), spanning <code>987</code> positive scans (<code>959</code> <code>[M+H]+</code>, <code>22</code> <code>[M+Na]+</code>) and <code>226</code> negative scans (<code>193</code> <code>[M-H]-</code>, <code>31</code> <code>[M+CH2O2-H]-</code>). Exploiting this multi-scan complementarity is a central design motivation throughout the pipeline.</p>
+<hr />
+<h2>3. Three Levels of Molecular Identification</h2>
+<p>An early dataset audit showed that quoting a single aggregate accuracy number hides almost everything scientifically interesting in CASMI. A realistic metabolomics test batch blends three fundamentally distinct identification problems in unknown proportions, which serve as the organising framework for every experiment in this study:</p>
+<figure><img alt="" src="./assets/casmi26_fig2_three_tiers_and_leakage.png" loading="lazy" /><figcaption>Three Validation Regimes and Three Leakage Traps</figcaption></figure>
+<ul>
+<li><strong>Tier A — Known Reference Spectra</strong>: At least one experimental <code>MS/MS</code> spectrum of the target molecule already exists in the training reference library, though typically acquired at a different collision energy, adduct (<code>[M+H]+</code> vs <code>[M+Na]+</code>), or instrument (<code>Orbitrap</code> vs <code>timsTOF</code>). For example, if <code>TZJALUIVHRYQQB</code> appears in training at <code>20 eV</code> and in test at <code>60 eV</code>, direct spectral comparison still recognises shared fragment ions. Tier A is fundamentally a <strong>cross-condition recognition problem</strong>.</li>
+<li><strong>Tier B — Known Structure, Unseen Reference Spectrum</strong>: The target molecule's 2D chemical structure is already catalogued in open databases such as <a href="https://pubchem.ncbi.nlm.nih.gov/">PubChem</a>, <a href="https://coconut.naturalproducts.net/">COCONUT</a>, or natural-product repositories, <strong>but zero reference spectra exist for it in the training library</strong>. Direct spectral lookup scores exactly <code>0.0000</code> here. For example, an unmeasured flavonoid listed in COCONUT shares its exact mass with dozens of isomers; identifying it requires translating experimental peaks into predicted substructures or simulating candidate spectra from 2D chemical graphs. Tier B tests <strong>cross-modal structure-to-spectrum generalisation</strong>.</li>
+<li><strong>Tier C — Unseen Molecular Scaffold</strong>: Neither reference spectra nor closely related structural analogues from the same molecular scaffold exist in training. Under a scaffold-disjoint split (where entire <strong>Bemis-Murcko molecular scaffolds</strong> — the core ring systems and linkers defining a chemical family — are excised from training), memorising familiar scaffolds or copying nearest-neighbour training structures fails. Tier C tests <strong>out-of-distribution structural generalisation</strong> grounded in fragmentation physics, neutral-loss rules, and elemental bounds.</li>
+</ul>
+<p>Throughout the rest of this article, results are interpreted across all three tiers separately: a method that shines on Tier A (<code>0.8620</code>) can score <code>0.0000</code> on Tiers B and C, and a feature that looks strong on Tier B natural products can fail on obscure Tier C screening molecules.</p>
+<hr />
+<h2>4. Building a Trustworthy Evaluation Framework</h2>
+<h3>Chemical Representations, Dataset Scale, and Preprocessing Audit</h3>
+<p>Before training any model, candidate molecules and spectra must be standardised into a single unambiguous chemical identity. Four cheminformatics concepts govern every split and score in CASMI:</p>
+<ul>
+<li><strong>Elemental Formula</strong>: Counts of each atom type (e.g., <code>C33H40O15</code>). Multiple distinct molecules share one formula.</li>
+<li><strong><code>SMILES</code> and Canonical <code>SMILES</code></strong>: A text notation encoding atoms and bonds as a string. Because the same molecule can be written starting from different atoms, different raw <code>SMILES</code> strings can represent the exact same molecule.</li>
+<li><strong><code>Tautomers</code> and <code>InChIKey14</code> Structural Equivalence</strong>: Some molecules rapidly interconvert protons between functional groups (e.g., keto-enol or imine-amine <strong>tautomers</strong>), producing two different SMILES drawings for the same equilibrium compound. The <strong>International Chemical Identifier key (<code>InChIKey</code>)</strong> is a 27-character hash of a molecular structure whose first 14 characters (<strong><code>InChIKey14</code></strong>) encode strictly the 2D atomic connectivity layer while ignoring stereochemistry and proton-shift charges. CASMI scores exact 2D connectivity by running the tautomer canonicaliser in <a href="https://www.rdkit.org/">RDKit</a> (an open-source cheminformatics library) pinned to version <code>2026.03.3</code> before truncating to <code>InChIKey14</code>.</li>
+<li><strong>Adduct Correction</strong>: Repairing mislabelled ionisation strings by checking observed precursor <code>m/z</code> against the theoretical neutral mass plus adduct mass shift.</li>
+</ul>
+<p>Auditing the full competition training set (<code>train.parquet</code>) and blind test inputs (<code>test.parquet</code>) under pinned <code>RDKit 2026.03.3</code> revealed why preprocessing discipline matters before modelling:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Dataset Statistic</th>
+<th style="text-align:left">Verified Count</th>
+<th style="text-align:left">Why It Matters Scientifically</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Training <code>MS/MS</code> spectra</td>
+<td style="text-align:left"><code>2,539,608</code></td>
+<td style="text-align:left">Provides cross-instrument (<code>Orbitrap</code>, <code>QTOF</code>, <code>timsTOF</code>) and multi-energy training coverage</td>
+</tr>
+<tr>
+<td style="text-align:left">Total fragment peaks</td>
+<td style="text-align:left"><code>82,889,678</code></td>
+<td style="text-align:left">Roughly <code>32.6</code> peaks per scan; drives the need for fast compact sparse indexing (<code>spec128</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left">Unique raw <code>SMILES</code> -&gt; canonical keys</td>
+<td style="text-align:left"><code>277,566</code> -&gt; <code>274,198</code></td>
+<td style="text-align:left"><code>4,459</code> strings (<code>1.606%</code>) drift in <code>InChIKey14</code> after tautomer canonicalisation — naive splitting leaks identical molecules</td>
+</tr>
+<tr>
+<td style="text-align:left">Repaired adduct labels</td>
+<td style="text-align:left"><code>27,789</code> rows</td>
+<td style="text-align:left">Mislabelled adducts shift inferred neutral mass by tens of Daltons, silently breaking candidate retrieval</td>
+</tr>
+<tr>
+<td style="text-align:left">Scans outside <code>50 ppm</code> precursor error</td>
+<td style="text-align:left"><code>51,295</code> (<code>2.02%</code>)</td>
+<td style="text-align:left">High-error precursor rows must be flagged in preprocessing so <code>+-10 ppm</code> candidate lookups do not miss true matches</td>
+</tr>
+<tr>
+<td style="text-align:left">Native <code>timsTOF</code> training scans</td>
+<td style="text-align:left"><code>1,154,969</code> (<code>183,191</code> keys)</td>
+<td style="text-align:left">Crucial because <code>100%</code> of the <code>400</code> public test compounds (<code>1,213</code> scans) are Bruker <code>timsTOF</code> acquisitions</td>
+</tr>
+</tbody>
+</table>
+<h3>Scoring Metric: <code>MRR@25</code> With a Concrete Example</h3>
+<p>For every unknown compound, all of its experimental scans are pooled together and scored as <strong>one query per molecule</strong> (rather than independently per spectrum). The evaluation metric is <strong>Mean Reciprocal Rank at 25 (<code>MRR@25</code>)</strong>:</p>
+<ol>
+<li>Predicted <code>SMILES</code> strings are canonicalised to <code>InChIKey14</code> and deduplicated in order so at most 25 unique 2D structures are evaluated.</li>
+<li>If the true <code>InChIKey14</code> sits at rank <code>r</code> (<code>1 &lt;= r &lt;= 25</code>), that molecule earns reciprocal rank <code>1 / r</code>:
+<ul>
+<li><strong>Rank 1</strong>: <code>1 / 1 = 1.000</code></li>
+<li><strong>Rank 2</strong>: <code>1 / 2 = 0.500</code></li>
+<li><strong>Rank 5</strong>: <code>1 / 5 = 0.200</code></li>
+<li><strong>Rank 25</strong>: <code>1 / 25 = 0.040</code></li>
+<li><strong>Rank 26+ (or absent)</strong>: <code>0.000</code></li>
+</ul></li>
+<li><code>MRR@25</code> is the arithmetic mean of these per-molecule reciprocal ranks across all <code>N</code> evaluation molecules.</li>
+</ol>
+<p>Notice the steep nonlinearity: slipping just one position from Rank 1 to Rank 2 loses <code>0.50</code> <code>MRR</code> points — the same penalty as losing twelve Rank-25 predictions combined. Ranking the exact isomer at Rank 1 therefore matters far more than broad heuristic coverage.</p>
+<h3>Three Concrete Leakage Traps</h3>
+<p>While building cross-validation (<code>CV</code>) splits to mirror Tiers A, B, and C, three concrete leakage mechanisms threatened to inflate offline scores artificially:</p>
+<ol>
+<li><strong>Tautomer Key Drift (<code>1.61%</code> Silent Split Leak)</strong>: Suppose keto and enol drawings of the same molecule carry different raw <code>inchikey14</code> strings in the shipped training table. Under a naive <code>inchikey14</code> split, one tautomer lands in training and its twin lands in validation, allowing a model to "recognise" an unseen test compound simply because its tautomer was memorised during training. Computing canonical <code>metric_key</code> once under pinned <code>RDKit 2026.03.3</code> (and shipping the exact wheel into Kaggle kernels) eliminated all <code>4,459</code> cross-fold tautomer leaks.</li>
+<li><strong>Catalogue Popularity Bias (<code>+0.249</code> Fake CV Jump)</strong>: Provenance analysis showed that <code>99.6%</code> (<code>249/250</code>) of <code>enveda-np-examples</code> natural products sit inside curated natural-product databases, compared with only <code>0.1%</code> (<code>254/182,941</code>) of <code>enveda-180</code> synthetic screening compounds. When I gave gradient-boosted trees just four binary catalogue-membership flags in Cycle 1, internal zero-spectra CV leapt from <code>0.4970</code> to <code>0.7462</code> (<code>+0.2492</code>). The trees learned a shortcut: whenever peaks are ambiguous between isomers, pick the famous catalogued natural product instead of reading the spectrum. When those priors were stripped out for an honest blind Kaggle probe (<code>v1</code>), Public Leaderboard (<code>LB</code>) landed at <code>0.119</code>.</li>
+<li><strong>Pretrained Foundation Model Overlap (<code>Spec2Mol</code> Audit)</strong>: Publicly pretrained spectral models often train on MassBank, Global Natural Products Social Molecular Networking (<code>GNPS</code>), or National Institute of Standards and Technology (<code>NIST</code>) mixtures that overlap validation folds. Auditing held-out molecules against <a href="https://github.com/KavrakiLab/Spec2Mol">Spec2Mol</a> training coverage showed <code>100.0%</code> (<code>250/250</code>) of <code>Slice_NP250_FoldSafe</code> (the 250 fold-safe natural products) were genuinely unseen, whereas <code>93.83%</code> (<code>1,126/1,200</code>) of Fold-0 in-distribution (<code>ID_Fold0</code>) molecules and <code>94.21%</code> (<code>911/967</code>) of low-citation (<code>LowCit_Novel</code>) molecules had already appeared in <code>Spec2Mol</code> pretraining. Excluding <code>Spec2Mol</code> from Fold-0 prevented false optimism.</li>
+</ol>
+<h3>Benchmark Versions and Why They Are Not Directly Comparable</h3>
+<p>As leakage audits hardened our splits and expanded our candidate universe, three distinct internal evaluation benchmarks were created. <strong>Scores across <code>Bench V1</code>, <code>Bench V2</code>, and the Cycle 3 <code>50/50</code> gate cannot be plotted as a single continuous improvement curve</strong> because molecule sets, pool coverage, and weighting changed between them:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Benchmark Version</th>
+<th style="text-align:left">Molecules &amp; Composition</th>
+<th style="text-align:left">Tier Coverage</th>
+<th style="text-align:left">Candidate Universe &amp; Retrieval</th>
+<th style="text-align:left">Permitted Features / Priors</th>
+<th style="text-align:left">Evaluation Protocol &amp; Comparability</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong><code>Bench V1</code></strong> (Cycles 0–1)</td>
+<td style="text-align:left"><code>2,000</code> (<code>400</code> Tier A / <code>1,200</code> Tier B / <code>400</code> Tier C)</td>
+<td style="text-align:left">Explicit 3-tier split (<code>0.25*A + 0.55*B + 0.20*C</code>)</td>
+<td style="text-align:left"><code>1,130,944</code> unified catalogue (<code>99.75%</code> A / <code>95.75%</code> B / <code>85.25%</code> C pool recall)</td>
+<td style="text-align:left">Evaluated both <strong>Prior-Free</strong> (<code>47</code> features) and <strong>With-Prior</strong> ablation (<code>+4</code> flags, rejected)</td>
+<td style="text-align:left">5-fold zero-leak <code>metric_key</code> CV; baseline anchor for library vs GBDT rankers</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>Bench V2</code></strong> (Cycle 2)</td>
+<td style="text-align:left"><code>1,450</code> (<code>1,200</code> <code>ID_Fold0</code> [<code>600</code> <code>timsTOF</code>, <code>967</code> <code>LowCit</code>] + <code>250</code> <code>NP250_FoldSafe</code>)</td>
+<td style="text-align:left">Mixes ID/analogues (<code>ID_Fold0</code>, <code>LowCit</code>) with zero-spectra <code>NP250</code> (<code>0.40*ID + 0.45*NP250 + 0.15*LowCit</code>)</td>
+<td style="text-align:left"><code>710,701</code> pool + <code>105.9M</code> PubChem (<code>1,449 / 1,450 = 99.93%</code> top-160 recall)</td>
+<td style="text-align:left">Evaluated both <strong>Prior-Free</strong> (<code>48</code> features) and <strong>With-Prior</strong> (<code>61</code> features incl. PubChem prior)</td>
+<td style="text-align:left"><code>Spec2Mol</code> excluded from Fold-0; <strong>not comparable to <code>Bench V1</code></strong> due to higher pool recall and different molecule composition</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>C3 50/50 Gate</code></strong> (Cycle 3)</td>
+<td style="text-align:left">Same <code>1,450</code> molecules (<code>ID_Fold0</code> &amp; <code>NP250_FoldSafe</code>)</td>
+<td style="text-align:left">Equal weighting: <code>0.50*ID_Fold0 + 0.50*NP250_FoldSafe</code></td>
+<td style="text-align:left">Same <code>710,701</code> zero-leak fold pools</td>
+<td style="text-align:left"><strong>Strictly Prior-Free</strong> neural scoring only (no GBDT or catalogue flags)</td>
+<td style="text-align:left">Isolates pure neural fingerprint and contrastive isomer gains; re-weights <code>FPNet_fold0</code> from <code>0.6908</code> (<code>Bench V2</code>) to <code>0.6741</code></td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2>5. The Complete Identification Pipeline</h2>
+<p>Before examining individual models, Figure 3 shows how all components fit together into one end-to-end pipeline separating <strong>candidate generation</strong>, <strong>candidate scoring</strong>, and <strong>candidate ranking</strong>:</p>
+<figure><img alt="" src="./assets/casmi26_fig3_pipeline_architecture.png" loading="lazy" /><figcaption>System Pipeline and MRR@25 Scoring Rule</figcaption></figure>
+<ul>
+<li><strong>Stage 0 — Query Pooling and Precursor Repair</strong>: All <code>MS/MS</code> scans belonging to one <code>molecule_id</code> are grouped together. Adduct labels are reconciled against theoretical ion masses, neutral precursor mass is inferred, and anomalous precursor errors (<code>&gt; 50 ppm</code>) are flagged before candidate lookup.</li>
+<li><strong>Stage 1 — Candidate Generation (Retrieval)</strong>: Brute-force neural simulation across <code>100M+</code> molecules per query is computationally impossible within competition time limits. Stage 1 therefore slices a neutral monoisotopic mass window (<code>+-10 ppm</code>, matching instrument mass accuracy) out of a pre-indexed <code>710,701</code>-molecule unified pool (combining training structures, public spectral references, and natural-product catalogues) and retains up to <code>160</code> candidates per query. On <code>Bench V2</code>, this Stage 1 pool captures <code>1,449 / 1,450</code> true answers (<strong><code>99.93%</code> recall ceiling</strong>). When a screening query misses the local pool, a second memory-mapped index over <code>105.9M</code> PubChem structures injects fallback candidates (<code>3,225</code> PubChem rescues across <code>400</code> public test queries during Kaggle <code>v2</code>). Crucially, <strong>candidate generation caps everything downstream</strong>: no Stage 3 ranker can identify a molecule absent from Stage 1.</li>
+<li><strong>Stage 2 — Candidate Scoring (Multi-Modal Evidence)</strong>: Every <code>(query, candidate)</code> pair in the retrieved slate receives orthogonal evidence signals across four paradigms:
+<ol>
+<li><em>Spectral library similarity</em> (<code>Spectral Entropy</code>, <code>Modified Cosine</code>, <code>Neutral-Loss similarity</code>, and pretrained <a href="https://github.com/pluskal-lab/DreaMS"><code>DreaMS</code></a> embeddings) — strong when reference or close-analogue spectra exist, blind on novel scaffolds.</li>
+<li><em>Predicted molecular fingerprints</em> (<code>FPNet</code>, <code>MSCP-FPNet</code>) — predicts substructure bits from peaks to match candidate graphs without requiring reference spectra, though bit compression blurs subtle bond-cleavage isomers.</li>
+<li><em>Forward physical spectral simulation</em> (<a href="https://arxiv.org/html/2606.29161v1"><code>GLACIER</code></a>, <a href="https://iceberg-ms.mit.edu/"><code>ICEBERG</code></a>) — predicts synthetic fragmentation spectra directly from each candidate's 2D graph to separate exact-mass isomers, at high GPU compute cost.</li>
+<li><em>Physical and elemental consistency</em> (neutral mass <code>ppm</code> error, double-bond equivalents, formula plausibility, conserved neutral losses).</li>
+</ol></li>
+<li><strong>Stage 3 — Candidate Ranking and Top-25 Deduplication</strong>: Listwise gradient-boosted decision tree (<code>GBDT</code>) rankers (<code>LightGBM</code>, <code>CatBoost</code>, <code>XGBoost</code>) and <code>IsoDiff-Net</code> (a set-transformer comparing competing candidates relative to each other) combine Stage 2 evidence into a single ordered slate. An explicit <strong>Rank-1 lock guard</strong> preserves direct spectral matches only when library cosine confidence exceeds <code>0.96</code> with a score margin <code>&gt;= 0.08</code>, and final outputs are deduplicated by canonical <code>InChIKey14</code> into 25 submission slots.</li>
+</ul>
+<hr />
+<h2>6. Discovery 1 — Starting With Conventional Spectral Similarity</h2>
+<p><strong>Question</strong>: How far can established, training-free spectral matching methods take us across Tiers A, B, and C, and where do they break?</p>
+<p><strong>Method</strong>: On <code>Bench V1</code> (<code>2,000</code> molecules across Tiers A, B, and C), we packed all <code>2,539,608</code> reference spectra into contiguous arrays and benchmarked three classical similarity rules in <code>12.4s</code>:</p>
+<ol>
+<li><strong>Modified Cosine (<code>C0_ModCosine</code>)</strong>: Shifts fragment peak <code>m/z</code> values by the precursor mass difference between query and reference so structurally related molecules sharing a core scaffold align even when a single substituent differs. It captures exact and shifted fragment overlaps, but degrades when peak intensity distributions skew across collision energies.</li>
+<li><strong>Spectral Entropy (<code>C0_Entropy</code>)</strong>: Applies Shannon information entropy to normalised peak intensities so that dense, noisy low-intensity peaks do not overwhelm diagnostic high-information fragments. It is robust across instrument noise (<code>Orbitrap</code> vs <code>timsTOF</code>) and collision-energy drift, but still requires an experimental spectrum of the same molecule to exist in the library.</li>
+<li><strong>Neutral-Loss Similarity (<code>C0_NeutralLoss</code>)</strong>: Aligns <code>precursor_m/z - fragment_m/z</code> differences instead of raw fragment masses. Even if a molecule carries an unfamiliar mass shift on its core, losing identical functional groups (<code>146.06 Da</code> rhamnose, <code>162.05 Da</code> glucose) matches across analogues. Because different scaffolds can shed identical neutral losses, its standalone precision is lower, yet its predictions disagree with direct fragment matching on <code>33.30%</code> of queries (<code>orthog = 0.3330</code>).</li>
+</ol>
+<p><strong>Result</strong>:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Baseline Method (<code>Bench V1</code>)</th>
+<th style="text-align:left">Tier A (Known Ref)</th>
+<th style="text-align:left">Tier B (Zero-Spec)</th>
+<th style="text-align:left">Tier C (Unseen Scaffold)</th>
+<th style="text-align:left"><code>Bench V1</code> Composite</th>
+<th style="text-align:left">Disagreement vs Entropy / Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>C0_ModCosine</code></td>
+<td style="text-align:left"><code>0.78111</code> (<code>Top-1 = 70.0%</code>)</td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.19528</code></td>
+<td style="text-align:left">Direct cosine baseline</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C0_NeutralLoss</code></td>
+<td style="text-align:left"><code>0.76508</code></td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.19127</code></td>
+<td style="text-align:left"><code>33.30%</code> disagreement vs direct library</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C0_Entropy</code></td>
+<td style="text-align:left"><strong><code>0.86199</code></strong> (<code>Top-1 = 79.75%</code>)</td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><strong><code>0.21550</code></strong></td>
+<td style="text-align:left"><code>97.25%</code> Tier A Recall@25; <code>18.45%</code> diff vs ModCosine</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Interpretation &amp; Limitation</strong>: <code>Spectral Entropy</code> solves Tier A well (<code>0.8620</code> MRR@25, <code>97.25%</code> Recall@25), outperforming <code>Modified Cosine</code> by <code>+0.0809</code>. Yet <strong>every library matching rule scores <code>0.0000</code> on Tier B and Tier C</strong> because zero reference spectra exist for those molecules. Residual analysis on Tier A also revealed weaker performance on positive-mode spectra (<code>0.8216</code> vs <code>0.9145</code> negative-only) and multi-scan queries (<code>&gt;= 3</code> scans: <code>0.7897</code>).</p>
+<p><strong>Next step</strong>: To score anything above zero on Tiers B and C, Stage 1 must retrieve candidate structures from chemical catalogues even when their reference spectra are missing.</p>
+<hr />
+<h2>7. Discovery 2 — Finding Candidate Molecules and Retrieving Analogues</h2>
+<p><strong>Question</strong>: If a target molecule has no reference spectrum in our library, can we retrieve it from open chemical catalogues and score it using molecular fingerprints and spectral analogues?</p>
+<p><strong>Method</strong>: We built a <code>1,130,944</code>-structure zero-leak open candidate universe (<code>Train</code> + <code>COCONUT 2.0</code> + <code>PubChemLite</code> + <code>ChEBI</code> + <code>LIPID MAPS</code>) indexed by neutral monoisotopic mass (<code>+-10 ppm</code>). Because raw graphs cannot be compared directly to peaks without a bridge, we introduced <strong>molecular fingerprints</strong> (<code>Morgan2048</code> circular atom-neighborhood bits and <code>MACCS</code> structural keys) and <strong>Tanimoto similarity</strong> (the ratio of shared structural bits to total active bits between two molecules). Even when a target molecule lacks a reference spectrum, structurally similar <strong>analogues</strong> in the spectral library often share fragment peaks (<code>Modified Cosine</code> / <code>Neutral-Loss</code>), allowing <strong><code>AnalogProp</code></strong> to vote for candidate structures whose fingerprints have high Tanimoto similarity to top spectral analogues.</p>
+<p><strong>Result</strong>: Mass-window retrieval captured <code>99.75%</code> of Tier A, <code>95.75%</code> (<code>1,149/1,200</code>, median pool size <code>121</code>) of Tier B, and <code>85.25%</code> (<code>341/400</code>) of Tier C candidates. Pure analogue Tanimoto voting (<code>C1_AnalogProp</code>) lifted Tier B from <code>0.0000</code> to <code>0.11253</code>, Tier C from <code>0.0000</code> to <code>0.17337</code>, and <code>Bench V1</code> composite MRR@25 from <code>0.21550</code> (<code>Entropy</code>) to <code>0.30048</code> (<code>58.33%</code> Recall@25).</p>
+<p><strong>Interpretation &amp; Limitation</strong>: Retrieving the right chemical neighbourhood is <strong>not</strong> the same as identifying the exact molecule. Pure Tanimoto voting knows a query resembles a flavonoid or alkaloid analogue (<code>58.33%</code> Recall@25), yet struggles to pick the exact isomer among dozens of structural siblings inside the same <code>+-10 ppm</code> mass window (<code>Tier B = 0.1125</code>).</p>
+<p><strong>Next step</strong>: Instead of relying on a single heuristic vote, we need supervised learning-to-rank models that fuse spectral-analogue scores, neutral-loss patterns, and predicted molecular fingerprints.</p>
+<hr />
+<h2>8. Discovery 3 — Learning to Rank Candidates and Why Complementary Evidence Matters</h2>
+<p><strong>Question</strong>: Can learning-to-rank models combine individually weak signals (such as <code>Neutral-Loss</code> similarity and <code>Tanimoto</code> analogue propagation) with stronger fingerprint predictors to break through the <code>0.30</code> analogue ceiling without leaking catalogue popularity?</p>
+<p><strong>Method</strong>: Using <code>47</code> strictly <strong>Prior-Free</strong> features (analogue Tanimoto votes, <code>Spectral Entropy</code>, <code>Modified Cosine</code>, <code>Neutral-Loss</code> matches, formula plausibility, and predicted <code>10,226</code>-bit structural fingerprints) — while fixing tie-breaking leakage by replacing row-order ranks with shared-average ranks (<code>method=&quot;average&quot;</code>) — we trained a linear pairwise baseline (<code>Linear LogOdds</code>) and three listwise gradient-boosted tree rankers (<code>LightGBM LambdaRank</code>, <code>CatBoost YetiRank</code>, <code>XGBoost rank:ndcg</code>) combined via nested out-of-fold weights (<code>[0.6, 0.1, 0.3]</code>). Notice why weaker standalone models (<code>C0_NeutralLoss</code> at <code>0.19127</code> and <code>C1_AnalogProp</code> at <code>0.30048</code>) still matter: because their errors are weakly correlated with direct spectral similarity (<strong>residual diversity</strong>), a tree ranker can cross-check whether a candidate supported by Tanimoto similarity <em>also</em> explains observed neutral losses.</p>
+<p><strong>Result</strong>:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Model (<code>Bench V1</code>, 5-Fold Zero-Leak)</th>
+<th style="text-align:left">Tier A</th>
+<th style="text-align:left">Tier B (<code>timsTOF</code>)</th>
+<th style="text-align:left">Tier C</th>
+<th style="text-align:left"><code>Bench V1</code> Composite</th>
+<th style="text-align:left">Recall@25</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>C0_Entropy</code> (Library Only)</td>
+<td style="text-align:left"><strong><code>0.86199</code></strong></td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.00000</code></td>
+<td style="text-align:left"><code>0.21550</code></td>
+<td style="text-align:left"><code>19.45%</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_AnalogProp</code> (Tanimoto Voting)</td>
+<td style="text-align:left"><code>0.81564</code></td>
+<td style="text-align:left"><code>0.11253</code></td>
+<td style="text-align:left"><code>0.17337</code></td>
+<td style="text-align:left"><code>0.30048</code></td>
+<td style="text-align:left"><code>58.33%</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_Linear_LogOdds_PriorFree</code></td>
+<td style="text-align:left"><code>0.76297</code></td>
+<td style="text-align:left"><code>0.29555</code></td>
+<td style="text-align:left"><code>0.34745</code></td>
+<td style="text-align:left"><code>0.42278</code></td>
+<td style="text-align:left"><code>81.10%</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_CatBoost_YetiRank_PriorFree</code></td>
+<td style="text-align:left"><code>0.85063</code></td>
+<td style="text-align:left"><code>0.35802</code></td>
+<td style="text-align:left"><code>0.39261</code></td>
+<td style="text-align:left"><code>0.48809</code></td>
+<td style="text-align:left"><strong><code>82.68%</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_XGB_RankNDCG_PriorFree</code></td>
+<td style="text-align:left"><code>0.84207</code></td>
+<td style="text-align:left"><code>0.36463</code></td>
+<td style="text-align:left"><code>0.40299</code></td>
+<td style="text-align:left"><code>0.49166</code></td>
+<td style="text-align:left"><code>82.22%</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_LGBM_LambdaRank_PriorFree</code></td>
+<td style="text-align:left"><code>0.85864</code></td>
+<td style="text-align:left"><code>0.36120</code></td>
+<td style="text-align:left"><code>0.40159</code></td>
+<td style="text-align:left"><code>0.49364</code></td>
+<td style="text-align:left"><code>81.05%</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>C1_MetaBlend_PriorFree</code></strong> (<code>[0.6, 0.1, 0.3]</code>)</td>
+<td style="text-align:left"><code>0.85282</code></td>
+<td style="text-align:left"><strong><code>0.36886</code></strong> (<code>0.41428</code>)</td>
+<td style="text-align:left"><strong><code>0.40471</code></strong></td>
+<td style="text-align:left"><strong><code>0.49702</code></strong></td>
+<td style="text-align:left"><code>82.17%</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C1_WithPriors_Ablation</code> <em>(Rejected)</em></td>
+<td style="text-align:left"><code>0.84135</code></td>
+<td style="text-align:left"><code>0.68844</code></td>
+<td style="text-align:left"><code>0.78617</code></td>
+<td style="text-align:left"><code>0.74622</code></td>
+<td style="text-align:left"><code>94.35%</code></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Interpretation &amp; Limitation</strong>: Fusing orthogonal signals lifted <code>Bench V1</code> from <code>0.21550</code> (<code>Entropy</code>) and <code>0.30048</code> (<code>AnalogProp</code>) to <strong><code>0.49702</code></strong>, lifting Tier B (<code>0.0000 -&gt; 0.3689</code>, <code>0.4143</code> on <code>timsTOF</code>) and Tier C (<code>0.0000 -&gt; 0.4047</code>). Hard Rank-1 locking slightly hurt (<code>0.49463</code> vs <code>0.49702</code>), and adding four catalogue-popularity flags produced a fake <code>+0.2492</code> CV jump (<code>0.74622</code>) that we rejected to prevent overfitting to famous natural products. Even so, <code>Tier B</code> (<code>0.3689</code>) and <code>Tier C</code> (<code>0.4047</code>) remained less than half as accurate as <code>Tier A</code> (<code>0.8528</code>).</p>
+<p><strong>Next step</strong>: Improving zero-spectra performance requires richer neural representations that read fragment physics directly across multiple scans and expanded PubChem candidate coverage.</p>
+<hr />
+<h2>9. Discovery 4 — Learning From Multiple Experimental Scans (<code>MSCP-FPNet</code>)</h2>
+<p><strong>Question</strong>: Standard spectrum-to-fingerprint encoders process one scan at a time and average predictions afterward. Can jointly attending across opposite polarities and stepped collision energies recover structural information lost when scans are scored independently?</p>
+<p><strong>Method</strong>: Before introducing the architecture, recall Figure 1: positive <code>20 eV</code> scans reveal intact sugar-loss cascades while negative <code>50 eV</code> scans isolate the core aglycone. Single-polarity encoders (<code>FPNet</code>, predicting a unified <code>10,226</code>-bit fingerprint vector from one scan) and self-supervised spectral embedding transformers (<a href="https://github.com/pluskal-lab/DreaMS"><code>DreaMS</code></a>, pretrained on 201M spectra to output 1,024-d embeddings) score scans individually and average afterward. To model cross-scan interactions directly, I built the <strong>Multi-Scan Cross-Polarity Fingerprint Network (<code>MSCP-FPNet</code>)</strong>:</p>
+<figure><img alt="" src="./assets/casmi26_fig4_mscp_architecture.png" loading="lazy" /><figcaption>MSCP-FPNet Conceptual Flow and Hard-Isomer Gate Progression</figcaption></figure>
+<p>Conceptually, <code>MSCP-FPNet</code> processes up to <code>8</code> scans per molecule (<code>128</code> peaks/scan) through five stages:</p>
+<ol>
+<li><strong>Multi-Scale Peak Tokenisation</strong>: Each peak's exact <code>m/z</code>, precursor neutral loss, and sub-millidalton mass defect pass through sinusoidal Fourier encodings conditioned on polarity (<code>+</code>/<code>-</code>), adduct type, and collision energy (<code>eV</code>).</li>
+<li><strong>Intra-Scan Transformer</strong>: Extracts local fragmentation motifs within each individual scan.</li>
+<li><strong>Cross-Scan Attention</strong>: Exchanges information across all scans of the same molecule so positive sugar losses and negative aglycone peaks reinforce each other.</li>
+<li><strong>Three Prediction Heads</strong>: <strong>Head A</strong> predicts the <code>10,226</code>-bit fingerprint logits; <strong>Head B</strong> regresses elemental atom counts (<code>C, H, N, O, P, S</code>, halogens) to penalise wrong formulas; and <strong>Head C</strong> learns a <code>256</code>-d contrastive bi-encoder aligning multi-scan spectra with candidate molecular graphs.</li>
+<li><strong>Hard-Isomer Contrastive Mining (<code>Cycle 3</code>)</strong>: In Cycle 2, Head C trained with random in-batch negatives, which mostly differ in mass and heteroatoms and are easy to separate. In Cycle 3, <code>MSCP-FPNet-v2</code> replaced random negatives with online mining over <code>K = 16</code> <strong>same-formula hard decoys</strong>, forcing Head C to distinguish constitutional isomers sharing identical mass and elemental formula.</li>
+</ol>
+<p><strong>Result</strong>: Evaluated strictly prior-free on the zero-leak <strong><code>C3 50/50 Gate</code></strong> (<code>0.50*ID_Fold0 + 0.50*NP250_FoldSafe</code>):</p>
+<ul>
+<li>Hard-formula negative mining boosted standalone <code>MSCP-FPNet</code> by <strong><code>+0.0331</code></strong> (<code>0.5783 -&gt; 0.6114</code>), lifting both <code>ID_Fold0</code> (<code>0.7219 -&gt; 0.7554</code>) and unseen-spectrum <code>NP250</code> (<code>0.4346 -&gt; 0.4673</code> / <code>0.4729</code> Head A+C).</li>
+<li>Standalone <code>MSCP-FPNet-v2</code> (<code>0.6114</code>) still trailed single-polarity <code>FPNet_fold0</code> (<code>0.6741</code> on <code>50/50</code>, <code>0.6908</code> under <code>Bench V2</code> weighting). Yet <strong>blending <code>FPNet_fold0 + MSCP-FPNet-v2</code></strong> lifted the zero-leak neural ensemble from <code>0.6741</code> (<code>FPNet</code> alone) and <code>0.6871</code> (<code>FPNet + C2 MSCP</code>) up to <strong><code>0.6959</code></strong> (<code>+0.0217</code>, improving <code>ID_Fold0</code> <code>0.7928 -&gt; 0.8164</code>, <code>NP250</code> <code>0.5555 -&gt; 0.5753</code>, and <code>LowCit</code> <code>0.8248 -&gt; 0.8465</code> simultaneously).</li>
+</ul>
+<p><strong>Interpretation &amp; Limitation</strong>: <code>MSCP-FPNet</code> provides genuinely complementary cross-scan evidence that single-polarity <code>FPNet</code> misses, even though standalone <code>MSCP-FPNet</code> scores lower on its own. However, compressing spectra into <code>10,226</code> fingerprint bits still leaves exact-mass isomers with nearly identical predicted bit vectors. <em>(Implementation details — <code>42,606,271</code> parameters, <code>bfloat16</code> precision vs <code>float16</code> <code>DreaMS</code> overflow fixes, and full-data training runtime of <code>840.1s</code> on L4 GPU — sit in Section 15 and the Experiment Log.)</em></p>
+<p><strong>Next step</strong>: If inverse peak-to-bit models cannot separate isomers whose substructure bits collide, can we reverse the direction and predict spectra directly from each candidate's 2D graph?</p>
+<hr />
+<h2>10. Discovery 5 — Predicting Spectra From Molecular Structures (Forward Physical Simulators)</h2>
+<p><strong>Question</strong>: Given a candidate molecule's 2D chemical graph and experimental conditions (adduct and collision energy), can a neural simulator predict what its fragmentation spectrum should look like — and does comparing experimental spectra against simulated candidate spectra resolve exact-mass isomers?</p>
+<p><strong>Method</strong>: Consider two real <code>C11H12N4O3S</code> isomers from the training set (Figure 5, bottom left): <code>VLYWMPOKSSWJAL</code> (<code>[M+H]+ 281.0703</code>) and <code>FXHCNYQRORUGQO</code> (<code>[M+H]+ 281.0704</code>). Both share the exact same elemental formula, nearly identical precursor mass (<code>0.0001 Da</code> apart), and heavily overlapping ring fingerprints. Yet experimentally, <code>VLYWMPOKSSWJAL</code> fragments at <code>m/z 126.07</code>, <code>156.01</code>, and <code>124.09</code>, while <code>FXHCNYQRORUGQO</code> cleaves at <code>m/z 139.00</code>, <code>123.06</code>, and <code>97.08</code> — a fragment cosine similarity of just <code>0.0399</code>.</p>
+<p><strong>Forward physical simulators</strong> take each candidate's explicit 2D graph plus <code>(adduct, collision_energy)</code> as input and output a synthetic <code>m/z</code>-and-intensity spectrum, which is then matched against the unknown experimental query spectrum via cosine and entropy alignment:</p>
+<figure><img alt="" src="./assets/casmi26_fig5_forward_simulation.png" loading="lazy" /><figcaption>Forward Spectral Prediction and Exact-Mass Isomer Separation</figcaption></figure>
+<p>We integrated two neural fragmentation predictors from the <a href="https://github.com/coleygroup/ms-pred">ms-pred</a> ecosystem inside an isolated Python 3.13 environment across the <code>1,226</code> multi-isomer query molecules in <code>Bench V2</code>:</p>
+<ol>
+<li><strong><a href="https://iceberg-ms.mit.edu/"><code>ICEBERG</code></a> (Two-Stage Fragment Graph Predictor)</strong>: First predicts chemically plausible bond-cleavage sub-graphs and hydrogen rearrangements, then scores peak intensities. Because it explicitly models bond disconnections, its physical inductive bias is clean, <strong>but its pretrained checkpoint supports protonated <code>[M+H]+</code> adducts only</strong>, assuming positive protonation and leaving sodium, negative, and formate ions uncovered.</li>
+<li><strong><a href="https://arxiv.org/html/2606.29161v1"><code>GLACIER</code></a> (Single-Pass Object-Detection Fragmentation Predictor)</strong>: Predicts multi-breakpoint fragment masses and intensities in a single forward pass conditioned on polarity and adduct across all major ionisation modes. While slightly less explicit about multi-step reaction pathways than <code>ICEBERG</code>, it covers almost every adduct encountered in natural products.</li>
+</ol>
+<p><strong>Result</strong>: Evaluated atop the 4-family meta-ranker (<code>C2_4Fam_MetaBlend</code>, <code>0.88038</code> <code>Bench V2</code>):</p>
+<ul>
+<li>Adding <strong><code>ICEBERG</code></strong> raised <code>Bench V2</code> composite from <code>0.88038</code> to <code>0.88507</code> (<code>ID_timsTOF</code> <code>0.9229 -&gt; 0.9346</code>), <strong>but left <code>NP250</code> completely unchanged (<code>0.8794 -&gt; 0.8794</code>)</strong> because <code>[M+H]+</code>-only support covered just <code>616 / 1,226</code> (<code>50.2%</code>) of multi-isomer molecules.</li>
+<li>Adding <strong><code>GLACIER</code></strong> reached <code>1,225 / 1,226</code> (<code>99.9%</code>) coverage and lifted <code>Bench V2</code> by <strong><code>+0.0219</code></strong> (<code>0.88038 -&gt; 0.90231</code>), including <code>+0.0268</code> on <code>NP250</code> (<code>0.8794 -&gt; 0.9062</code>).</li>
+<li>Pairing <strong>both simulators (<code>ICEBERG + GLACIER</code>)</strong> pushed <code>Bench V2</code> to <strong><code>0.90582</code> Composite MRR@25</strong> (<code>84.48%</code> Rank-1 exact hit accuracy; <code>ID_Fold0 = 0.9017</code>, <code>timsTOF = 0.9393</code>, <code>NP250 = 0.9083</code>, <code>LowCit = 0.9094</code>).</li>
+</ul>
+<p><strong>Interpretation &amp; Limitation</strong>: Simulator value comes from <strong>adduct coverage plus physical bond-cleavage alignment</strong>, not raw throughput (<code>117.3 pred/s</code> vs <code>51.7 pred/s</code> only matters insofar as it enables scoring top-48 candidates within budget). Their primary limitation is <strong>inference latency on CPU</strong>: when Kaggle GPU queues forced CPU execution in <code>v2</code>, heavy forward simulators could not run within time limits (<code>0/400</code> coverage).</p>
+<p><strong>Next step</strong>: Evaluate how all major ranking and representation model families behave individually vs together across <code>Bench V2</code>.</p>
+<hr />
+<h2>11. Discovery 6 — Exploring Advanced Model Architectures</h2>
+<p>Across Cycles 1–3, we tested several distinct model families rather than relying on one architecture. Each family targeted a specific bottleneck, and several revealed instructive negative or nuanced lessons:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Model Family</th>
+<th style="text-align:left">Motivating Limitation &amp; Mechanism</th>
+<th style="text-align:left">Independent Result</th>
+<th style="text-align:left">Ensemble Contribution &amp; What Was Learned</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong><code>Linear LogOdds</code></strong> (<code>Bench V1</code>)</td>
+<td style="text-align:left">Simple calibrated baseline over Stage 2 pairwise scores</td>
+<td style="text-align:left"><code>0.4228</code> (<code>Bench V1</code>)</td>
+<td style="text-align:left">Outperformed analogue voting (<code>0.3005</code>), proving feature combination works, but missed nonlinear interactions between neutral losses and fingerprint bits</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>Listwise <code>GBDT</code>s (<code>LightGBM</code>, <code>CatBoost</code>, <code>XGBoost</code>)</strong></td>
+<td style="text-align:left">Capture nonlinear interactions among spectral, fingerprint, and physics features with listwise ranking objectives (<code>LambdaRank</code>, <code>YetiRank</code>, <code>rank:ndcg</code>)</td>
+<td style="text-align:left"><code>LightGBM</code> led standalone on both <code>Bench V1</code> (<code>0.4936</code>) and <code>Bench V2</code> (<code>0.7490</code> prior-free, <code>0.8819</code> with priors)</td>
+<td style="text-align:left">Strongest tabular rankers; <code>CatBoost</code> lagged <code>LightGBM</code> on <code>NP250</code> (<code>0.8333</code> vs <code>0.8816</code>), yet differing tree split geometry still aided ensemble stability</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>IsoDiff-Net</code> (Set-Transformer)</strong></td>
+<td style="text-align:left">Trees score each candidate row independently without seeing competing isomers in the same query slate. <code>IsoDiff-Net</code> applies formula-masked self-attention across all candidates in one query's slate</td>
+<td style="text-align:left"><strong>Trailed <code>LightGBM</code> standalone</strong> (<code>0.7279</code> vs <code>0.7490</code> prior-free; <code>0.8605</code> vs <code>0.8819</code> with priors)</td>
+<td style="text-align:left"><strong>Added complementary value</strong> (<code>25%</code> blend weight in <code>[0.35, 0.20, 0.20, 0.25]</code>): scored higher than <code>XGBoost</code> and <code>CatBoost</code> on <code>NP250</code> (<code>0.8758</code> vs <code>0.8606</code> / <code>0.8333</code>) by contrasting candidate isomers directly</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>FPNet</code> &amp; <code>MSCP-FPNet</code></strong></td>
+<td style="text-align:left">Single-scan vs multi-scan cross-polarity fingerprint prediction</td>
+<td style="text-align:left"><code>MSCP-FPNet</code> alone (<code>0.5866</code> <code>Bench V2</code>) trailed <code>FPNet</code> (<code>0.6908</code>)</td>
+<td style="text-align:left">Blending both beat <code>FPNet</code> on every slice (<code>0.6741 -&gt; 0.6959</code> on <code>50/50</code> gate), showing cross-polarity attention extracts non-redundant signal</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>DreaMS</code></strong></td>
+<td style="text-align:left">Self-supervised spectral transformer pretrained on <code>201M</code> spectra for instrument-invariant embeddings</td>
+<td style="text-align:left">Used as <code>top-24</code> Tanimoto analogue propagation feature inside Stage 2</td>
+<td style="text-align:left">Required strict <code>bfloat16</code>/<code>float32</code> precision (<code>float16</code> overflowed <code>-1e9</code> attention masks to <code>NaN</code>s)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>Spec2Mol</code></strong></td>
+<td style="text-align:left">Pretrained spectrum-to-molecule transformer</td>
+<td style="text-align:left"><strong>Quarantined (negative validation audit)</strong></td>
+<td style="text-align:left">Auditing revealed <code>93.83%</code> of <code>ID_Fold0</code> molecules had appeared in <code>Spec2Mol</code> training (<code>100%</code> clean only on <code>NP250</code>), so it was excluded from Fold-0 to preserve leak-free evaluation</td>
+</tr>
+</tbody>
+</table>
+<p>Exhaustive 13-contender <code>Bench V2</code> scores across every slice are documented in the <a href="./casmi26_log.html">Experiment Log</a>.</p>
+<hr />
+<h2>12. Model Selection and Ensemble Evaluation (<code>Bradley-Terry / ELO</code>)</h2>
+<p>When comparing two strong models separated by <code>0.002–0.005</code> <code>MRR@25</code>, a single dataset average can conceal whether one model consistently wins across molecular subsets or merely got lucky on a handful of Rank-1 flips. To inspect ranking consistency visually during development, we computed pairwise <strong>win rates</strong> and <strong>Bradley-Terry ELO ratings</strong>:</p>
+<ul>
+<li><strong>How it works</strong>: We draw <code>300</code> stratified random <code>50%</code> subsamples from the <code>1,450</code>-molecule <code>Bench V2</code> evaluation set, compare every pair of contenders (<code>13 * 12 / 2 * 300 = 23,400</code> pairwise duels) on slice <code>MRR@25</code>, and fit a <strong>Bradley-Terry maximum-likelihood model</strong> with bootstrap uncertainty.</li>
+<li><strong>Bradley-Terry vs. Classic Elo</strong>: Classic Elo updates ratings sequentially after each match (which depends on match order), whereas Bradley-Terry fits one order-invariant global latent strength <code>S_i</code> for every model simultaneously so that the predicted probability model <code>i</code> beats model <code>j</code> is <code>1 / (1 + 10^((S_j - S_i) / 400))</code>, then rescales strengths onto an Elo-like scale. Practically, a <code>+400</code> point gap corresponds to roughly a <code>91%</code> head-to-head slice win rate (<code>C2_FullSwarm_ICE_GL = 7715.1</code>, <code>99.69%</code> win rate vs <code>C2_4Fam_MetaBlend = 6355.5</code>, <code>68.19%</code>).</li>
+</ul>
+<p><strong>Three Methodological Caveats</strong>:</p>
+<ol>
+<li><strong>Not 300 independent validation trials</strong>: Because all <code>300</code> subsamples resample the <em>same</em> <code>1,450</code> compounds with replacement, the matches are correlated and overlapping. Bootstrap intervals measure <strong>intra-benchmark ranking consistency across subsets</strong>, not independent-sample statistical significance.</li>
+<li><strong>Does not prove scaffold generalisation</strong>: High ELO on <code>Bench V2</code> simply reflects dominance on <code>Bench V2</code>'s slice mixture; it cannot establish how a model behaves on genuinely novel Tier C scaffolds.</li>
+<li><strong>Diagnostic, not benchmark evidence</strong>: ELO guides model selection among correlated candidates; final scientific conclusions rest strictly on tier-by-tier <code>MRR@25</code> and external submissions.</li>
+</ol>
+<hr />
+<h2>13. Results, Generalisation, Negative Results, and External Kaggle Reality</h2>
+<p>Figure 6 places our three primary evaluation regimes side by side, highlighting why internal gains must never be extrapolated blindly to external competition scores:</p>
+<figure><img alt="" src="./assets/casmi26_fig6_offline_vs_lb_and_benchmarks.png" loading="lazy" /><figcaption>Three Non-Equivalent Evaluation Regimes: Bench V1, Bench V2, and External Public LB</figcaption></figure>
+<h3>Interpreting the Offline vs. External Leaderboard Gap</h3>
+<p>Why did our honest Cycle 1 baseline score <code>0.4970</code> on internal <code>Bench V1</code> yet land at <strong><code>0.119</code></strong> (<code>Rank 6541 / 6997</code>) on Kaggle Public LB <code>v1</code>? Several hypotheses explain this gap, grounded in direct evidence from our audits:</p>
+<ol>
+<li><strong>Retrieval &amp; Catalogue Coverage Gap (Established Sensitivity)</strong>: In <code>Bench V1</code>, <code>95.75%</code> of Tier B and <code>85.25%</code> of Tier C molecules sat inside our <code>1.13M</code> curated universe, and <code>v1</code> lacked the <code>105.9M</code> PubChem fallback. Meanwhile, our training audit showed that industrial screening compounds (<code>enveda-180</code>) appear in curated natural-product databases only <code>0.1%</code> of the time (<code>254 / 182,941</code>), compared with <code>99.6%</code> (<code>249/250</code>) for <code>enveda-np-examples</code>. If the hidden public test set contains a high proportion of uncatalogued screening compounds or novel scaffolds (Tier B/C without curated catalogue coverage), <code>v1</code>'s <code>1.13M</code> lookup hits a retrieval wall.</li>
+<li><strong>Catalogue Priors Inflate Curated Natural-Product Scores (Established)</strong>: When we removed <code>NP250</code> molecules from our local index and forced recovery purely from <code>105.9M</code> PubChem candidates, prior-free <code>FPNet</code> scored <strong><code>0.2923</code></strong>, jumping to <strong><code>0.8891</code></strong> (<code>+0.25</code> prior) and <strong><code>0.9457</code></strong> (<code>+0.50</code> prior) when PubChem citation weights were added. That boost transfers reliably to well-studied natural products, yet remains a hypothesis rather than a guarantee for low-citation test compounds. Until Kaggle <code>v2</code> (<code>ref=59457362</code>) returns its hidden score, <strong><code>0.9058</code> represents an internal benchmark with catalogue priors — not a forecast of Public LB</strong>.</li>
+<li><strong>Aggregate Metrics Conceal Tier Gaps (Established)</strong>: Even on our improved prior-free <code>MSCP-FPNet-v2</code> gate, <code>ID_Fold0</code> reaches <code>0.7554</code> while unseen-spectrum <code>NP250</code> sits at <code>0.4673</code> (<code>0.4729</code> Head A+C) — a <strong><code>0.29</code> MRR gap</strong> hidden whenever only the composite average is quoted.</li>
+<li><strong>Significant Negative Results &amp; Engineering Failures</strong>:
+<ul>
+<li><em><code>DreaMS</code> <code>float16</code> overflow</em>: Running <code>DreaMS</code> under <code>torch.autocast(..., float16)</code> overflowed its <code>-1e9</code> attention mask into <code>NaN</code>s, silently corrupting an entire <code>100,000</code>-spectrum index until pinned to <code>bfloat16</code>/<code>float32</code>.</li>
+<li><em>Python 3.13 / RDKit dependency conflict</em>: <code>ICEBERG</code>/<code>GLACIER</code> required <code>rdkit==2025.03.6</code> while CASMI scoring pinned <code>rdkit==2026.03.3</code>, requiring subprocess wheel isolation under <code>/tmp/ice_site</code> so scoring hashes never drifted.</li>
+<li><em>Kaggle GPU queue timeout (<code>v2</code>)</em>: While <code>MSCP-FPNet</code> achieved a <code>42.66x</code> speedup on L4 GPU (<code>0.343s</code> vs <code>14.635s</code> CPU per <code>400</code> molecules), Kaggle <code>Tesla T4</code> batch queues stalled past <code>900s</code>, forcing an automated fallback to a <code>1019.9s</code> CPU kernel (<code>3,225</code> PubChem rescues, <code>0</code> tracebacks) where <code>ICEBERG</code> and <code>GLACIER</code> had to be disabled (<code>0/400</code> coverage).</li>
+</ul></li>
+</ol>
+<hr />
+<h2>14. What We Learned</h2>
+<p>Separating <strong>established findings</strong> from <strong>open hypotheses</strong> clarifies what this research has actually demonstrated:</p>
+<h3>Established Findings</h3>
+<ul>
+<li><strong>Validation hygiene matters more than model complexity</strong>: Fixing <code>1.606%</code> tautomer drift (<code>RDKit 2026.03.3</code>), stripping <code>+0.2492</code> catalogue-flag shortcuts, and quarantining <code>93.83%</code> <code>Spec2Mol</code> overlap prevented false offline optimism.</li>
+<li><strong>Conventional spectral matching fails completely outside Tier A</strong>: <code>Spectral Entropy</code> achieves <code>0.8620</code> on known spectra (<code>Tier A</code>), yet scores <code>0.0000</code> whenever a molecule lacks reference scans (<code>Tiers B &amp; C</code>).</li>
+<li><strong>Candidate retrieval sets an absolute ceiling</strong>: Expanding retrieval to <code>710,701</code> curated structures plus <code>105.9M</code> PubChem achieved <code>99.93%</code> recall (<code>1,449 / 1,450</code>) on <code>Bench V2</code> and supplied <code>3,225</code> rescues on Kaggle <code>v2</code>.</li>
+<li><strong>Fingerprints and spectral matching provide complementary evidence</strong>: Predicted <code>10,226</code>-bit fingerprints plus listwise GBDT rankers lifted zero-spectra Tiers B &amp; C from <code>0.0000</code> to <code>0.3689</code> / <code>0.4047</code> (<code>0.4970</code> <code>Bench V1</code> composite).</li>
+<li><strong>Multi-scan cross-polarity attention and hard-isomer contrastive mining help even when trailing solo</strong>: <code>MSCP-FPNet-v2</code> (<code>0.6114</code>) trailed <code>FPNet</code> (<code>0.6741</code>) alone, yet improved the zero-leak ensemble across every slice (<code>0.6741 -&gt; 0.6959</code>), with <code>K=16</code> same-formula negative mining contributing <code>+0.0331</code>.</li>
+<li><strong>All-adduct forward simulation resolves exact-mass isomers</strong>: <code>GLACIER</code> (<code>99.9%</code> coverage, <code>+0.0219</code>) outperformed proton-only <code>ICEBERG</code> (<code>50.2%</code> coverage, <code>+0.0047</code>), pushing <code>Bench V2</code> to <code>0.90582</code> when paired with <code>IsoDiff-Net</code> and listwise <code>GBDT</code>s.</li>
+</ul>
+<h3>Open Hypotheses &amp; Unresolved Limitations</h3>
+<ul>
+<li><strong>Genuine Tier C unknowns outside <code>PubChem</code></strong>: Neither a <code>710k</code> local pool nor <code>105.9M</code> PubChem structures can rescue an uncatalogued metabolite missing from Stage 1 retrieval.</li>
+<li><strong>Public test distribution</strong>: Whether <code>Kaggle v2</code>'s <code>PubChem</code> rescue + <code>MSCP-FPNet</code> + <code>DreaMS</code> + <code>4-Fam MetaRankers</code> closes the <code>0.119</code> gap without forward simulators remains an open test pending external scoring.</li>
+<li><strong>Stereoisomers and symmetric glycoside regioisomers</strong>: 1D <code>MS/MS</code> peak masses carry weak contrast when identical sugar rings attach to symmetric phenolic sites.</li>
+<li><strong>Next Scientifically Meaningful Experiments</strong>: (1) Evaluate <code>Kaggle v2</code> external score and isolate how much comes from <code>PubChem</code> recall vs neural ranking; (2) Distill <code>GLACIER</code> into a fast CPU-compatible reranker over top-12 candidates so forward physics survives GPU queue timeouts; (3) Train <code>FragCross-Net</code> (peak-to-graph cross-attention) and formula-constrained <em>de novo</em> graph editors for uncatalogued Tier C molecules.</li>
+</ul>
+<hr />
+<h2>15. Reproducibility and Supplementary Material</h2>
+<ul>
+<li><strong>Implementation Notes (<code>MSCP-FPNet</code> &amp; Environment)</strong>: <code>MSCP-FPNet</code> (<code>42,606,271</code> parameters, <code>85.3 MB</code> full-data checkpoint) trains in <code>bfloat16</code> (<code>840.1s</code> on NVIDIA L4 across <code>274,178</code> canonical molecules / <code>2,539,303</code> filtered scans, reaching <code>77.61%</code> top-1 fingerprint accuracy and <code>79.20%</code> contrastive accuracy). <code>DreaMS</code> runs strictly in <code>bfloat16</code> (GPU) or <code>float32</code> (CPU) to prevent <code>float16</code> attention overflow; <code>ICEBERG</code> and <code>GLACIER</code> run via isolated Python 3.13 wheel environments (<code>/tmp/ice_site</code>, <code>rdkit==2025.03.6</code>) while canonical scoring uses <code>rdkit==2026.03.3</code>.</li>
+<li><strong>Experiment Log</strong>: Complete cycle-by-cycle tables, all 13 <code>Bench V2</code> contenders, <code>Bench V1</code> ledgers, Cycle 3 ablation tables, hyperparameters, debugging history, and compute benchmarks are archived in the <a href="./casmi26_log.html">CASMI 2026 Experiment Log</a> (<a href="./casmi26_experiment_log.md">Markdown</a>).</li>
+<li><strong>Live Telemetry Dashboard</strong>: Worker status, event logs, interactive Pareto frontiers, ELO duels, residual error pockets, and submission status live on the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</li>
+</ul>
   </article>
   <article id="panel-casmi26-log" class="tab-panel">
     <div class="kicker">Supplementary Technical Log &middot; Enveda CASMI 2026</div>
     <h1>Enveda CASMI 2026: Complete Experiment Log, Benchmarks, and Telemetry Reference</h1>
-    <p><em>Companion log to the <a href="./casmi26.html">CASMI 2026 Research Article</a> (<a href="./casmi26_blog.md">Markdown</a>) and the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</em></p>
+<p><em>Companion log to the <a href="./casmi26.html">CASMI 2026 Research Article</a> (<a href="./casmi26_blog.md">Markdown</a>) and the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</em></p>
 <h2>1. Dataset and Pre-Processing Audit</h2>
 <p>Exploratory audit across <code>train.parquet</code>, <code>test.parquet</code>, and provenance tables under <a href="https://www.rdkit.org/">RDKit</a> <code>2026.03.3</code>:</p>
 <table>
@@ -1504,6 +1842,11 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
 <li>Policy action: excluded <code>Spec2Mol</code> signals from Fold-0 evaluation and kept quarantined exclusively for verified fold-safe scaffolds.</li>
 </ul>
 <h2>3. Cycle 0 and Cycle 1 Quantitative Ledger (<code>Bench V1</code>)</h2>
+<p><strong>Hyperparameters and Configuration (<code>Bench V1</code>)</strong>:</p>
+<ul>
+<li><code>C1_MetaBlend_PriorFree</code> weights (<code>[LightGBM, CatBoost, XGBoost]</code>): <code>[0.6, 0.1, 0.3]</code> over <code>47</code> strictly prior-free features (<code>method=&quot;average&quot;</code> tie-invariant shared ranks; hard Rank-1 lock disabled at <code>0.49702</code> vs <code>0.49463</code>).</li>
+<li><code>Bench V1</code> open universe: <code>1,130,944</code> canonical keys (<code>Train</code>: <code>274,115</code>, <code>COCONUT 2.0</code>: <code>436,389</code>, <code>PubChemLite CC0</code>: <code>385,693</code>, <code>ChEBI + LIPID MAPS</code>: <code>93,783</code>), <code>Morgan2048</code> + <code>MACCS</code> bitvectors.</li>
+</ul>
 <table>
 <thead>
 <tr>
@@ -1602,6 +1945,8 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
 <h2>4. Cycle 2 Full 13-Contender Bench-V2 &amp; ELO Ledger (<code>c2_summary.json</code>)</h2>
 <p><strong>Hyperparameters and Ensemble Configuration (<code>c2_meta</code>)</strong>:</p>
 <ul>
+<li><code>MSCP-FPNet</code> architecture: <code>42,606,271</code> parameters (<code>85.25 MB</code> FP16 / <code>85.3 MB</code> full checkpoint), up to <code>8</code> scans/mol, <code>128</code> peaks/scan (<code>spec128</code> CSR storage: <code>107,298,967</code> peaks, <code>858.4 MB</code>), trained in <code>bfloat16</code> on L4 GPU (<code>1,320.3s</code> C2 full run, <code>loss=2.1788</code>, <code>acc_con=0.6836</code>).</li>
+<li><code>IsoDiff-Net</code>: formula-masked dual-attention listwise set-transformer comparing candidates within one query's slate.</li>
 <li>4-family ranker blend weights (<code>[LGBM, CatBoost, XGBoost, IsoDiff-Net]</code>): <code>[0.35, 0.20, 0.20, 0.25]</code></li>
 <li>Forward simulator rerank weights (<code>[ICEBERG, GLACIER]</code>): <code>[0.65, 0.65]</code> (<code>1,226</code> multi-isomer eligible molecules; <code>ICEBERG</code> cov <code>616/1,226</code>, <code>GLACIER</code> cov <code>1,225/1,226</code>)</li>
 <li>Rank-1 lock guard: triggered when direct spectral <code>wc &gt;= 0.96</code> with score gap <code>&gt;= 0.08</code></li>
@@ -1927,7 +2272,6 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
 </tbody>
 </table>
 <figure><img alt="" src="./assets/casmi26_kaggle_climb.png" loading="lazy" /><figcaption>CASMI 2026 Kaggle Public LB vs Offline Validation Trajectory</figcaption></figure>
-
   </article>
   
 <section id="panel-casmi26-live" class="tab-panel" aria-labelledby="tab-btn-casmi26-live">
@@ -2676,12 +3020,12 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
     const bestMrr = meta.best_cv_mrr != null ? fmt(meta.best_cv_mrr, 5) : "Pending";
     const bestB = meta.best_bench_b_mrr != null ? fmt(meta.best_bench_b_mrr, 5) : "Pending";
     const bestLb = meta.best_lb_mrr != null ? fmt(meta.best_lb_mrr, 4) : "Pending";
-    const lbSub = meta.best_lb_rank ? ("Rank #" + meta.best_lb_rank + " / " + (meta.team_count || 6935)) : "Awaiting v1 notebook";
+    const lbSub = meta.best_lb_rank ? ("Rank #" + meta.best_lb_rank + " / " + (meta.team_count || 6935)) : (meta.best_lb_mrr != null ? "v1 Public LB (v2 pending)" : "Awaiting v1 notebook");
     const nGpu = models.filter(([, m]) => casmiDevBucket(m.backend) === "GPU").length;
     const nCpu = models.length - nGpu;
 
     const cards = [
-      { label: "Best Composite MRR@25", val: bestMrr, sub: "0.25*A + 0.55*B + 0.20*C" },
+      { label: "Best Prior-Free Composite", val: bestMrr, sub: String(meta.cycle || "").includes("cycle2") ? "Bench-V2 (Full swarm: 0.90582)" : "Bench-V1 (0.25*A + 0.55*B + 0.20*C)" },
       { label: "Bench B (Zero-Spectra)", val: bestB, sub: "Pure zero-leak retrieval/rerank" },
       { label: "Best Kaggle LB", val: bestLb, sub: lbSub },
       { label: "Models Logged", val: String(models.length), sub: `${nGpu} GPU / ${nCpu} CPU` },
@@ -2879,7 +3223,7 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
       matEl.innerHTML = '<div class="empty-state">Pairwise duel win matrix awaits Cycle 1 ELO run.</div>';
       return;
     }
-    document.getElementById("casmi-elo-summary-label").textContent = `${ranks.length} contenders · ${elo.n_slices || 300} slices (${(elo.total_duels || 0).toLocaleString()} duels)`;
+    document.getElementById("casmi-elo-summary-label").textContent = `${ranks.length} contenders · ${elo.n_slices || 300} overlapping bootstrap slices (${(elo.total_duels || 0).toLocaleString()} duels; intra-benchmark consistency, not independent trials)`;
     const W = 460, H = Math.max(220, ranks.length * 26 + 34), PL = 175, PR = 75, PT = 14, PB = 20;
     const minE = Math.min(...ranks.map(r => r.ci_low || r.elo)) - 50;
     const maxE = Math.max(...ranks.map(r => r.ci_high || r.elo)) + 50;
@@ -2939,7 +3283,7 @@ oof_pred[va_idx] = model.predict(X_va) + y_mu
     const el = document.getElementById("casmi-arch-content");
     const pockets = a.worst_pockets || [];
     const summaryEl = document.getElementById("casmi-arch-summary-label");
-    if (a.summary) summaryEl.textContent = esc(a.summary);
+    if (a.summary) summaryEl.textContent = a.summary;
     if (!pockets.length) {
       el.innerHTML = '<div class="empty-state">Residual Archaeology pockets populate once Cycle 0/1 scoring completes.</div>';
       return;

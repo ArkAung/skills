@@ -600,65 +600,8 @@
 <script>
 (function() {
   const tip = document.getElementById("swarm-tooltip");
-  let DATA = JSON.parse((document.getElementById("embedded-live-data") || {textContent:"{}"}).textContent || "{}");
-  const BENCH_DATA = JSON.parse((document.getElementById("embedded-bench-data") || {textContent:"{}"}).textContent || "{}");
-  let paretoMode = "diversity";
-  let devFilter = "ALL";
-  let paretoOnly = false;
-  let searchQ = "";
-  let sortCol = "cv_rmse";
-  let sortAsc = true;
   let autoTimer = null;
   let autoOn = true;
-
-  const FAM_COLORS = {
-    "TabPFN v2 Foundation": "#6b4fbb",
-    "LLM Semantic / DeBERTa / Qwen": "#8c564b",
-    "PyTabKit RealMLP / TabM": "#9467bd",
-    "GATv2 Comp-Sales GNN": "#e377c2",
-    "RealTabR Retrieval ICLR24": "#7f3c8d",
-    "Sparse Switch-MoE Multi-Task": "#5637b3",
-    "Grouped FT-Transformer": "#a55194",
-    "Cross-Modal Residual Hybrid": "#17becf",
-    "TPU TabM-PLE-PLR": "#ff800e",
-    "TPU Oblivious Neural": "#e6550d",
-    "TPU Oblivious Forest": "#e6550d",
-    "TPU Retrieval": "#fd8d3c",
-    "TPU ARD/Spectral Kernel": "#d94801",
-    "TPU NAM Pairwise-Attn": "#f16913",
-    "TPU Pocket MoE": "#a63603",
-    "TPU Transductive Graph": "#fdae6b",
-    "TPU QD Swarm": "#ff800e",
-    "CatBoost Oblivious": "#006ba4",
-    "LightGBM": "#2b8cbe",
-    "XGBoost": "#529bcc",
-    "Semi-Supervised Distill": "#1f8b4c",
-    "Cholesky GPR": "#6b4fbb",
-    "Tail-Guarded Smooth/Kernel": "#807dba",
-    "Residual Hybrid": "#31a354",
-    "PyTorch ResNet-PLR SWA": "#756bb1",
-    "Full Meta": "#111827",
-    "Elite Meta": "#111827",
-    "Frontier Meta": "#111827"
-  };
-
-  function devType(dev) {
-    const s = String(dev || "");
-    if (s.includes("L4") || s.includes("GPU") || s.includes("T4")) return "L4";
-    if (s.includes("TPU")) return "TPU";
-    return "CPU";
-  }
-
-  function devBadgeClass(dev) {
-    const t = devType(dev);
-    return t === "L4" ? "badge-l4" : (t === "TPU" ? "badge-tpu" : "badge-cpu");
-  }
-
-  function famColor(fam, dev) {
-    if (FAM_COLORS[fam]) return FAM_COLORS[fam];
-    const t = devType(dev);
-    return t === "L4" ? "#6b4fbb" : (t === "TPU" ? "#ff800e" : "#006ba4");
-  }
 
   function esc(s) {
     return String(s == null ? "" : s)
@@ -678,480 +621,6 @@
     tip.style.top = Math.min(window.innerHeight - 130, evt.clientY + 14) + "px";
   }
   function hideTip() { tip.style.display = "none"; }
-
-  function renderKPIs() {
-    const meta = DATA.meta || {};
-    const models = Object.entries(DATA.models || {});
-    const workers = Object.values(DATA.workers || {});
-    const runningW = workers.filter(w => w.state === "running").length;
-    const eloTop = (DATA.elo_arena && DATA.elo_arena.rankings && DATA.elo_arena.rankings[0]) || null;
-    const bestCv = meta.best_cv_rmse != null ? fmt(meta.best_cv_rmse, 5) : (models.length ? fmt(Math.min(...models.map(x => x[1].cv_rmse || 999)), 5) : "n/a");
-    const nL4 = models.filter(x => devType(x[1].device) === "L4").length;
-    const nTpu = models.filter(x => devType(x[1].device) === "TPU").length;
-    const nCpu = models.length - nL4 - nTpu;
-    const cards = [
-      { label: "Best Honest 10F CV", val: bestCv, sub: "Normal-1458 tracked cleanly" },
-      { label: "Best Kaggle LB", val: fmt(meta.best_lb_rmse || 0.11320, 5), sub: (meta.best_lb_rank ? ("Rank #" + meta.best_lb_rank) : "Live LB verified") },
-      { label: "Models Logged", val: String(models.length), sub: `${nL4} L4 / ${nTpu} TPU / ${nCpu} CPU` },
-      { label: "Active Workers", val: runningW + " / " + Math.max(workers.length, runningW), sub: "Cycle: " + esc(meta.cycle || "cycle7") },
-      { label: "ELO Champion", val: eloTop ? fmt(eloTop.elo, 0) : "Pending", sub: eloTop ? esc(eloTop.model) : "Awaiting ELO Arena" },
-      { label: "Kaggle Quota", val: (meta.daily_submissions_used || 1) + " / " + (meta.daily_submissions_limit || 10), sub: esc(meta.phase || "Frontier active") }
-    ];
-    document.getElementById("live-kpis").innerHTML = cards.map(c =>
-      `<div class="kpi-card"><div class="kpi-label">${c.label}</div><div class="kpi-val">${c.val}</div><div class="kpi-sub">${c.sub}</div></div>`
-    ).join("");
-
-    const pill = document.getElementById("live-tab-pill");
-    const status = (meta.status || "idle").toLowerCase();
-    pill.textContent = status === "running" ? "LIVE" : status.toUpperCase();
-    pill.className = "tab-pill" + (status === "running" ? " live-running" : "");
-
-    const dot = document.getElementById("live-dot");
-    dot.className = "dot" + (status === "running" ? " running" : "");
-    document.getElementById("live-updated-label").textContent = "Updated: " + (meta.updated_at_utc || "unknown");
-    document.getElementById("worker-phase-label").textContent = (meta.cycle || "") + " / " + (meta.phase || "");
-  }
-
-  function renderWorkersAndEvents() {
-    const workers = Object.entries(DATA.workers || {});
-    const wEl = document.getElementById("live-workers");
-    if (!workers.length) {
-      wEl.innerHTML = '<div class="empty-state">Waiting for L4/TPU/CPU workers to report telemetry. Models logged so far appear below.</div>';
-    } else {
-      wEl.innerHTML = workers.map(([id, w]) => {
-        const pct = Math.min(100, Math.round(100 * (w.done || 0) / Math.max(1, w.total || 1)));
-        const dt = devType(w.device);
-        const bc = devBadgeClass(w.device);
-        return `<div class="worker-row">
-          <div class="worker-top">
-            <span>${esc(w.name || id)} <span class="badge ${bc}">${esc(w.device)}</span></span>
-            <span><span class="badge ${w.state === 'running' ? 'badge-run' : 'badge-done'}">${esc(w.state)}</span> ${pct}% (${w.done}/${w.total}) &middot; ${fmt(w.elapsed_s, 0)}s</span>
-          </div>
-          <div class="prog-track"><div class="prog-fill ${dt === 'TPU' ? 'tpu' : ''}" style="width:${pct}%"></div></div>
-          <div style="font-size:12px;color:#5b636e;">${esc(w.current_step || '')}${w.last_metric != null ? ' &middot; <b>' + esc(w.last_metric) + '</b>' : ''}</div>
-        </div>`;
-      }).join("");
-    }
-
-    const evs = (DATA.events || []).slice().reverse();
-    document.getElementById("event-count-label").textContent = evs.length + " recent events";
-    const evEl = document.getElementById("live-events");
-    evEl.innerHTML = evs.length ? evs.map(e =>
-      `<div class="event-line">${esc(e.formatted || ("[" + e.timestamp_utc + "] [" + e.device + "] " + e.message))}</div>`
-    ).join("") : '<div style="color:#9aa3b2">No live events yet.</div>';
-  }
-
-  function renderPareto() {
-    const models = Object.entries(DATA.models || {}).map(([name, m]) => Object.assign({ model: name }, m));
-    const yKey = paretoMode === "diversity" ? "res_corr_vs_best_gbdt" : "fold_std";
-    const yLabel = paretoMode === "diversity" ? "Residual Correlation vs Best GBDT (lower = more diverse)" : "10-Fold CV Std Dev (lower = more stable)";
-    const pts = models.filter(m => m.cv_rmse != null && m[yKey] != null);
-    const chartEl = document.getElementById("pareto-chart");
-    const tblEl = document.getElementById("pareto-table-wrap");
-
-    if (!pts.length) {
-      chartEl.innerHTML = `<div class="empty-state">Pareto plot populates as soon as ${paretoMode === "diversity" ? "residual correlations (Arena step)" : "fold std values"} are recorded.</div>`;
-      tblEl.innerHTML = "";
-      return;
-    }
-
-    const W = 860, H = 360, PL = 68, PR = 28, PT = 22, PB = 48;
-    const xs = pts.map(p => p.cv_rmse), ys = pts.map(p => p[yKey]);
-    let xmin = Math.min(...xs), xmax = Math.max(...xs);
-    let ymin = Math.min(...ys), ymax = Math.max(...ys);
-    const xpad = Math.max((xmax - xmin) * 0.08, 0.0005), ypad = Math.max((ymax - ymin) * 0.12, 0.002);
-    xmin -= xpad; xmax += xpad; ymin -= ypad; ymax += ypad;
-    const sx = v => PL + ((v - xmin) / (xmax - xmin)) * (W - PL - PR);
-    const sy = v => H - PB - ((v - ymin) / (ymax - ymin)) * (H - PT - PB);
-
-    // Non-dominated front computation
-    const sorted = pts.slice().sort((a, b) => a.cv_rmse - b.cv_rmse || a[yKey] - b[yKey]);
-    const front = [];
-    let bestY = Infinity;
-    for (const r of sorted) {
-      if (r[yKey] < bestY - 1e-12) {
-        front.push(r);
-        bestY = r[yKey];
-      }
-    }
-    const frontSet = new Set(front.map(f => f.model));
-
-    let svg = `<svg viewBox="0 0 ${W} ${H}">`;
-    for (let i = 0; i <= 4; i++) {
-      const xv = xmin + (i / 4) * (xmax - xmin);
-      const yv = ymin + (i / 4) * (ymax - ymin);
-      svg += `<line x1="${sx(xv)}" y1="${PT}" x2="${sx(xv)}" y2="${H-PB}" stroke="#eef1f5" />`;
-      svg += `<text x="${sx(xv)}" y="${H-PB+18}" text-anchor="middle" font-size="11" fill="#5b636e">${xv.toFixed(4)}</text>`;
-      svg += `<line x1="${PL}" y1="${sy(yv)}" x2="${W-PR}" y2="${sy(yv)}" stroke="#eef1f5" />`;
-      svg += `<text x="${PL-8}" y="${sy(yv)+4}" text-anchor="end" font-size="11" fill="#5b636e">${yv.toFixed(3)}</text>`;
-    }
-    svg += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${H-PB}" stroke="#cbd5e1" />`;
-    svg += `<line x1="${PL}" y1="${H-PB}" x2="${W-PR}" y2="${H-PB}" stroke="#cbd5e1" />`;
-    svg += `<text x="${(PL+W-PR)/2}" y="${H-10}" text-anchor="middle" font-size="12" font-weight="600" fill="#1a1d21">10-Fold CV RMSLE (lower is better)</text>`;
-    svg += `<text x="16" y="${(PT+H-PB)/2}" text-anchor="middle" font-size="12" font-weight="600" fill="#1a1d21" transform="rotate(-90 16 ${(PT+H-PB)/2})">${yLabel}</text>`;
-
-    if (front.length >= 2) {
-      const pathPts = front.map(f => `${sx(f.cv_rmse).toFixed(1)},${sy(f[yKey]).toFixed(1)}`).join(" L ");
-      svg += `<path d="M ${pathPts}" fill="none" stroke="#6b4fbb" stroke-width="2" stroke-dasharray="5,4" />`;
-    }
-
-    for (const p of pts) {
-      const cx = sx(p.cv_rmse), cy = sy(p[yKey]);
-      const col = famColor(p.family, p.device);
-      const isPar = frontSet.has(p.model);
-      const dt = devType(p.device);
-      const tipHtml = `<b>${esc(p.model)}</b><br/>Family: ${esc(p.family)} (${esc(p.device)})<br/>CV: ${fmt(p.cv_rmse,5)}${p.cv_norm1458?'<br/>Norm1458: '+fmt(p.cv_norm1458,5):''}<br/>${paretoMode==='diversity'?'Res Corr':'Fold Std'}: ${fmt(p[yKey],4)}${p.elo?'<br/>ELO: '+fmt(p.elo,0):''}${isPar?'<br/><b>Pareto Optimal</b>':''}`;
-      if (isPar) {
-        svg += `<circle cx="${cx}" cy="${cy}" r="9" fill="none" stroke="#6b4fbb" stroke-width="2" opacity="0.85"/>`;
-      }
-      if (dt === "L4") {
-        svg += `<polygon points="${cx},${cy-7} ${cx+6.5},${cy+5} ${cx-6.5},${cy+5}" fill="${col}" stroke="#fff" stroke-width="1.2" class="pt-hover" data-tip="${esc(tipHtml)}" />`;
-      } else if (dt === "TPU") {
-        svg += `<polygon points="${cx},${cy-6.5} ${cx+6.5},${cy} ${cx},${cy+6.5} ${cx-6.5},${cy}" fill="${col}" stroke="#fff" stroke-width="1.2" class="pt-hover" data-tip="${esc(tipHtml)}" />`;
-      } else {
-        svg += `<circle cx="${cx}" cy="${cy}" r="5.2" fill="${col}" stroke="#fff" stroke-width="1.2" opacity="0.9" class="pt-hover" data-tip="${esc(tipHtml)}" />`;
-      }
-      if (isPar) {
-        svg += `<text x="${cx+9}" y="${cy-6}" font-size="10.5" font-weight="600" fill="#1a1d21">${esc(p.model)}</text>`;
-      }
-    }
-    svg += `</svg>`;
-    chartEl.innerHTML = svg;
-    chartEl.querySelectorAll(".pt-hover").forEach(el => {
-      el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
-      el.addEventListener("mouseleave", hideTip);
-    });
-
-    tblEl.innerHTML = `<table class="data-table"><thead><tr><th>Pareto Optimal Contender</th><th>Family</th><th>Backend</th><th>CV RMSLE</th><th>${paretoMode==='diversity'?'Res Corr vs GBDT':'Fold Std'}</th></tr></thead><tbody>` +
-      front.map(f => `<tr><td><b>${esc(f.model)}</b></td><td>${esc(f.family)}</td><td>${esc(f.device)}</td><td>${fmt(f.cv_rmse,5)}</td><td>${fmt(f[yKey],4)}</td></tr>`).join("") +
-      `</tbody></table>`;
-  }
-
-  function renderELO() {
-    const elo = DATA.elo_arena || {};
-    const ranks = (elo.rankings || []).slice(0, 14);
-    const eloEl = document.getElementById("elo-chart");
-    const matEl = document.getElementById("duel-matrix-chart");
-
-    if (!ranks.length) {
-      eloEl.innerHTML = '<div class="empty-state">ELO Arena standings will stream here once Cycle 7/8 ELO duels complete.</div>';
-      matEl.innerHTML = '<div class="empty-state">Pairwise duel win matrix awaits ELO Arena run.</div>';
-      return;
-    }
-
-    document.getElementById("elo-summary-label").textContent = `${elo.n_models || ranks.length} models · ${elo.n_duels || 300} duels (${(elo.total_comparisons || 0).toLocaleString()} pairs)`;
-    const W = 460, H = Math.max(260, ranks.length * 26 + 44), PL = 175, PR = 75, PT = 16, PB = 28;
-    const minE = Math.min(...ranks.map(r => r.elo_ci_lo || r.elo)) - 60;
-    const maxE = Math.max(...ranks.map(r => r.elo_ci_hi || r.elo)) + 60;
-    const sx = v => PL + ((v - minE) / Math.max(1, maxE - minE)) * (W - PL - PR);
-
-    let svg = `<svg viewBox="0 0 ${W} ${H}">`;
-    ranks.forEach((r, idx) => {
-      const y = PT + idx * 26;
-      const bw = Math.max(2, sx(r.elo) - PL);
-      const col = idx === 0 ? "#ff800e" : (String(r.family || "").includes("Meta") || String(r.family || "").includes("QD") ? "#006ba4" : "#808996");
-      svg += `<text x="${PL-6}" y="${y+13}" text-anchor="end" font-size="10.5" fill="#1a1d21">${esc(r.model.slice(0, 26))}</text>`;
-      svg += `<rect x="${PL}" y="${y+2}" width="${bw}" height="15" rx="3" fill="${col}" opacity="0.9"/>`;
-      if (r.elo_ci_lo != null && r.elo_ci_hi != null) {
-        svg += `<line x1="${sx(r.elo_ci_lo)}" y1="${y+9.5}" x2="${sx(r.elo_ci_hi)}" y2="${y+9.5}" stroke="#1a1d21" stroke-width="1.4"/>`;
-      }
-      svg += `<text x="${sx(r.elo_ci_hi || r.elo)+6}" y="${y+13}" font-size="10" fill="#5b636e">${fmt(r.elo,0)} (${fmt(r.cv_rmse,5)})</text>`;
-    });
-    svg += `</svg>`;
-    eloEl.innerHTML = svg;
-
-    const dm = elo.top_duel_matrix || {};
-    const names = dm.models || [];
-    const mat = dm.win_pct || [];
-    if (!names.length || !mat.length) {
-      matEl.innerHTML = '<div class="empty-state">Top duel matrix not exported yet.</div>';
-      return;
-    }
-    const N = names.length, cell = Math.max(18, Math.floor(240 / N)), ML = 135, MT = 95;
-    let msvg = `<svg viewBox="0 0 ${ML + N * cell + 16} ${MT + N * cell + 16}">`;
-    names.forEach((nm, j) => {
-      msvg += `<text x="${ML + j * cell + cell/2}" y="${MT - 6}" font-size="9.5" text-anchor="start" fill="#1a1d21" transform="rotate(-45 ${ML + j * cell + cell/2} ${MT - 6})">${esc(nm.slice(0,18))}</text>`;
-    });
-    for (let i = 0; i < N; i++) {
-      msvg += `<text x="${ML - 6}" y="${MT + i * cell + cell*0.72}" font-size="9.5" text-anchor="end" fill="#1a1d21">${esc(names[i].slice(0,20))}</text>`;
-      for (let j = 0; j < N; j++) {
-        const val = mat[i][j];
-        const x = ML + j * cell, y = MT + i * cell;
-        let fill = "#f3f4f6";
-        if (i !== j && val != null) {
-          if (val >= 50) {
-            const a = Math.min(1, (val - 50) / 50);
-            fill = `rgba(0, 107, 164, ${(0.18 + 0.72 * a).toFixed(2)})`;
-          } else {
-            const a = Math.min(1, (50 - val) / 50);
-            fill = `rgba(255, 128, 14, ${(0.18 + 0.72 * a).toFixed(2)})`;
-          }
-        }
-        const tipStr = i === j ? esc(names[i]) : `<b>${esc(names[i])}</b> beats <b>${esc(names[j])}</b><br/>Win rate: <b>${fmt(val,1)}%</b>`;
-        msvg += `<rect x="${x}" y="${y}" width="${cell-1}" height="${cell-1}" fill="${fill}" class="pt-hover" data-tip="${esc(tipStr)}" />`;
-      }
-    }
-    msvg += `</svg>`;
-    matEl.innerHTML = msvg;
-    matEl.querySelectorAll(".pt-hover").forEach(el => {
-      el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
-      el.addEventListener("mouseleave", hideTip);
-    });
-  }
-
-  function renderEvolution() {
-    const evo = DATA.evolution || {};
-    const gens = evo.ga_generations || [];
-    const es = evo.es_tailguard || {};
-    const curveEl = document.getElementById("evo-curve-chart");
-    const gridEl = document.getElementById("map-elites-chart");
-    const esWrap = document.getElementById("es-weights-wrap");
-
-    const series = gens.length ? gens : (es.generations || []);
-    if (!series.length) {
-      curveEl.innerHTML = '<div class="empty-state">Evolutionary fitness curve updates during GA / ES / MAP-Elites optimization.</div>';
-    } else {
-      const yKey = series[0].best_cv_rmse != null ? "best_cv_rmse" : (series[0].best_rmse != null ? "best_rmse" : "best_fitness");
-      const W = 430, H = 220, PL = 58, PR = 18, PT = 18, PB = 34;
-      const vals = series.map(s => Number(s[yKey])).filter(v => !Number.isNaN(v));
-      const minY = Math.min(...vals) * 0.998, maxY = Math.max(...vals) * 1.002;
-      const sx = idx => PL + (idx / Math.max(1, series.length - 1)) * (W - PL - PR);
-      const sy = v => H - PB - ((v - minY) / Math.max(1e-6, maxY - minY)) * (H - PT - PB);
-      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
-      const path = series.map((s, i) => `${sx(i).toFixed(1)},${sy(Number(s[yKey])).toFixed(1)}`).join(" L ");
-      svg += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${H-PB}" stroke="#cbd5e1"/>`;
-      svg += `<line x1="${PL}" y1="${H-PB}" x2="${W-PR}" y2="${H-PB}" stroke="#cbd5e1"/>`;
-      svg += `<text x="${PL-6}" y="${PT+6}" text-anchor="end" font-size="10" fill="#5b636e">${maxY.toFixed(5)}</text>`;
-      svg += `<text x="${PL-6}" y="${H-PB}" text-anchor="end" font-size="10" fill="#5b636e">${minY.toFixed(5)}</text>`;
-      svg += `<path d="M ${path}" fill="none" stroke="#ff800e" stroke-width="2.4" />`;
-      svg += `<text x="${(PL+W-PR)/2}" y="${H-8}" text-anchor="middle" font-size="11" fill="#5b636e">Generation (1 .. ${series.length}) · metric: ${yKey}</text>`;
-      svg += `</svg>`;
-      curveEl.innerHTML = svg;
-    }
-
-    const me = evo.map_elites_grid || {};
-    const cells = me.cells || [];
-    if (!cells.length) {
-      gridEl.innerHTML = '<div class="empty-state">2D MAP-Elites Quality-Diversity grid populates after TPU MAP-Elites swarm runs.</div>';
-    } else {
-      const bins = me.grid_bins || 6, cs = 32, ML = 42, MT = 16;
-      const cvs = cells.map(c => c.cv_rmse).filter(v => v != null);
-      const lo = Math.min(...cvs), hi = Math.max(...cvs);
-      let svg = `<svg viewBox="0 0 ${ML + bins * cs + 30} ${MT + bins * cs + 32}">`;
-      for (const c of cells) {
-        const x = ML + c.b_tree * cs, y = MT + (bins - 1 - c.b_lin) * cs;
-        const t = c.cv_rmse != null ? 1.0 - (c.cv_rmse - lo) / Math.max(1e-6, hi - lo) : 0;
-        const fill = c.cv_rmse != null ? `rgba(0, 107, 164, ${(0.20 + 0.72 * t).toFixed(2)})` : "#f3f4f6";
-        const tipStr = `Niche [${c.b_tree},${c.b_lin}]<br/>Mode: <b>${esc(c.mode_name || c.mode)}</b><br/>CV: <b>${fmt(c.cv_rmse,5)}</b>`;
-        svg += `<rect x="${x}" y="${y}" width="${cs-2}" height="${cs-2}" rx="4" fill="${fill}" class="pt-hover" data-tip="${esc(tipStr)}" />`;
-        if (c.mode != null) {
-          svg += `<text x="${x+cs/2-1}" y="${y+cs/2+3}" text-anchor="middle" font-size="10" fill="#1a1d21" font-weight="700">M${c.mode}</text>`;
-        }
-      }
-      svg += `<text x="${ML + (bins*cs)/2}" y="${MT + bins*cs + 20}" text-anchor="middle" font-size="10.5" fill="#5b636e">Tree Weight Niche Bin</text>`;
-      svg += `</svg>`;
-      gridEl.innerHTML = svg;
-      gridEl.querySelectorAll(".pt-hover").forEach(el => {
-        el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
-        el.addEventListener("mouseleave", hideTip);
-      });
-    }
-
-    const wEntries = Object.entries(es.weights || {}).filter(([, w]) => w >= 0.005).sort((a, b) => b[1] - a[1]);
-    const rEntries = Object.entries(es.radii || {}).sort((a, b) => a[1] - b[1]);
-    if (wEntries.length) {
-      esWrap.innerHTML = `<div style="font-size:13px;font-weight:600;margin-bottom:6px;">Joint Tail-Guard ES Learned Portfolio (Nested CV: ${fmt(es.cv_rmse, 5)})</div>` +
-        `<table class="data-table"><thead><tr><th>Model</th><th>ES Weight</th><th>Soft Tail-Guard Radius (log)</th></tr></thead><tbody>` +
-        wEntries.map(([m, w]) => `<tr><td>${esc(m)}</td><td><b>${(w * 100).toFixed(2)}%</b></td><td>${es.radii && es.radii[m] != null ? fmt(es.radii[m], 3) : 'bounded'}</td></tr>`).join("") +
-        `</tbody></table>`;
-    } else {
-      esWrap.innerHTML = "";
-    }
-  }
-
-  function renderBanditAndKaggle() {
-    const b = DATA.bandit || {};
-    const fams = b.families || [];
-    const bEl = document.getElementById("bandit-chart");
-    if (!fams.length) {
-      bEl.innerHTML = '<div class="empty-state">Thompson Sampling / UCB family posteriors appear after Wave 1 Arena completion.</div>';
-    } else {
-      const W = 430, H = Math.max(200, fams.length * 26 + 34), PL = 165, PR = 55, PT = 14, PB = 24;
-      const sorted = fams.slice().sort((a, x) => (x.ucb_score || 0) - (a.ucb_score || 0));
-      const maxU = Math.max(...sorted.map(f => Math.abs(f.ucb_score || f.mean_reward || 1)), 0.001);
-      const sx = v => PL + Math.max(0, Math.min(1, v / maxU)) * (W - PL - PR);
-      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
-      sorted.forEach((f, i) => {
-        const y = PT + i * 25;
-        const val = Math.max(0, f.ucb_score != null ? f.ucb_score : (f.mean_reward || 0));
-        svg += `<text x="${PL-6}" y="${y+13}" text-anchor="end" font-size="10.5" fill="#1a1d21">${esc(f.name.slice(0,24))}</text>`;
-        svg += `<rect x="${PL}" y="${y+3}" width="${Math.max(4, sx(val)-PL)}" height="14" rx="3" fill="#006ba4" opacity="0.85"/>`;
-        svg += `<text x="${sx(val)+6}" y="${y+13}" font-size="10" fill="#5b636e">n=${f.pulls || 0} (${fmt(val,4)})</text>`;
-      });
-      svg += `</svg>`;
-      bEl.innerHTML = svg;
-    }
-
-    const subs = (DATA.kaggle_submissions || []).slice();
-    const kEl = document.getElementById("kaggle-chart");
-    const validLb = subs.filter(s => s.public_lb != null);
-    if (!validLb.length) {
-      kEl.innerHTML = '<div class="empty-state">No Kaggle submissions recorded.</div>';
-    } else {
-      const W = 430, H = 230, PL = 54, PR = 20, PT = 22, PB = 42;
-      const allY = validLb.flatMap(s => [s.public_lb, s.cv_rmse].filter(Boolean));
-      const minY = Math.min(...allY) - 0.0015, maxY = Math.max(...allY) + 0.0015;
-      const sx = idx => PL + (idx / Math.max(1, validLb.length - 1)) * (W - PL - PR);
-      const sy = v => H - PB - ((v - minY) / Math.max(1e-6, maxY - minY)) * (H - PT - PB);
-      let svg = `<svg viewBox="0 0 ${W} ${H}">`;
-      svg += `<line x1="${PL}" y1="${PT}" x2="${PL}" y2="${H-PB}" stroke="#cbd5e1"/>`;
-      svg += `<line x1="${PL}" y1="${H-PB}" x2="${W-PR}" y2="${H-PB}" stroke="#cbd5e1"/>`;
-      const lbPath = validLb.map((s, i) => `${sx(i).toFixed(1)},${sy(s.public_lb).toFixed(1)}`).join(" L ");
-      svg += `<path d="M ${lbPath}" fill="none" stroke="#ff800e" stroke-width="2.5"/>`;
-      validLb.forEach((s, i) => {
-        const cx = sx(i), cy = sy(s.public_lb);
-        svg += `<circle cx="${cx}" cy="${cy}" r="4.8" fill="#ff800e" stroke="#fff" stroke-width="1.2" class="pt-hover" data-tip="${esc(s.version + ': LB=' + fmt(s.public_lb,5) + ', CV=' + fmt(s.cv_rmse,5) + (s.rank ? ', Rank #' + s.rank : ''))}" />`;
-        svg += `<text x="${cx}" y="${H-PB+15}" text-anchor="middle" font-size="9.5" fill="#5b636e">${esc(s.version)}</text>`;
-        if (s.cv_rmse != null) {
-          svg += `<circle cx="${cx}" cy="${sy(s.cv_rmse)}" r="3.5" fill="#006ba4" opacity="0.8" />`;
-        }
-      });
-      svg += `<circle cx="${PL+12}" cy="${PT}" r="4" fill="#ff800e"/><text x="${PL+20}" y="${PT+4}" font-size="10" fill="#1a1d21">Public LB</text>`;
-      svg += `<circle cx="${PL+90}" cy="${PT}" r="3.5" fill="#006ba4"/><text x="${PL+98}" y="${PT+4}" font-size="10" fill="#1a1d21">Honest CV</text>`;
-      svg += `</svg>`;
-      kEl.innerHTML = svg;
-      kEl.querySelectorAll(".pt-hover").forEach(el => {
-        el.addEventListener("mousemove", ev => showTip(ev, el.getAttribute("data-tip")));
-        el.addEventListener("mouseleave", hideTip);
-      });
-    }
-  }
-
-  function renderArchaeology() {
-    const a = DATA.residual_archaeology || {};
-    const el = document.getElementById("arch-content");
-    const pockets = a.worst_pockets || [];
-    document.getElementById("arch-summary-label").textContent =
-      `Adversarial AUC: ${a.adv_auc != null ? fmt(a.adv_auc, 4) : 'pending'} · Top 1% MSE share: ${a.top1pct_mse_share != null ? fmt(a.top1pct_mse_share, 1) + '%' : 'pending'}`;
-    if (!pockets.length) {
-      el.innerHTML = '<div class="empty-state">Residual Archaeology pockets populate after the Arena error scan completes.</div>';
-      return;
-    }
-    el.innerHTML = `<table class="data-table"><thead><tr><th>Segment / Feature</th><th>Category Level</th><th>Count</th><th>Mean Residual</th><th>Segment RMSE</th></tr></thead><tbody>` +
-      pockets.map(p => `<tr><td>${esc(p.feature)}</td><td>${esc(p.value)}</td><td>${p.count}</td><td>${fmt(p.mean_resid, 4)}</td><td><b>${fmt(p.rmse, 5)}</b></td></tr>`).join("") +
-      `</tbody></table>`;
-  }
-
-  function renderBenchSummary() {
-    const el = document.getElementById("bench-summary-wrap");
-    if (!el) return;
-    const suites = BENCH_DATA.suite_totals || {};
-    const tiers = BENCH_DATA.tiers || {};
-    const order = ["cpu", "t4", "l4", "tpu_v5e1"].filter(k => suites[k]);
-    if (!order.length) {
-      el.innerHTML = '<div class="empty-state">Compute benchmark data not loaded. See Research Blog section for full CPU/GPU/TPU tables.</div>';
-      return;
-    }
-    const rowsHtml = order.map(k => {
-      const s = suites[k];
-      const hw = (tiers[k] && tiers[k].hardware) || {};
-      const cpuDesc = hw.gpu_name ? `${hw.gpu_name} (${hw.gpu_vram_gb}GB) + ${hw.cpu_count} vCPU` : (`${hw.cpu_count || ''} vCPU ${hw.cpu_model || ''}`);
-      return `<tr>
-        <td><b>${esc(s.tier_label)}</b><br/><span style="font-size:11px;color:#5b636e;">${esc(cpuDesc)}</span></td>
-        <td><b>${fmt(s.cu_per_hr, 2)}</b> ($${fmt(s.usd_per_hr, 3)}/h)</td>
-        <td>${fmt(s.gbdt_suite_steady_s, 1)}s</td>
-        <td><b>${fmt(s.gbdt_suite_cost_milli_cu, 2)} mCU</b></td>
-        <td>${fmt(s.jax_swarm_steady_s, 1)}s</td>
-        <td><b>${fmt(s.jax_swarm_cost_milli_cu, 2)} mCU</b></td>
-      </tr>`;
-    }).join("");
-    el.innerHTML = `<table class="data-table"><thead><tr>
-      <th>Colab Runtime Tier</th><th>Burn Rate</th>
-      <th>4x GBDT Time</th><th>4x GBDT Cost</th>
-      <th>4-Model JAX Swarm Time</th><th>4-Model JAX Cost</th>
-    </tr></thead><tbody>${rowsHtml}</tbody></table>`;
-  }
-
-  function renderModelsTable() {
-    const raw = Object.entries(DATA.models || {}).map(([name, m]) => Object.assign({ model: name }, m));
-    const filtered = raw.filter(r => {
-      const dt = devType(r.device);
-      if (devFilter === "L4" && dt !== "L4") return false;
-      if (devFilter === "TPU" && dt !== "TPU") return false;
-      if (devFilter === "CPU" && dt !== "CPU") return false;
-      if (paretoOnly && !r.is_pareto_diversity && !r.is_pareto_stability) return false;
-      if (searchQ) {
-        const hay = (r.model + " " + (r.family || "") + " " + (r.target_space || "")).toLowerCase();
-        if (!hay.includes(searchQ)) return false;
-      }
-      return true;
-    });
-    filtered.sort((a, b) => {
-      const av = a[sortCol], bv = b[sortCol];
-      if (av == null && bv == null) return 0;
-      if (av == null) return 1;
-      if (bv == null) return -1;
-      if (typeof av === "string") return sortAsc ? av.localeCompare(bv) : bv.localeCompare(av);
-      return sortAsc ? (av - bv) : (bv - av);
-    });
-    document.getElementById("models-count-label").textContent = `${filtered.length} shown of ${raw.length} models`;
-    const cols = [
-      ["model", "Model"], ["family", "Family"], ["device", "Device"], ["target_space", "Target Space"],
-      ["cv_rmse", "All1460 CV"], ["cv_norm1458", "Norm1458 CV"], ["fold_std", "Fold Std"], ["res_corr_vs_best_gbdt", "Res Corr"],
-      ["elo", "ELO"], ["win_rate_pct", "Win %"], ["ensemble_weight", "Weight"], ["runtime_s", "Time(s)"]
-    ];
-    const htmlRows = filtered.map(r => {
-      const parBadge = (r.is_pareto_diversity || r.is_pareto_stability) ? ' <span class="badge badge-pareto">Pareto</span>' : '';
-      const bc = devBadgeClass(r.device);
-      return `<tr>
-        <td><b>${esc(r.model)}</b>${parBadge}</td>
-        <td>${esc(r.family)}</td>
-        <td><span class="badge ${bc}">${esc(r.device)}</span></td>
-        <td>${esc(r.target_space || 'y_log')}</td>
-        <td><b>${fmt(r.cv_rmse, 5)}</b></td>
-        <td>${r.cv_norm1458 != null ? fmt(r.cv_norm1458, 5) : '—'}</td>
-        <td>${fmt(r.fold_std, 5)}</td>
-        <td>${fmt(r.res_corr_vs_best_gbdt, 4)}</td>
-        <td>${r.elo != null ? fmt(r.elo, 0) : '—'}</td>
-        <td>${r.win_rate_pct != null ? fmt(r.win_rate_pct, 1) + '%' : '—'}</td>
-        <td>${r.ensemble_weight != null ? (r.ensemble_weight * 100).toFixed(1) + '%' : '—'}</td>
-        <td>${r.runtime_s != null ? fmt(r.runtime_s, 1) : '—'}</td>
-      </tr>`;
-    }).join("");
-    document.getElementById("models-table-wrap").innerHTML = `<table class="data-table"><thead><tr>` +
-      cols.map(([c, lbl]) => `<th onclick="window.__swarmUI.sortBy('${c}')">${lbl}${sortCol===c?(sortAsc?' ▲':' ▼'):''}</th>`).join("") +
-      `</tr></thead><tbody>${htmlRows || '<tr><td colspan="12">No matching models.</td></tr>'}</tbody></table>`;
-  }
-
-  function renderGallery() {
-    const imgs = [
-      ["./assets/anim_kaggle_evolution.gif", "Live Kaggle Public LB & Honest CV Progression Replay"],
-      ["./assets/anim_frontier_swarm_elo.gif", "Frontier 8-Pillar ELO Arena Duel Race"],
-      ["./assets/tpu_swarm_arena.png", "Frontier 8-Pillar Swarm (L4 + TPU + CPU) & ELO Finalists"],
-      ["./assets/pareto_evolution_dashboard.png", "Pareto Frontier, 2D MAP-Elites QD & Meta Allocations"],
-      ["./assets/kaggle_live_climb.png", "Live Kaggle Public LB vs Honest CV Trajectory"],
-      ["./assets/compute_cost_benchmark.png", "CPU vs GPU (T4/L4) vs TPU v5e-1 Speed & Cost-Efficiency Benchmark"],
-      ["./assets/residual_archaeology_and_paradigms.png", "Residual Archaeology & Multi-Cycle Convergence"],
-      ["./assets/elo_arena_duels.png", "Pairwise ELO Duel Matrix & Regime Mastery"]
-    ];
-    document.getElementById("live-gallery").innerHTML = imgs.map(([src, cap]) =>
-      `<div class="gallery-item"><img src="${src}" alt="${esc(cap)}" loading="lazy" onerror="this.parentElement.style.display='none'" /><div class="gallery-cap">${esc(cap)}</div></div>`
-    ).join("");
-  }
-
-  function renderAll() {
-    if (!document.getElementById("live-kpis")) return;
-    renderKPIs();
-    renderWorkersAndEvents();
-    renderPareto();
-    renderELO();
-    renderEvolution();
-    renderBanditAndKaggle();
-    renderArchaeology();
-    renderBenchSummary();
-    renderModelsTable();
-    renderGallery();
-  }
 
   let CASMI_DATA = JSON.parse((document.getElementById("embedded-casmi26-live-data") || {textContent:"{}"}).textContent || "{}");
   const IS_TABBED = !!document.getElementById("tab-btn-blog");
@@ -1204,8 +673,8 @@
 
   function updateHeaderStatus() {
     const isCasmi = !IS_TABBED || activeTab.startsWith("casmi26");
-    const activeMeta = (isCasmi ? CASMI_DATA.meta : DATA.meta) || {};
-    const hpStatus = ((DATA.meta && DATA.meta.status) || "idle").toLowerCase();
+    const activeMeta = CASMI_DATA.meta || {};
+    const hpStatus = "idle";
     const casmiStatus = ((CASMI_DATA.meta && CASMI_DATA.meta.status) || "running").toLowerCase();
 
     const hpPill = document.getElementById("live-tab-pill");
@@ -1236,12 +705,12 @@
     const bestMrr = meta.best_cv_mrr != null ? fmt(meta.best_cv_mrr, 5) : "Pending";
     const bestB = meta.best_bench_b_mrr != null ? fmt(meta.best_bench_b_mrr, 5) : "Pending";
     const bestLb = meta.best_lb_mrr != null ? fmt(meta.best_lb_mrr, 4) : "Pending";
-    const lbSub = meta.best_lb_rank ? ("Rank #" + meta.best_lb_rank + " / " + (meta.team_count || 6935)) : "Awaiting v1 notebook";
+    const lbSub = meta.best_lb_rank ? ("Rank #" + meta.best_lb_rank + " / " + (meta.team_count || 6935)) : (meta.best_lb_mrr != null ? "v1 Public LB (v2 pending)" : "Awaiting v1 notebook");
     const nGpu = models.filter(([, m]) => casmiDevBucket(m.backend) === "GPU").length;
     const nCpu = models.length - nGpu;
 
     const cards = [
-      { label: "Best Composite MRR@25", val: bestMrr, sub: "0.25*A + 0.55*B + 0.20*C" },
+      { label: "Best Prior-Free Composite", val: bestMrr, sub: String(meta.cycle || "").includes("cycle2") ? "Bench-V2 (Full swarm: 0.90582)" : "Bench-V1 (0.25*A + 0.55*B + 0.20*C)" },
       { label: "Bench B (Zero-Spectra)", val: bestB, sub: "Pure zero-leak retrieval/rerank" },
       { label: "Best Kaggle LB", val: bestLb, sub: lbSub },
       { label: "Models Logged", val: String(models.length), sub: `${nGpu} GPU / ${nCpu} CPU` },
@@ -1439,7 +908,7 @@
       matEl.innerHTML = '<div class="empty-state">Pairwise duel win matrix awaits Cycle 1 ELO run.</div>';
       return;
     }
-    document.getElementById("casmi-elo-summary-label").textContent = `${ranks.length} contenders · ${elo.n_slices || 300} slices (${(elo.total_duels || 0).toLocaleString()} duels)`;
+    document.getElementById("casmi-elo-summary-label").textContent = `${ranks.length} contenders · ${elo.n_slices || 300} overlapping bootstrap slices (${(elo.total_duels || 0).toLocaleString()} duels; intra-benchmark consistency, not independent trials)`;
     const W = 460, H = Math.max(220, ranks.length * 26 + 34), PL = 175, PR = 75, PT = 14, PB = 20;
     const minE = Math.min(...ranks.map(r => r.ci_low || r.elo)) - 50;
     const maxE = Math.max(...ranks.map(r => r.ci_high || r.elo)) + 50;
@@ -1499,7 +968,7 @@
     const el = document.getElementById("casmi-arch-content");
     const pockets = a.worst_pockets || [];
     const summaryEl = document.getElementById("casmi-arch-summary-label");
-    if (a.summary) summaryEl.textContent = esc(a.summary);
+    if (a.summary) summaryEl.textContent = a.summary;
     if (!pockets.length) {
       el.innerHTML = '<div class="empty-state">Residual Archaeology pockets populate once Cycle 0/1 scoring completes.</div>';
       return;
@@ -1608,14 +1077,6 @@
           renderCasmiStatusBanner();
         })
     ];
-    if (document.getElementById("live-kpis")) {
-      tasks.push(
-        fetch("./live_status.json?t=" + t, { cache: "no-store" })
-          .then(r => r.ok ? r.json() : null)
-          .then(j => { if (j) { DATA = j; renderAll(); } })
-          .catch(() => {})
-      );
-    }
     await Promise.all(tasks);
     updateHeaderStatus();
   }
