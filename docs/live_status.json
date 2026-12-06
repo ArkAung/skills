@@ -1,6 +1,6 @@
 {
   "meta": {
-    "updated_at_utc": "2026-12-06T01:20:22Z",
+    "updated_at_utc": "2026-12-06T02:12:23Z",
     "cycle": "cycle7",
     "phase": "cycle7_running",
     "status": "running",
@@ -11,8 +11,8 @@
     "best_lb_rank": 387,
     "daily_submissions_used": 10,
     "daily_submissions_limit": 10,
-    "best_c7_single_all1460": 0.112387,
-    "best_c7_single_norm1458": 0.108283
+    "best_c7_single_all1460": 0.106442,
+    "best_c7_single_norm1458": 0.104939
   },
   "workers": {
     "cpu_army": {
@@ -135,52 +135,52 @@
     "c7_tpu_jax": {
       "name": "Cycle 7 Track D: TPU v5e-1 JAX",
       "device": "TPU v5e-1 (JAX)",
-      "state": "running",
-      "current_step": "10/12 completed | best Norm1458=0.10896 (Guard_TPU_SpectralARD_v2_Elast)",
-      "done": 10,
+      "state": "completed",
+      "current_step": "11/12 completed | best Norm1458=0.10896 (Guard_TPU_SpectralARD_v2_Elast)",
+      "done": 11,
       "total": 12,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T01:20:22Z",
+      "updated_at": "2026-12-06T02:12:23Z",
       "elapsed_s": 0.0,
       "last_metric": "Guard_TPU_SpectralARD_v2_Elast Norm=0.10896"
     },
     "c7_cpu_army": {
       "name": "Cycle 7 Track E: 24-vCPU GBDTs & Cauchy Splines",
       "device": "24-vCPU",
-      "state": "running",
-      "current_step": "5/25 completed | best Norm1458=0.10828 (CB_v2_Elast_5seed)",
-      "done": 5,
+      "state": "completed",
+      "current_step": "19/25 completed | best Norm1458=0.10828 (Guard_Cauchy_SplineLasso_v2)",
+      "done": 19,
       "total": 25,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T01:20:22Z",
+      "updated_at": "2026-12-06T02:12:23Z",
       "elapsed_s": 0.0,
-      "last_metric": "CB_v2_Elast_5seed Norm=0.10828"
+      "last_metric": "Guard_Cauchy_SplineLasso_v2 Norm=0.10828"
     },
     "c7_l4_llm": {
       "name": "Cycle 7 Track A: GPU L4 LLM & DeBERTa-v3",
       "device": "GPU L4",
-      "state": "running",
-      "current_step": "BGE + Qwen2.5-1.5B complete; fine-tuning 10F DeBERTa-v3-base",
-      "done": 3,
+      "state": "completed",
+      "current_step": "LLM suite complete (10 L4 models saved)",
+      "done": 4,
       "total": 4,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T01:20:22Z",
+      "updated_at": "2026-12-06T02:12:23Z",
       "elapsed_s": 0.0,
-      "last_metric": "LLM_Qwen25_PureText_Ridge Norm=0.13006"
+      "last_metric": "TabPFN_v2_Multimodal_LLM Norm=0.10494"
     },
     "c7_l4_foundation": {
       "name": "Cycle 7 Track B: GPU L4 TabPFN v2 + RealMLP + TabM-D",
       "device": "GPU L4",
-      "state": "queued",
-      "current_step": "Queued on L4 immediately after Track A DeBERTa-v3",
+      "state": "running",
+      "current_step": "Running 5x TabPFN v2 + RealMLP-TD + TabM-D",
       "done": 0,
       "total": 9,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T01:20:22Z",
+      "updated_at": "2026-12-06T02:12:23Z",
       "elapsed_s": 0.0,
       "last_metric": "9 foundation runs ready"
     },
@@ -193,7 +193,7 @@
       "total": 5,
       "started_at": "2026-12-06T01:20:22Z",
       "started_epoch": 1796520022.671654,
-      "updated_at": "2026-12-06T01:20:22Z",
+      "updated_at": "2026-12-06T02:12:23Z",
       "elapsed_s": 0.0,
       "last_metric": "4 neural paradigms ready"
     }
@@ -962,7 +962,7 @@
       "win_rate_pct": 46.09,
       "ensemble_weight": null,
       "is_pareto_diversity": false,
-      "is_pareto_stability": true
+      "is_pareto_stability": false
     },
     "Guard_TPU_PPSF_TabM_PLE": {
       "family": "TPU TabM-PLE-PLR",
@@ -1029,7 +1029,7 @@
       "elo_ci_hi": 2007.6,
       "win_rate_pct": 74.05,
       "ensemble_weight": 0.1063,
-      "is_pareto_diversity": true,
+      "is_pareto_diversity": false,
       "is_pareto_stability": true
     },
     "Guard_3x10_FC_SplineElasticNet": {
@@ -1148,7 +1148,7 @@
       "elo_ci_hi": 1984.2,
       "win_rate_pct": 72.72,
       "ensemble_weight": null,
-      "is_pareto_diversity": true,
+      "is_pareto_diversity": false,
       "is_pareto_stability": false
     },
     "Guard_3x10_PPSF_Cauchy_Lasso": {
@@ -1165,7 +1165,7 @@
       "elo_ci_hi": 1955.3,
       "win_rate_pct": 71.41,
       "ensemble_weight": null,
-      "is_pareto_diversity": true,
+      "is_pareto_diversity": false,
       "is_pareto_stability": false
     },
     "SemiSup_3x10_CatBoost_Elast": {
@@ -1393,11 +1393,11 @@
       "family": "CatBoost Oblivious",
       "device": "24-vCPU",
       "target_space": "log1p(Price)",
-      "cv_rmse": 0.114448,
-      "cv_norm1458": 0.112162,
-      "fold_std": 0.016495,
+      "cv_rmse": 0.114516,
+      "cv_norm1458": 0.112244,
+      "fold_std": 0.016467,
       "res_corr_vs_best_gbdt": 1.0,
-      "runtime_s": 0.0,
+      "runtime_s": 148.1,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1409,7 +1409,7 @@
       "cv_rmse": 0.11463,
       "cv_norm1458": 0.112298,
       "fold_std": 0.016676,
-      "res_corr_vs_best_gbdt": 0.9972,
+      "res_corr_vs_best_gbdt": 0.9968,
       "runtime_s": 0.0,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
@@ -1422,7 +1422,7 @@
       "cv_rmse": 0.118881,
       "cv_norm1458": 0.111799,
       "fold_std": 0.021162,
-      "res_corr_vs_best_gbdt": 0.9824,
+      "res_corr_vs_best_gbdt": 0.982,
       "runtime_s": 0.0,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
@@ -1432,11 +1432,11 @@
       "family": "CatBoost Oblivious",
       "device": "24-vCPU",
       "target_space": "y_elast (area-rescaled)",
-      "cv_rmse": 0.113755,
-      "cv_norm1458": 0.108283,
-      "fold_std": 0.019552,
-      "res_corr_vs_best_gbdt": 0.9345,
-      "runtime_s": 0.0,
+      "cv_rmse": 0.113539,
+      "cv_norm1458": 0.108319,
+      "fold_std": 0.019232,
+      "res_corr_vs_best_gbdt": 0.9344,
+      "runtime_s": 134.3,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1445,11 +1445,11 @@
       "family": "CatBoost Oblivious",
       "device": "24-vCPU",
       "target_space": "y_neigh_resid",
-      "cv_rmse": 0.113684,
-      "cv_norm1458": 0.112777,
-      "fold_std": 0.016643,
-      "res_corr_vs_best_gbdt": 0.9364,
-      "runtime_s": 0.0,
+      "cv_rmse": 0.114073,
+      "cv_norm1458": 0.113111,
+      "fold_std": 0.016379,
+      "res_corr_vs_best_gbdt": 0.9352,
+      "runtime_s": 73.8,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1461,8 +1461,8 @@
       "cv_rmse": 0.114341,
       "cv_norm1458": 0.11098,
       "fold_std": 0.016195,
-      "res_corr_vs_best_gbdt": 0.9117,
-      "runtime_s": 0.0,
+      "res_corr_vs_best_gbdt": 0.9103,
+      "runtime_s": 58.8,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1474,8 +1474,8 @@
       "cv_rmse": 0.112798,
       "cv_norm1458": 0.109387,
       "fold_std": 0.017507,
-      "res_corr_vs_best_gbdt": 0.9225,
-      "runtime_s": 0.0,
+      "res_corr_vs_best_gbdt": 0.9217,
+      "runtime_s": 3.3,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1487,11 +1487,11 @@
       "cv_rmse": 0.112387,
       "cv_norm1458": 0.108963,
       "fold_std": 0.016466,
-      "res_corr_vs_best_gbdt": 0.9188,
-      "runtime_s": 0.0,
+      "res_corr_vs_best_gbdt": 0.9182,
+      "runtime_s": 3.3,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
-      "is_pareto_stability": true
+      "is_pareto_stability": false
     },
     "Guard_TPU_SpectralARD_v2_Neigh": {
       "family": "TPU Spectral/DiffLOO Kernel",
@@ -1500,8 +1500,8 @@
       "cv_rmse": 0.114601,
       "cv_norm1458": 0.111826,
       "fold_std": 0.016388,
-      "res_corr_vs_best_gbdt": 0.9044,
-      "runtime_s": 0.0,
+      "res_corr_vs_best_gbdt": 0.9039,
+      "runtime_s": 3.3,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1513,8 +1513,8 @@
       "cv_rmse": 0.115889,
       "cv_norm1458": 0.112576,
       "fold_std": 0.016153,
-      "res_corr_vs_best_gbdt": 0.8897,
-      "runtime_s": 0.0,
+      "res_corr_vs_best_gbdt": 0.8875,
+      "runtime_s": 106.6,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1526,7 +1526,7 @@
       "cv_rmse": 0.187054,
       "cv_norm1458": 0.186789,
       "fold_std": 0.011976,
-      "res_corr_vs_best_gbdt": 0.5666,
+      "res_corr_vs_best_gbdt": 0.5655,
       "runtime_s": 0.0,
       "cycle": "cycle7",
       "is_pareto_diversity": true,
@@ -1539,7 +1539,7 @@
       "cv_rmse": 0.134477,
       "cv_norm1458": 0.13006,
       "fold_std": 0.019673,
-      "res_corr_vs_best_gbdt": 0.7673,
+      "res_corr_vs_best_gbdt": 0.7665,
       "runtime_s": 0.0,
       "cycle": "cycle7",
       "is_pareto_diversity": true,
@@ -1552,7 +1552,7 @@
       "cv_rmse": 0.177904,
       "cv_norm1458": 0.177561,
       "fold_std": 0.011387,
-      "res_corr_vs_best_gbdt": 0.589,
+      "res_corr_vs_best_gbdt": 0.5876,
       "runtime_s": 0.0,
       "cycle": "cycle7",
       "is_pareto_diversity": true,
@@ -1565,7 +1565,7 @@
       "cv_rmse": 0.119899,
       "cv_norm1458": 0.118111,
       "fold_std": 0.018041,
-      "res_corr_vs_best_gbdt": 0.827,
+      "res_corr_vs_best_gbdt": 0.8263,
       "runtime_s": 0.0,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
@@ -1578,7 +1578,7 @@
       "cv_rmse": 0.130775,
       "cv_norm1458": 0.114726,
       "fold_std": 0.028789,
-      "res_corr_vs_best_gbdt": 0.812,
+      "res_corr_vs_best_gbdt": 0.8105,
       "runtime_s": 0.0,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
@@ -1591,8 +1591,8 @@
       "cv_rmse": 0.128725,
       "cv_norm1458": 0.113361,
       "fold_std": 0.028537,
-      "res_corr_vs_best_gbdt": 0.8291,
-      "runtime_s": 0.0,
+      "res_corr_vs_best_gbdt": 0.8276,
+      "runtime_s": 59.4,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1604,8 +1604,8 @@
       "cv_rmse": 0.120884,
       "cv_norm1458": 0.112814,
       "fold_std": 0.021656,
-      "res_corr_vs_best_gbdt": 0.8739,
-      "runtime_s": 0.0,
+      "res_corr_vs_best_gbdt": 0.8731,
+      "runtime_s": 224.8,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1617,8 +1617,333 @@
       "cv_rmse": 0.126619,
       "cv_norm1458": 0.121304,
       "fold_std": 0.013875,
-      "res_corr_vs_best_gbdt": 0.8119,
+      "res_corr_vs_best_gbdt": 0.809,
       "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "CB_v2_NativeCTR_3seed": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.11406,
+      "cv_norm1458": 0.11088,
+      "fold_std": 0.017741,
+      "res_corr_vs_best_gbdt": 0.9631,
+      "runtime_s": 90.8,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_Cauchy_Elast_Lasso_v2": {
+      "family": "Frontier Meta / Ensemble",
+      "device": "GPU L4 + TPU v5e-1 + 24-vCPU",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.11152,
+      "cv_norm1458": 0.108168,
+      "fold_std": 0.014822,
+      "res_corr_vs_best_gbdt": 0.931,
+      "runtime_s": 14.5,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "Guard_Cauchy_Neigh_Lasso_v2": {
+      "family": "Frontier Meta / Ensemble",
+      "device": "GPU L4 + TPU v5e-1 + 24-vCPU",
+      "target_space": "y_neigh_resid",
+      "cv_rmse": 0.112139,
+      "cv_norm1458": 0.108807,
+      "fold_std": 0.014525,
+      "res_corr_vs_best_gbdt": 0.9185,
+      "runtime_s": 17.2,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_Cauchy_PPSF_Lasso_v2": {
+      "family": "Frontier Meta / Ensemble",
+      "device": "GPU L4 + TPU v5e-1 + 24-vCPU",
+      "target_space": "log(Price/EffSF)",
+      "cv_rmse": 0.111197,
+      "cv_norm1458": 0.107834,
+      "fold_std": 0.014862,
+      "res_corr_vs_best_gbdt": 0.9303,
+      "runtime_s": 16.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "Guard_Cauchy_SVR_v2": {
+      "family": "Cauchy Smooth Spline/SVR",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.117452,
+      "cv_norm1458": 0.116004,
+      "fold_std": 0.016956,
+      "res_corr_vs_best_gbdt": 0.9132,
+      "runtime_s": 8.1,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_Cauchy_SplineENet_v2": {
+      "family": "Cauchy Smooth Spline/SVR",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.111856,
+      "cv_norm1458": 0.108523,
+      "fold_std": 0.014522,
+      "res_corr_vs_best_gbdt": 0.9323,
+      "runtime_s": 18.1,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "Guard_Cauchy_SplineLasso_v2": {
+      "family": "Cauchy Smooth Spline/SVR",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.111626,
+      "cv_norm1458": 0.108278,
+      "fold_std": 0.014526,
+      "res_corr_vs_best_gbdt": 0.9319,
+      "runtime_s": 10.5,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "Guard_Cauchy_SplineRidge_v2": {
+      "family": "Cauchy Smooth Spline/SVR",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.112974,
+      "cv_norm1458": 0.109684,
+      "fold_std": 0.014325,
+      "res_corr_vs_best_gbdt": 0.9245,
+      "runtime_s": 4.9,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_Elast_Cauchy_SVR_v2": {
+      "family": "Cauchy Smooth Spline/SVR",
+      "device": "24-vCPU",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.116271,
+      "cv_norm1458": 0.113464,
+      "fold_std": 0.017469,
+      "res_corr_vs_best_gbdt": 0.9157,
+      "runtime_s": 7.5,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_FC_SplineLasso_Clean1458": {
+      "family": "Cauchy Smooth Spline/SVR",
+      "device": "24-vCPU",
+      "target_space": "Clean-1458 Tail-Guarded",
+      "cv_rmse": 0.112209,
+      "cv_norm1458": 0.108879,
+      "fold_std": 0.015352,
+      "res_corr_vs_best_gbdt": 0.9371,
+      "runtime_s": 17.9,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_Hybrid_Fwd_Huber_CB_v2": {
+      "family": "Residual Hybrid",
+      "device": "24-vCPU",
+      "target_space": "Huber / PseudoHuber log1p(Price)",
+      "cv_rmse": 0.11292,
+      "cv_norm1458": 0.110344,
+      "fold_std": 0.014289,
+      "res_corr_vs_best_gbdt": 0.9254,
+      "runtime_s": 184.2,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": true
+    },
+    "Guard_LLM_FineTuned_DeBERTaV3": {
+      "family": "Semantic LLM / Text Transformer",
+      "device": "GPU L4",
+      "target_space": "Pure English Dossier -> log1p(Price)",
+      "cv_rmse": 0.136273,
+      "cv_norm1458": 0.133522,
+      "fold_std": 0.016083,
+      "res_corr_vs_best_gbdt": 0.8214,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_TPU_NAM_PairwiseAttn_v2": {
+      "family": "TPU NAM Pairwise-Attn",
+      "device": "TPU v5e-1 (JAX)",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.119813,
+      "cv_norm1458": 0.116619,
+      "fold_std": 0.015729,
+      "res_corr_vs_best_gbdt": 0.8887,
+      "runtime_s": 63.1,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_TabPFN_v2_Clean1458": {
+      "family": "TabPFN v2 Foundation",
+      "device": "GPU L4",
+      "target_space": "Clean-1458 Tail-Guarded",
+      "cv_rmse": 0.109405,
+      "cv_norm1458": 0.105881,
+      "fold_std": 0.019046,
+      "res_corr_vs_best_gbdt": 0.9413,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "Guard_TabPFN_v2_NeighResid": {
+      "family": "TabPFN v2 Foundation",
+      "device": "GPU L4",
+      "target_space": "y_neigh_resid",
+      "cv_rmse": 0.106442,
+      "cv_norm1458": 0.105671,
+      "fold_std": 0.017997,
+      "res_corr_vs_best_gbdt": 0.9227,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": true,
+      "is_pareto_stability": true
+    },
+    "LGB_v2_Elast_5seed": {
+      "family": "LightGBM",
+      "device": "24-vCPU",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.119558,
+      "cv_norm1458": 0.112995,
+      "fold_std": 0.022834,
+      "res_corr_vs_best_gbdt": 0.9115,
+      "runtime_s": 38.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "LGB_v2_ExtraTrees_5seed": {
+      "family": "LightGBM",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.119241,
+      "cv_norm1458": 0.116149,
+      "fold_std": 0.020921,
+      "res_corr_vs_best_gbdt": 0.9504,
+      "runtime_s": 124.9,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "LLM_FineTuned_DeBERTaV3": {
+      "family": "Semantic LLM / Text Transformer",
+      "device": "GPU L4",
+      "target_space": "Pure English Dossier -> log1p(Price)",
+      "cv_rmse": 0.171008,
+      "cv_norm1458": 0.167499,
+      "fold_std": 0.016173,
+      "res_corr_vs_best_gbdt": 0.6521,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": true,
+      "is_pareto_stability": false
+    },
+    "SemiSup_v2_CatBoost_Elast": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.113326,
+      "cv_norm1458": 0.108543,
+      "fold_std": 0.019545,
+      "res_corr_vs_best_gbdt": 0.9396,
+      "runtime_s": 184.2,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "SemiSup_v2_CatBoost_OHE": {
+      "family": "CatBoost Oblivious",
+      "device": "24-vCPU",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.115781,
+      "cv_norm1458": 0.113557,
+      "fold_std": 0.016609,
+      "res_corr_vs_best_gbdt": 0.993,
+      "runtime_s": 184.2,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "TabPFN_v2_Curated85_All1460": {
+      "family": "TabPFN v2 Foundation",
+      "device": "GPU L4",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.108635,
+      "cv_norm1458": 0.105915,
+      "fold_std": 0.018698,
+      "res_corr_vs_best_gbdt": 0.9161,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "TabPFN_v2_Full111_Elast": {
+      "family": "TabPFN v2 Foundation",
+      "device": "GPU L4",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.110622,
+      "cv_norm1458": 0.10532,
+      "fold_std": 0.020902,
+      "res_corr_vs_best_gbdt": 0.9066,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "TabPFN_v2_Multimodal_LLM": {
+      "family": "TabPFN v2 Foundation",
+      "device": "GPU L4",
+      "target_space": "log1p(Price)",
+      "cv_rmse": 0.107779,
+      "cv_norm1458": 0.104939,
+      "fold_std": 0.01891,
+      "res_corr_vs_best_gbdt": 0.913,
+      "runtime_s": 0.0,
+      "cycle": "cycle7",
+      "is_pareto_diversity": true,
+      "is_pareto_stability": false
+    },
+    "XGB_v2_CenteredPH_3seed": {
+      "family": "XGBoost",
+      "device": "24-vCPU",
+      "target_space": "Huber / PseudoHuber log1p(Price)",
+      "cv_rmse": 0.120196,
+      "cv_norm1458": 0.116231,
+      "fold_std": 0.018578,
+      "res_corr_vs_best_gbdt": 0.9602,
+      "runtime_s": 54.1,
+      "cycle": "cycle7",
+      "is_pareto_diversity": false,
+      "is_pareto_stability": false
+    },
+    "XGB_v2_Elast_5seed": {
+      "family": "XGBoost",
+      "device": "24-vCPU",
+      "target_space": "y_elast (area-rescaled)",
+      "cv_rmse": 0.117181,
+      "cv_norm1458": 0.11171,
+      "fold_std": 0.021942,
+      "res_corr_vs_best_gbdt": 0.9205,
+      "runtime_s": 93.9,
       "cycle": "cycle7",
       "is_pareto_diversity": false,
       "is_pareto_stability": false
@@ -1627,28 +1952,20 @@
   "pareto_frontier": {
     "diversity_front": [
       {
-        "model": "Guard_3x10_Cauchy_SplineLasso",
-        "family": "Tail-Guarded Smooth/Kernel",
-        "device": "24-vCPU",
-        "cv_rmse": 0.109448,
-        "res_corr_vs_best_gbdt": 0.9416,
-        "elo": 1978.3
+        "model": "Guard_TabPFN_v2_NeighResid",
+        "family": "TabPFN v2 Foundation",
+        "device": "GPU L4",
+        "cv_rmse": 0.106442,
+        "res_corr_vs_best_gbdt": 0.9227,
+        "elo": null
       },
       {
-        "model": "Guard_3x10_Elast_Cauchy_Lasso",
-        "family": "Other",
-        "device": "24-vCPU",
-        "cv_rmse": 0.109846,
-        "res_corr_vs_best_gbdt": 0.929,
-        "elo": 1946.1
-      },
-      {
-        "model": "Guard_3x10_PPSF_Cauchy_Lasso",
-        "family": "Other",
-        "device": "24-vCPU",
-        "cv_rmse": 0.109951,
-        "res_corr_vs_best_gbdt": 0.9283,
-        "elo": 1915.2
+        "model": "TabPFN_v2_Multimodal_LLM",
+        "family": "TabPFN v2 Foundation",
+        "device": "GPU L4",
+        "cv_rmse": 0.107779,
+        "res_corr_vs_best_gbdt": 0.913,
+        "elo": null
       },
       {
         "model": "TPU_NODE_3x10_Swarm",
@@ -1687,7 +2004,15 @@
         "family": "Semantic LLM / Text Transformer",
         "device": "GPU L4",
         "cv_rmse": 0.134477,
-        "res_corr_vs_best_gbdt": 0.7673,
+        "res_corr_vs_best_gbdt": 0.7665,
+        "elo": null
+      },
+      {
+        "model": "LLM_FineTuned_DeBERTaV3",
+        "family": "Semantic LLM / Text Transformer",
+        "device": "GPU L4",
+        "cv_rmse": 0.171008,
+        "res_corr_vs_best_gbdt": 0.6521,
         "elo": null
       },
       {
@@ -1695,7 +2020,7 @@
         "family": "Semantic LLM / Text Transformer",
         "device": "GPU L4",
         "cv_rmse": 0.177904,
-        "res_corr_vs_best_gbdt": 0.589,
+        "res_corr_vs_best_gbdt": 0.5876,
         "elo": null
       },
       {
@@ -1703,11 +2028,19 @@
         "family": "Semantic LLM / Text Transformer",
         "device": "GPU L4",
         "cv_rmse": 0.187054,
-        "res_corr_vs_best_gbdt": 0.5666,
+        "res_corr_vs_best_gbdt": 0.5655,
         "elo": null
       }
     ],
     "stability_front": [
+      {
+        "model": "Guard_TabPFN_v2_NeighResid",
+        "family": "TabPFN v2 Foundation",
+        "device": "GPU L4",
+        "cv_rmse": 0.106442,
+        "fold_std": 0.017997,
+        "elo": null
+      },
       {
         "model": "Guard_3x10_Cauchy_SplineLasso",
         "family": "Tail-Guarded Smooth/Kernel",
@@ -1733,20 +2066,44 @@
         "elo": 1713.2
       },
       {
-        "model": "Guard_TPU_SpectralARD_v2_Elast",
-        "family": "TPU Spectral/DiffLOO Kernel",
-        "device": "TPU v5e-1 (JAX)",
-        "cv_rmse": 0.112387,
-        "fold_std": 0.016466,
+        "model": "Guard_Cauchy_PPSF_Lasso_v2",
+        "family": "Frontier Meta / Ensemble",
+        "device": "GPU L4 + TPU v5e-1 + 24-vCPU",
+        "cv_rmse": 0.111197,
+        "fold_std": 0.014862,
         "elo": null
       },
       {
-        "model": "Guard_TPU_TabM_PLE_FC",
-        "family": "TPU TabM-PLE-PLR",
-        "device": "TPU v5e-1 (JAX)",
-        "cv_rmse": 0.113832,
-        "fold_std": 0.015945,
-        "elo": 1403.3
+        "model": "Guard_Cauchy_Elast_Lasso_v2",
+        "family": "Frontier Meta / Ensemble",
+        "device": "GPU L4 + TPU v5e-1 + 24-vCPU",
+        "cv_rmse": 0.11152,
+        "fold_std": 0.014822,
+        "elo": null
+      },
+      {
+        "model": "Guard_Cauchy_SplineLasso_v2",
+        "family": "Cauchy Smooth Spline/SVR",
+        "device": "24-vCPU",
+        "cv_rmse": 0.111626,
+        "fold_std": 0.014526,
+        "elo": null
+      },
+      {
+        "model": "Guard_Cauchy_SplineENet_v2",
+        "family": "Cauchy Smooth Spline/SVR",
+        "device": "24-vCPU",
+        "cv_rmse": 0.111856,
+        "fold_std": 0.014522,
+        "elo": null
+      },
+      {
+        "model": "Guard_Hybrid_Fwd_Huber_CB_v2",
+        "family": "Residual Hybrid",
+        "device": "24-vCPU",
+        "cv_rmse": 0.11292,
+        "fold_std": 0.014289,
+        "elo": null
       },
       {
         "model": "Hybrid_Fwd_Huber_CB",
@@ -4348,18 +4705,18 @@
   },
   "kaggle_submissions": [
     {
-      "version": "v1",
+      "version": "v1 (Sub 1)",
       "file_name": "submission.csv",
       "cv_rmse": 0.10478,
       "public_lb": 0.12439,
       "rank": 1590,
       "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-05T07:04:32Z",
-      "notes": "10-fold legitimate hill-climb + Residual Hybrids + ResNet-PLR + BayesianRidge Stacker (ELO #1, 10-fold CV 0.10478)",
+      "notes": "Initial 10-fold hill-climb + ResNet-PLR + BayesianRidge Stacker (early cleaning leak lesson)",
       "ref": 59379387
     },
     {
-      "version": "v2",
+      "version": "v2 (Sub 2)",
       "file_name": "submission_v2.csv",
       "cv_rmse": 0.10699,
       "public_lb": 0.12121,
@@ -4370,7 +4727,7 @@
       "ref": 59380178
     },
     {
-      "version": "v3",
+      "version": "v3a (Sub 3)",
       "file_name": "submission_v3_all1460.csv",
       "cv_rmse": 0.11669,
       "public_lb": 0.11959,
@@ -4381,7 +4738,7 @@
       "ref": 59380452
     },
     {
-      "version": "v4",
+      "version": "v3b (Sub 4)",
       "file_name": "submission_v3_portfolio.csv",
       "cv_rmse": 0.11669,
       "public_lb": 0.11904,
@@ -4392,7 +4749,7 @@
       "ref": 59380455
     },
     {
-      "version": "v5",
+      "version": "v4 (Sub 5)",
       "file_name": "submission_v4_coevolved.csv",
       "cv_rmse": 0.11198,
       "public_lb": 0.11923,
@@ -4403,7 +4760,7 @@
       "ref": 59386143
     },
     {
-      "version": "v6",
+      "version": "v5 (Sub 6)",
       "file_name": "submission_v5_self_evolving.csv",
       "cv_rmse": 0.11086,
       "public_lb": 0.11895,
@@ -4414,7 +4771,7 @@
       "ref": 59386563
     },
     {
-      "version": "v7",
+      "version": "v6 (Sub 7)",
       "file_name": "submission_v6_cycle3.csv",
       "cv_rmse": 0.10977,
       "public_lb": 0.11884,
@@ -4425,7 +4782,7 @@
       "ref": 59386749
     },
     {
-      "version": "v7",
+      "version": "v7 (Sub 8)",
       "file_name": "submission_v7_grand_ensemble.csv",
       "cv_rmse": 0.10977,
       "public_lb": 0.11823,
@@ -4436,7 +4793,7 @@
       "ref": 59386770
     },
     {
-      "version": "v8",
+      "version": "v8 (Sub 9)",
       "file_name": "submission_v8_cycle5.csv",
       "cv_rmse": 0.10943,
       "public_lb": 0.1181,
@@ -4447,7 +4804,7 @@
       "ref": 59390840
     },
     {
-      "version": "v9",
+      "version": "v9 (Sub 10)",
       "file_name": "submission_v9_tpu_swarm.csv",
       "cv_rmse": 0.10442,
       "public_lb": 0.11798,
@@ -4764,6 +5121,12 @@
       "device": "L4+TPU+CPU",
       "message": "Cycle 7 Live Sync: 18 OOF models verified across L4+TPU+CPU (best Norm1458=0.10828 CB_v2_Elast_5seed)",
       "formatted": "[2026-12-06T01:20:22Z] [L4+TPU+CPU] Cycle 7 Live Sync: 18 OOF models verified across L4+TPU+CPU (best Norm1458=0.10828 CB_v2_Elast_5seed)"
+    },
+    {
+      "timestamp_utc": "2026-12-06T02:12:23Z",
+      "device": "L4+TPU+CPU",
+      "message": "Cycle 7 Live Sync: 43 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)",
+      "formatted": "[2026-12-06T02:12:23Z] [L4+TPU+CPU] Cycle 7 Live Sync: 43 OOF models verified across L4+TPU+CPU (best Norm1458=0.10494 TabPFN_v2_Multimodal_LLM)"
     }
   ]
 }
