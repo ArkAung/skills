@@ -137,6 +137,19 @@ mathematical axes**:
      Pareto optimization `(RMSE, Fold-Std, Tail Huber)`, and `Joint Tail-Guard
      ES` (co-evolving simplex weights and `soft_tail_guard` radii jointly).
 
+## Hardware Selection & Cost-Routing Matrix
+
+Route workloads by measured compute-unit (`CU/hr`) crossover rather than blindly pinning everything to a GPU:
+
+| Tier & Rate (`$0.10/CU`) | Best-Fit Workloads | Measured Advantage vs 8-vCPU EPYC (`0.26 CU/hr`) | Avoid Routing Here |
+| :--- | :--- | :--- | :--- |
+| **CPU High-RAM** (`AMD EPYC 7B12`, 8 vCPU, `0.26 CU/hr`) | Small/medium GBDTs (`<25k` rows: XGBoost, CatBoost, LightGBM), small-batch PyTorch (`bs<=64`), lightweight QD (`MAP-Elites` `0.39 mCU`) | `7.2x-9.9x` lower CU cost on 4x GBDT suite (`11.66` vs `84.29 mCU` T4 / `114.87 mCU` L4); faster raw wall-clock on small/medium CatBoost & `bs=64` PyTorch DCNv2 | Dense `O(N^3)` Cholesky solves (`180.94s`) and large batched neural ensembles (`TabM-16H`: `238.28s`) |
+| **GPU T4** (`Tesla T4`, 14.56 GB VRAM, `1.32 CU/hr`) | Cost-optimal vectorized JAX neural ensembles (`TabM-16H`, `NODE`), full 4-model JAX swarms, single-shot/low-fold runs where long XLA compile dominates | `28%` cheaper AND `7.1x` faster on 4-model JAX swarm (`23.74 mCU`, `64.76s` vs CPU `33.14 mCU`, `458.90s`); `1.31x` cheaper & `6.65x` faster on `TabM-16H` | `CatBoost` `<25k` rows (`129.85s`/`62.81s` CUDA build overhead is `1.7x-4.3x` slower AND `9x-22x` pricier than CPU) |
+| **GPU L4** (`22.03 GB` VRAM, `2.73 CU/hr`) | Models exceeding T4's `14.56 GB` VRAM; latency-sensitive wide `XGBoost` (`16.72s`) and `JAX NODE` (`5.80s`) | `3.76x` on wide 558-col `XGBoost`; `5.91x` on `JAX NODE`; `28.95x` on `Spectral-ARD` | Cost-sensitive JAX swarms (`41.83 mCU` trails T4 `23.74` and TPU `33.80`) and `CatBoost` `<25k` rows |
+| **TPU v5e-1** + bundled `24-vCPU EPYC 7B13` (`3.43 CU/hr`) | Amortized multi-fold / evolutionary JAX swarms, dense `O(N^3)` Cholesky (`Spectral-ARD`), concurrent host CPU GBDT+spline pipelines | `108.8x` faster & `8.24x` cheaper on `Spectral-ARD` (`1.66s`, `1.59 mCU` warm); `12.9x` faster 4-model JAX swarm (`35.48s`) at parity cost with CPU (`33.80 mCU`), plus free 24-vCPU host (`32.15s` CatBoost) | Single-shot tiny runs with heavy XLA cold compile (`+30.50s` on `Spectral-ARD`) and pure GBDT-only scripts that leave the TPU chip idle |
+
+Always saturate the bundled 24-vCPU `AMD EPYC 7B13` host alongside TPU JAX swarms (running CatBoost, XGBoost, and `scipy` splines in worker processes while XLA executes on the TPU core).
+
 ## Self-Reinforcing Execution Rules
 
 1. **Zero outer-fold leakage**: No outer-val `eval_set=(Xva, y_va)` early

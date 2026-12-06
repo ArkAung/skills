@@ -250,6 +250,41 @@ Training 14 architectures concurrently on Colab TPU v5e-1 via `jax.vmap` alongsi
 
 Cleaning the `GarageYrBlt = 2207` bug, halting outer-fold early-stopping leakage, and removing unconstrained negative meta-weights drove the first 695-rank jump (`v1` to `v2`), while target ratio/elasticity transforms, `tanh` tail bounds, conformal semi-supervised distillation, `3x10` TPU oblivious forests, and regime-gated meta-evolution earned the subsequent 508 places to `#387`.
 
+## Compute benchmarking: CPU vs GPU vs TPU cost analysis
+
+Running tree ensembles, neural backbones, and dense kernel solves across Colab tiers raises a practical budget question: when does an accelerator save money or wall-clock time over a plain CPU VM? To answer that cleanly, I built a single shared benchmark bundle (`bench_data.npz`, matching our 1,460-row x 558-feature 10-fold Ames pipeline plus a 20,640-row x 24-feature 5-fold California Housing slice and a `1,460 x 16` OOF matrix) and timed all 10 core ML workloads back to back across four isolated Colab runtimes with zero noisy neighbors:
+
+- **CPU High-RAM**: 8-vCPU `AMD EPYC 7B12`, 50.99 GB RAM, measured at `0.26 CU/hr` (`2.6 cents/hr` at `$0.10/CU`).
+- **GPU T4**: NVIDIA `Tesla T4` (14.56 GB VRAM) + 2 Xeon vCPUs (12.67 GB RAM), measured at `1.32 CU/hr` (`13.2 cents/hr`, `5.1x` CPU rate).
+- **GPU L4**: NVIDIA `L4` (22.03 GB VRAM) + 12 Xeon vCPUs (52.96 GB RAM), measured at `2.73 CU/hr` (`27.3 cents/hr`, `10.5x` CPU rate).
+- **TPU v5e-1**: 1 TPU v5e chip + bundled 24-vCPU `AMD EPYC 7B13` host (47.05 GB RAM), measured at `3.43 CU/hr` (`34.3 cents/hr`, `13.2x` CPU rate).
+
+An `A100` provisioning request returned Colab backend `HTTP 503` (capacity unavailable) during the benchmark window, so the numbers below cover the four verified tiers. Each workload records steady-state wall-clock seconds (`steady_s`, excluding first-call XLA compilation where applicable), speedup over 8-vCPU EPYC, and compute cost per run in milli-CU (`mCU`, where `1 mCU = 0.001 CU = 0.01 cents`):
+
+| Workload | CPU `0.26 CU/hr` | GPU T4 `1.32 CU/hr` | GPU L4 `2.73 CU/hr` | TPU v5e-1 `3.43 CU/hr` | Cost Winner | Speed Winner |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `XGBoost Small` (`1.46k x 558`, 10F) | `62.84s` (`4.54 mCU`) | `27.26s` (`2.31x`, `9.99 mCU`) | `16.72s` (`3.76x`, `12.68 mCU`) | `39.32s` (`1.60x`, `37.46 mCU`) | CPU (`4.54 mCU`) | GPU L4 (`16.72s`) |
+| `CatBoost Small` (`1.46k x 558`, 10F) | `74.14s` (`5.35 mCU`) | `129.85s` (`0.57x`, `47.61 mCU`) | `84.84s` (`0.87x`, `64.33 mCU`) | `32.15s` (`2.31x`, `30.63 mCU`) | CPU (`5.35 mCU`) | TPU host (`32.15s`) |
+| `XGBoost Medium` (`20.6k x 24`, 5F) | `9.93s` (`0.72 mCU`) | `9.97s` (`1.00x`, `3.66 mCU`) | `7.98s` (`1.24x`, `6.05 mCU`) | `5.90s` (`1.68x`, `5.62 mCU`) | CPU (`0.72 mCU`) | TPU host (`5.90s`) |
+| `CatBoost Medium` (`20.6k x 24`, 5F) | `14.57s` (`1.05 mCU`) | `62.81s` (`0.23x`, `23.03 mCU`) | `41.93s` (`0.35x`, `31.80 mCU`) | `9.57s` (`1.52x`, `9.11 mCU`) | CPU (`1.05 mCU`) | TPU host (`9.57s`) |
+| `PyTorch DCNv2 Small` (`1.46k x 558`, `bs=64`) | `51.41s` (`3.71 mCU`) | `63.77s` (`0.81x`, `23.38 mCU`) | `65.50s` (`0.79x`, `49.67 mCU`) | `n/a` (CPU torch only) | CPU (`3.71 mCU`) | CPU (`51.41s`) |
+| `PyTorch DCNv2 Med` (`20.6k x 24`, `bs=256`) | `75.03s` (`5.42 mCU`) | `58.01s` (`1.29x`, `21.27 mCU`) | `59.00s` (`1.27x`, `44.74 mCU`) | `n/a` (CPU torch only) | CPU (`5.42 mCU`) | GPU T4 (`58.01s`) |
+| `JAX NODE Forest` (128 trees, 10F) | `34.23s` (`2.47 mCU`) | `9.38s` (`3.65x`, `3.44 mCU`) | `5.80s` (`5.91x`, `4.40 mCU`) | `7.04s` (`4.86x`, `6.71 mCU`) | CPU (`2.47 mCU`) | GPU L4 (`5.80s`) |
+| `JAX TabM-16H SWA` (`1.46k x 558`, 10F) | `238.28s` (`17.21 mCU`) | `35.82s` (`6.65x`, `13.14 mCU`) | `38.84s` (`6.13x`, `29.45 mCU`) | `22.98s` (`10.37x`, `21.89 mCU`) | GPU T4 (`13.14 mCU`) | TPU v5e-1 (`22.98s`) |
+| `JAX Spectral-ARD` (`1314x1314` Chol, 10F) | `180.94s` (`13.07 mCU`) | `13.14s` (`13.77x`, `4.82 mCU`) | `6.25s` (`28.95x`, `4.74 mCU`) | `1.66s` (`108.76x`, `1.59 mCU`) | TPU v5e-1 (`1.59 mCU`) | TPU v5e-1 (`1.66s`) |
+| `JAX MAP-Elites QD` (50g x 128pop, 10F) | `5.45s` (`0.39 mCU`) | `6.41s` (`0.85x`, `2.35 mCU`) | `4.28s` (`1.27x`, `3.24 mCU`) | `3.80s` (`1.44x`, `3.62 mCU`) | CPU (`0.39 mCU`) | TPU v5e-1 (`3.80s`) |
+
+Note on methodology: CPU `JAX Spectral-ARD` timed 2 warm folds (`18.09s/fold` plus `2.05s` XLA compile) and scaled linearly to 10 folds (`180.94s`), while T4, L4, and TPU v5e-1 executed all 10 folds end to end (`CV = 0.128414` to `0.128416`). `Torch/XLA` was skipped on TPU v5e-1 because JAX owns the Swarm neural stack there.
+
+![CPU vs GPU vs TPU v5e-1 speed and compute cost benchmark](./assets/compute_cost_benchmark.png)
+
+Four clear routing crossovers emerge from the suite totals:
+
+1. **Small and medium GBDTs under 25k rows and small-batch PyTorch belong on CPU**: The 8-vCPU EPYC instance wins cost per run on every GBDT task (`11.66 mCU` total across all 4 GBDT workloads over `161.49s`), while T4 (`84.29 mCU`, `229.89s`) and L4 (`114.87 mCU`, `151.47s`) spend `7.2x` to `9.9x` more CU. On `CatBoost`, CUDA tree-building overhead makes T4 (`129.85s` small, `62.81s` medium) and L4 (`84.84s`, `41.93s`) slower than plain CPU (`74.14s`, `14.57s`). Even `PyTorch DCNv2` with `batch_size=64` on 1,460 rows ran faster on CPU (`51.41s`) than on T4 (`63.77s`) or L4 (`65.50s`), only flipping to an accelerator advantage once batch size grew to `256` on 20,640 rows (`58.01s` T4 vs `75.03s` CPU).
+2. **GPU T4 is the cheapest runtime for vectorized JAX neural sweeps**: On `JAX TabM-16H SWA`, T4 cuts runtime `6.65x` (`35.82s` vs `238.28s`) and beats CPU on dollar cost (`13.14 mCU` vs `17.21 mCU`, `1.31x` cheaper). Across the full 4-model JAX swarm suite (`NODE + TabM-16H + Spectral-ARD + MAP-Elites`), T4 finishes in `64.76s` steady (`76.83s` cold) for `23.74 mCU` (`0.24 cents`), beating CPU (`458.90s`, `33.14 mCU`) on both speed (`7.1x` faster) and price (`28%` cheaper).
+3. **TPU v5e-1 dominates dense Cholesky linear algebra and bundled-host throughput**: On `1,314 x 1,314` `JAX Spectral-ARD` Cholesky solves, TPU v5e-1 finishes 10 warm folds in `1.66s` (`108.76x` faster than CPU and `8.24x` cheaper at `1.59 mCU` vs CPU `13.07 mCU`, L4 `4.74 mCU`, and T4 `4.82 mCU`). First-call XLA compilation adds `30.50s` (`32.16s` cold), so TPU pays off once amortized across multi-fold CV or evolutionary sweeps. Across the 4-model JAX swarm, TPU v5e-1 is the fastest runtime (`35.48s` steady, `12.9x` faster than CPU) at nearly identical cost (`33.80 mCU` vs CPU `33.14 mCU`). Better still, its bundled 24-vCPU `AMD EPYC 7B13` host runs CatBoost (`32.15s` small, `9.57s` medium) and XGBoost Medium (`5.90s`) concurrently at zero extra CU burn while JAX drives the TPU chip.
+4. **GPU L4 is a speed-and-VRAM bridge when cost is secondary**: L4 posts the fastest wall-clock times on `XGBoost Small` (`16.72s`, `3.76x` vs CPU) and `JAX NODE` (`5.80s`, `5.91x`) while offering `22.03 GB` VRAM above T4's `14.56 GB`. At `2.73 CU/hr`, though, its 4-model JAX swarm cost (`41.83 mCU`) trails both T4 (`23.74 mCU`) and TPU v5e-1 (`33.80 mCU`).
+
 ## Lessons across Ames and Kaggle
 
 Four patterns showed up across both the 2,930-home Ames split and Kaggle's blind test file:
