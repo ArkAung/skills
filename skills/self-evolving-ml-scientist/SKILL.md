@@ -109,6 +109,10 @@ mathematical axes**:
      - *Native-CTR Oblivious Tree View*: `CatBoost` on native categoricals with
        `max_ctr_complexity=2` to unlock ordered pair interactions on CPU without
        4-way CTR slowdown.
+     - *Foundation, LLM Semantic & Graph/Retrieval Views (`L4 22 GB`)*: `TabPFN v2`
+       zero-shot prior inference, LLM housing dossiers (`Qwen2.5-3B + BGE-large`,
+       `DeBERTa-v3`), and tabular relational architectures (`GATv2` comparable-sales
+       graph, `RealTabR` retrieval-augmented kNN, `Switch-MoE`, grouped `FT-Transformer`).
      - *Conformal Uncertainty-Weighted Semi-Supervised Distillation*: train a
        teacher committee (`CatBoost + FoldClean Ridge + FoldClean ElasticNet`)
        purely inside each training fold, keep confident unlabeled test rows
@@ -117,63 +121,79 @@ mathematical axes**:
 3. **Axis 3: Loss, Robustness & Bagging Geometry**
    - Squared (`L2`), **Centered Huber / PseudoHuber** (`y - y_mean`,
      `base_score=0.0`), **Tukey Trimean Quantile Regression** (`0.25*Q25 +
-     0.50*Q50 + 0.25*Q75` for heavy-tailed asymmetric residuals), and **Repeated
-     Multi-Seed Stratified K-Fold Bagging** (`3x10-fold = 30 folds`) across
-     CPU (`Guard_3x10_Cauchy_SplineLasso`, `SemiSup_3x10_CatBoost`) and TPU
-     (`TPU_NODE_3x10_Swarm`, `TPU_TabM_32H_3x10`) to crush split variance.
+     0.50*Q50 + 0.25*Q75` for heavy-tailed asymmetric residuals), and **Single-Split
+     Locked 10-Fold Evaluation (`folds_10`)** paired with in-fold multi-seed
+     bagging to crush variance without masking split instability under `3x10`
+     averaging.
    - **Soft Leverage Downweighting** (`sample_weight`, e.g., Cauchy-IRLS) for
      linear/kernel models vs. **Unfiltered All-Rows Training** for bounded tree
      models so the ensemble captures both clean slopes and extreme regimes.
-4. **Axis 4: Bidirectional Cross-Paradigm Hybrids & Evolutionary Meta-Swarms**
+4. **Axis 4: Bidirectional Cross-Modal Hybrids & Pillar-Hierarchical Meta-Swarms**
    - **Forward Residual Hybrid (`Linear/Kernel -> Tree`)**: inner-OOF Huber or
      ElasticNet draws the global hyperplane; shallow CatBoost/LightGBM boosts
      local nonlinear residuals.
    - **Reverse Residual Smoother (`Tree -> Linear/Kernel`)**: inner-OOF
      CatBoost/XGBoost captures sharp regime splits and anomalies; Ridge/SVR
      smooths out tree-staircase residuals.
-   - **Multi-Objective & QD Meta-Evolution**: Marginal forward pruning into an
-     orthogonal elite pool followed by nested-CV `GA Regime-Gated Dual`,
-     `2D MAP-Elites QD` (entropy vs. tree-smooth balance niches), `NSGA-II`
-     Pareto optimization `(RMSE, Fold-Std, Tail Huber)`, and `Joint Tail-Guard
-     ES` (co-evolving simplex weights and `soft_tail_guard` radii jointly).
+   - **Stage-2 Cross-Modal Hybrids (strictly inner-5-fold OOF)**: stack inner-fold
+     Stage-1 predictions across disparate paradigms (`TabPFN v2 -> CatBoost`,
+     `Smooth Spline -> TabPFN v2`, `CatBoost -> TabPFN v2`) with zero outer-fold
+     leakage.
+   - **Multi-Objective, QD & Pillar-Hierarchical Meta-Evolution**: Strictly
+     inner-fold forward pruning into an orthogonal elite pool followed by
+     nested-CV `GA Regime-Gated Dual`, `2D MAP-Elites QD` (entropy vs. tree-smooth
+     balance niches), `NSGA-II` Pareto optimization `(RMSE, Fold-Std, Tail Huber)`,
+     `Joint Tail-Guard ES`, **Decorrelated Gibbs Dirichlet BMA**, and
+     **Pillar-Hierarchical BMA** across orthogonal model pillars (`Linear/Kernel`,
+     `GBDT/TPU-Neural`, `Foundation/LLM`, `Graph/Retrieval/MoE`, `Cross-Modal Hybrids`).
 
 ## Hardware Selection & Cost-Routing Matrix
 
 Route workloads by measured compute-unit (`CU/hr`) crossover rather than blindly pinning everything to a GPU:
 
-| Tier & Rate (`$0.10/CU`) | Best-Fit Workloads | Measured Advantage vs 8-vCPU EPYC (`0.26 CU/hr`) | Avoid Routing Here |
+| Tier & Rate (`$0.10/CU`) | Best-Fit Workloads | Measured Cost & Speed vs 8-vCPU EPYC (`0.26 CU/hr`) | Avoid Routing Here |
 | :--- | :--- | :--- | :--- |
-| **CPU High-RAM** (`AMD EPYC 7B12`, 8 vCPU, `0.26 CU/hr`) | Small/medium GBDTs (`<25k` rows: XGBoost, CatBoost, LightGBM), small-batch PyTorch (`bs<=64`), lightweight QD (`MAP-Elites` `0.39 mCU`) | `7.2x-9.9x` lower CU cost on 4x GBDT suite (`11.66` vs `84.29 mCU` T4 / `114.87 mCU` L4); faster raw wall-clock on small/medium CatBoost & `bs=64` PyTorch DCNv2 | Dense `O(N^3)` Cholesky solves (`180.94s`) and large batched neural ensembles (`TabM-16H`: `238.28s`) |
-| **GPU T4** (`Tesla T4`, 14.56 GB VRAM, `1.32 CU/hr`) | Cost-optimal vectorized JAX neural ensembles (`TabM-16H`, `NODE`), full 4-model JAX swarms, single-shot/low-fold runs where long XLA compile dominates | `28%` cheaper AND `7.1x` faster on 4-model JAX swarm (`23.74 mCU`, `64.76s` vs CPU `33.14 mCU`, `458.90s`); `1.31x` cheaper & `6.65x` faster on `TabM-16H` | `CatBoost` `<25k` rows (`129.85s`/`62.81s` CUDA build overhead is `1.7x-4.3x` slower AND `9x-22x` pricier than CPU) |
-| **GPU L4** (`22.03 GB` VRAM, `2.73 CU/hr`) | Models exceeding T4's `14.56 GB` VRAM; latency-sensitive wide `XGBoost` (`16.72s`) and `JAX NODE` (`5.80s`) | `3.76x` on wide 558-col `XGBoost`; `5.91x` on `JAX NODE`; `28.95x` on `Spectral-ARD` | Cost-sensitive JAX swarms (`41.83 mCU` trails T4 `23.74` and TPU `33.80`) and `CatBoost` `<25k` rows |
-| **TPU v5e-1** + bundled `24-vCPU EPYC 7B13` (`3.43 CU/hr`) | Amortized multi-fold / evolutionary JAX swarms, dense `O(N^3)` Cholesky (`Spectral-ARD`), concurrent host CPU GBDT+spline pipelines | `108.8x` faster & `8.24x` cheaper on `Spectral-ARD` (`1.66s`, `1.59 mCU` warm); `12.9x` faster 4-model JAX swarm (`35.48s`) at parity cost with CPU (`33.80 mCU`), plus free 24-vCPU host (`32.15s` CatBoost) | Single-shot tiny runs with heavy XLA cold compile (`+30.50s` on `Spectral-ARD`) and pure GBDT-only scripts that leave the TPU chip idle |
+| **CPU High-RAM** (`AMD EPYC 7B12`, 8 vCPU, `0.26 CU/hr`) | Small/medium GBDTs (`<25k` rows: XGBoost, CatBoost, LightGBM), small-batch PyTorch (`bs<=64`), lightweight QD (`MAP-Elites` `0.39 mCU`) | `4x GBDT`: `161.49s` (`11.66 mCU`, `7.2x-9.9x` cheaper than T4/L4); `4-Model JAX Swarm`: `458.90s` (`33.14 mCU`); `Spectral-ARD`: `180.94s` | Dense `O(N^3)` Cholesky solves (`180.94s`) and large batched neural ensembles (`TabM-16H`: `238.28s`) |
+| **GPU T4** (`Tesla T4`, 14.56 GB VRAM, `1.32 CU/hr`) | Cost-optimal vectorized JAX neural ensembles (`TabM-16H`, `NODE`), full 4-model JAX swarms, single-shot/low-fold runs | `4-Model JAX Swarm`: `64.76s` (`23.74 mCU` — `28%` cheaper & `7.1x` faster vs CPU); `4x GBDT`: `229.89s` (`84.29 mCU`) | `CatBoost` `<25k` rows (`129.85s`/`62.81s` CUDA build overhead is `1.7x-4.3x` slower & `9x-22x` pricier than CPU) |
+| **GPU L4** (`22.03 GB` VRAM, `2.73 CU/hr`) | `22 GB` VRAM workloads: `TabPFN v2`, LLM dossiers (`Qwen2.5-3B + BGE-large`, `DeBERTa-v3`), `GATv2`/`RealTabR`/`Switch-MoE`/`FT-Transformer`, Stage-2 Cross-Modal Hybrids, latency-sensitive wide `XGBoost` (`16.72s`) | `4-Model JAX Swarm`: `55.16s` (`41.83 mCU`); `4x GBDT`: `151.47s` (`114.87 mCU`); `3.76x` on wide 558-col `XGBoost`; `5.91x` on `JAX NODE`; `28.95x` on `Spectral-ARD` | Cost-sensitive JAX swarms (`41.83 mCU` trails T4 `23.74` and TPU `33.80`) and `CatBoost` `<25k` rows |
+| **TPU v5e-1** + bundled `24-vCPU EPYC 7B13` (`3.43 CU/hr`) | Amortized multi-fold / evolutionary JAX swarms, dense `O(N^3)` Cholesky (`Spectral-ARD`), concurrent host CPU GBDT+spline pipelines | `Spectral-ARD`: `1.66s` warm (`1.59 mCU`, `108.8x` faster & `8.2x` cheaper vs CPU `180.94s`); `4-Model JAX Swarm`: `35.48s` (`33.80 mCU`, `12.9x` faster vs CPU); concurrent `24-vCPU` host runs CatBoost/Splines at zero extra CU burn | Single-shot tiny runs with heavy XLA cold compile (`+30.50s` on `Spectral-ARD`) and pure GBDT-only scripts that leave the TPU chip idle |
 
 Always saturate the bundled 24-vCPU `AMD EPYC 7B13` host alongside TPU JAX swarms (running CatBoost, XGBoost, and `scipy` splines in worker processes while XLA executes on the TPU core).
 
 ## Self-Reinforcing Execution Rules
 
-1. **Zero outer-fold leakage**: No outer-val `eval_set=(Xva, y_va)` early
-   stopping for Level-2 stacker inputs; no external data that leaks competition
-   test answers; strict inner-OOF nesting for every target encoder, DAE, semi-
-   supervised teacher, and Stage-1 hybrid. Fixed-shape padding (`d_max`,
-   `n_tr_max`) + sample weight masking avoids multi-shape XLA recompilations.
-2. **Decoupled Tail-Guarding & Cross-Axis Synthesis Over Monolithic Blends**:
+1. **Zero outer-fold leakage & `folds_10` lock**: Lock one canonical `folds_10`
+   split across all compute backends and stages; never average `3x10` repeats
+   to mask split variance during model selection, and ban synthetic partial-sale
+   flags (such as `IsPartialBig`) that memorize training anomalies. Enforce
+   strictly inner-fold target encoding, DAE, semi-supervised teachers,
+   forward model pruning, `soft_tail_guard` radius tuning, and Stage-1
+   cross-modal OOF inputs. Fixed-shape padding (`d_max`, `n_tr_max`) + sample
+   weight masking avoids multi-shape XLA recompilations.
+2. **Dual `All1460` / `Norm1458` telemetry**: Track both all-rows CV
+   (`All1460`, capturing full regime + tail behavior) and normal-body CV
+   (`Norm1458`, isolating the 1,458 non-outlier body) on every model and ensemble
+   so neither tail chasing nor body drift hides behind a single aggregate score.
+3. **Decoupled Tail-Guarding & Pillar Balance Over Single-Hybrid Concentration**:
    Wrap unbounded clean-slope or elasticity linear, kernel, and neural models
    individually with `tune_soft_tail_guard_oof()` anchored to seed-bagged
-   oblivious trees, or jointly optimize their weights + `tanh` radii via
-   `run_joint_tailguard_es_nested_cv()`. Keep majority-fold nested-CV gates on
-   post-hoc calibration (`nested_cv_calibrate`,
-   `nested_cv_piecewise_tail_calibrate`).
-3. **Pre-submission Calibration Gate**: Run `oof_diagnostics.py` before every
-   holdout test or competition submission. Reject any candidate showing
-   variance inflation (`std(test_pred) > std(y_train)`), clipping pileups, or
-   uncontrolled tail extrapolation unless tail-guarded or bridged with bounded
-   tree paradigms.
-4. **Budget Live Submissions Scientifically**: Only submit when a new paradigm
-   delivers a verified honest All-Rows Nested-CV improvement AND passes
-   calibration diagnostics. Record every CV-vs-LB delta in `MetaExperienceMemory`
-   and promote verified lessons back into `SKILL.md` and helper scripts.
-5. **Async GitHub Issue Triage & Live Swarm Monitor Loop**: While TPU and CPU
-   swarms execute concurrently, record live metrics atomically with
+   oblivious trees, or jointly optimize weights + `tanh` radii via
+   `run_joint_tailguard_es_nested_cv()`. Preserve multi-pillar mass rather than
+   over-weighting a single cross-modal hybrid (`48.1%` cross-modal weight in
+   `C8_PillarHierBMA_a20` regressed LB `+32 bps` vs balanced `Meta_Dirichlet_BMA`
+   and `C8_TriPillar_All1460_Apex`).
+4. **Pre-submission Variance-Ratio & Calibration Gate**: Run `oof_diagnostics.py`
+   before every holdout test or competition submission. Reject or re-balance any
+   candidate with **`std_ratio > 1.005`** (`std(test_pred) / std(y_train)`, which
+   flagged `Hybrid_TabPFN_to_CB` at `1.0165`), clipping pileups, or uncontrolled
+   tail extrapolation unless tail-guarded and bridged with bounded tree
+   paradigms.
+5. **Budget Live Submissions Scientifically**: Only submit when a new paradigm
+   delivers a verified honest `All1460` / `Norm1458` CV improvement AND passes
+   `std_ratio <= 1.005` calibration diagnostics. Record every CV-vs-LB delta in
+   `MetaExperienceMemory` and promote verified lessons back into `SKILL.md` and
+   helper scripts.
+6. **Async GitHub Issue Triage & Live Swarm Monitor Loop**: While L4, TPU, and
+   CPU swarms execute concurrently, record live metrics atomically with
    `LiveSwarmTracker`, rebuild interactive Pareto/ELO/QD views into `docs/`, and
    push milestones cleanly to GitHub Pages.

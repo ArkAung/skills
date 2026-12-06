@@ -1,19 +1,19 @@
 # How do you know whether your machine-learning model is actually getting better?
 
-On small tabular datasets, validation scores are easy to push down on paper. Run enough feature ideas, tune hyperparameters long enough, or reshuffle cross-validation folds, and the local metric drops. When that same pipeline meets unseen houses or a live competition test set, those apparent gains often vanish.
+On small tabular datasets, validation scores are easy to drive down on paper. Run enough feature ideas, tune hyperparameters long enough, or reshuffle cross-validation folds, and the local metric keeps falling. When that same pipeline meets unseen houses or a live competition test set, those apparent gains often disappear.
 
-This report tracks that gap on two benchmarks: the 2,930-home Ames Housing dataset ([De Cock, 2011](https://doi.org/10.1080/10691898.2011.11889627)) and the [Kaggle House Prices competition](https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques). With 2,344 training homes in the local split and 1,460 official rows on Kaggle, one mispriced property or an uncleaned year typo shifts aggregate RMSLE more than changing gradient-boosting libraries.
+Over eight iterative cycles across two benchmarks, I built an automated experimental loop to find out what actually survives blind evaluation. One benchmark is the 2,930-home Ames Housing dataset ([De Cock, 2011](https://doi.org/10.1080/10691898.2011.11889627)), where I held out 586 homes completely untouched. The other is Kaggle's live [House Prices competition](https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques), which gives 1,460 official training rows and grades blind predictions on 1,459 houses in `test.csv`.
 
-The goal was to run an iterative loop across decision trees, linear splines, kernel machines, Fourier neural networks, and adaptive ensembles without fooling the validation metric. Every bug or overfit fixed along the way became part of the reusable scripts in [`ArkAung/skills`](https://github.com/ArkAung/skills).
+Building a genetic ensemble breeder, running hundreds of Bradley-Terry pairwise duels, and orchestrating an eight-pillar swarm across a 24-vCPU host, a Google TPU v5e-1, and an NVIDIA L4 GPU just to price 1,459 midwestern homes is deliberate overkill. I wanted to stress-test whether automated tabular research can outthink manual fiddling, expose where mean metrics hide catastrophic errors, and force every bug out into the open on a live public leaderboard. The loop eventually took Kaggle error down from 0.12439 (Rank #1,590) to **0.11320 (Rank #193 of 4,629 teams, Top 4.2%)**, though the biggest single jump along the way came from catching my own leakage rather than inventing a fancier neural layer.
 
-## Locking down validation before running experiments
+## Before trusting any score, lock the split
 
-The quickest way to fake progress on 2,344 rows is to change how you measure. Re-splitting cross-validation folds between runs can shift 5-fold RMSLE by `0.0005`, which is larger than many real modeling gains. Allowing scalers, target encoders, or early stopping to inspect validation folds creates the same illusion while hurting unseen accuracy.
+On 2,344 or 1,460 rows, changing the measurement tool can swing error faster than improving the model. Re-splitting cross-validation folds between experiments moves 5-fold RMSLE by roughly 0.0005, which dwarfs genuine feature gains. Worse still, letting scalers, target encoders, or gradient-boosting early stopping peek at outer validation folds paints a flatter residual curve that vanishes the second test data arrives.
 
-Before training Iteration 0 on the 2,930-home Ames Housing table, I put two constraints in place:
+Before writing Iteration 0 on the 2,930-home Ames Housing table, I put two safeguards in place:
 
-1. A locked 20% holdout set of 586 stratified homes, untouched by feature selection, scaling, ensemble optimization, and model ranking until the end of the Ames study.
-2. One frozen 5-fold stratified split saved to `cv_folds.npy` using [`cv_and_ledger.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/cv_and_ledger.py), paired with an automated `KEEP` / `REVERT` gate (`min_delta = 1e-5`, `strong_delta = 4e-4` in the arena runner; `5e-4` default in the library):
+1. A locked 20% holdout vault of 586 stratified homes, sealed off from feature selection, scaling, blending weights, and ranking decisions until the Ames study closed.
+2. One immutable 5-fold stratified split written to `cv_folds.npy` via [`cv_and_ledger.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/cv_and_ledger.py), guarded by an automated `KEEP` / `REVERT` acceptance gate (`min_delta = 1e-5` when at least 3 of 5 folds improve, or `strong_delta = 4e-4` in the arena runner with tight fold-variance control):
 
 ```python
 min_delta, strong_delta = 1e-5, 4e-4
@@ -22,45 +22,51 @@ strong_low_var = is_better(overall, self.best_score, strong_delta) and (cv_std <
 decision = "KEEP" if (is_first or consistent or strong_low_var) else "REVERT"
 ```
 
-Requiring at least 3 of 5 folds to improve prevents two unusual sales inside one fold from carrying a noisier feature set. When I tested PCA coordinates combined with Isolation Forest anomaly scores, mean 5-fold RMSLE dipped slightly, yet only 2 of 5 folds improved and fold standard deviation rose by `+0.0020`. The gate logged `REVERT` and removed those features automatically.
+Requiring at least 3 of 5 folds to beat the prior best stops a noisy feature trick that happens to flatten two outlier sales in one fold. When I added PCA components alongside Isolation Forest anomaly scores, aggregate CV dipped slightly, yet only 2 folds improved while cross-fold standard deviation jumped by +0.0020. The gate logged `REVERT` and discarded the features cleanly.
 
 ![Animation of 27 hill-climbing iterations showing KEEP breakthroughs vs REVERT dead-ends](./assets/anim_hill_climb.gif)
 
-Across 27 logged hypotheses in `hill_climb_log.csv`, 19 failed the gate. Feature ratios that nudged the overall mean down without cross-fold stability were dropped, leaving only changes from target scaling, domain size totals, model diversity, and regularized blending.
+Watch the step-function envelope flatten across the 27 logged runs in `hill_climb_log.csv`. Long runs of gray `X` markers track 19 hypotheses rejected for fold instability, broken up by steep drops when target alignment, five core appraisal totals, oblivious CatBoost trees, and Huber stacking cleared the 3-of-5 fold bar.
 
-## What an average RMSLE hides on individual homes
+Once the measurement rule was fixed, the natural first check was inspecting what the surviving baseline actually predicted on individual homes.
 
-Iteration 0 fit default LightGBM directly on raw dollar `SalePrice` and scored `0.12077` 5-fold CV RMSLE (`$23,633` out-of-fold dollar RMSE). Inspecting the largest 5% of out-of-fold errors showed how uneven that average was across price tiers.
+## Why a single RMSLE number hides terrible house predictions
 
-Three properties illustrate how errors behaved from Iteration 0 through the later ensemble models:
+Iteration 0 fit default LightGBM on raw dollar `SalePrice` and logged a 5-fold CV RMSLE of 0.1208 ($23,633 OOF dollar RMSE). At the summary level that looked respectable. Auditing the worst 5% of row errors immediately showed why an aggregate RMSLE hides broken economics at both ends of the market.
 
-| Ames house | Physical specs and actual `SalePrice` | Iter 0 raw LightGBM | CatBoost (single) | Huber stacker | GA Regime-Gated Dual |
+Three homes in the Ames training set became my reality checks from baseline trees all the way through genetic evolution:
+
+| Ames property | Physical profile and actual price | Iter 0 raw LightGBM | Single CatBoost | Huber stacker | GA Regime-Gated Dual |
 | :--- | :--- | :---: | :---: | :---: | :---: |
-| Row 584 (`BrkSide`) | 334 sq ft, zero basement, `OverallQual=1`, built 1946, no AC: $39,300 | $56,546 (+$17,246) | $44,644 | $47,399 | $40,345 (+$1,045) |
-| Row 1413 (`OldTown`) | 2,358 sq ft, `OverallQual=8`, built 1872, no AC, no garage: $122,000 | $204,726 (+$82,726) | $148,597 | $140,076 | $140,491 |
-| Row 1112 (`Somerst`) | 2,640 sq ft + 2,036 sq ft basement, `OverallQual=9`, 2006 `Partial`: $405,749 | $478,160 (+$72,411) | $446,277 | $431,874 | $429,759 (+$24,010) |
+| Row 584 (`BrkSide`) | 334 sq ft cottage, no basement, `OverallQual=1`, built 1946, no AC ($39,300) | $56,546 (+$17,246) | $44,644 | $47,399 | $40,345 (+$1,045) |
+| Row 1413 (`OldTown`) | 2,358 sq ft, `OverallQual=8`, built 1872, no AC, no garage ($122,000) | $204,726 (+$82,726) | $148,597 | $140,076 | $140,491 (+$18,491) |
+| Row 1112 (`Somerst`) | 2,640 sq ft + 2,036 sq ft basement, `OverallQual=9`, 2006 `Partial` ($405,749) | $478,160 (+$72,411) | $446,277 | $431,874 | $429,759 (+$24,010) |
 
-On Row 584, a 334-square-foot cottage that sold for `$39,300`, raw LightGBM predicted `$56,546`. Under squared dollar loss, a `$17,246` miss barely moves gradient updates relative to a `$70,000` miss on a mansion, even though `$17,246` on a `$39,300` cottage is a 44% relative error (`+0.364` log error). Switching the training target to `log1p(SalePrice)` in Iteration 1 matched tree splits directly to percentage error and cut fold-to-fold standard deviation nearly in half across 4 of 5 folds.
+On Row 584, a tiny 334-square-foot cottage that sold for $39,300, raw LightGBM missed by +$17,246. Squared dollar loss treats a $17,246 error on a starter cottage as trivial next to a $70,000 miss on a luxury home, even though +$17,246 is a 44% relative miss (+0.364 log error) under Kaggle's RMSLE metric. Training directly on `log1p(SalePrice)` in Iteration 1 aligned tree splits with percentage accuracy and cut fold-to-fold standard deviation nearly in half across 4 of 5 folds.
 
-Row 1112 (`$405,749`, `Partial` new build) showed the opposite issue: trees underestimated or overshot steep size and quality slopes near sparse upper-tail observations (`+$72,411` raw error). Pruning 25 noisy property ratios back to five appraisal totals (`TotalSF`, `TotalBath`, `HouseAge`, `RemodAge`, and `TotalPorchSF`) reduced variance across 4 of 5 folds, and blending brought the error down by two-thirds.
+Row 1112 ($405,749, `Partial` new build) revealed a second tree blind spot: step-function splits overshoot when tall square footage intersects steep quality multipliers in sparse upper-tail neighborhoods (+$72,411 raw miss). Collapsing 25 noisy property ratios down to five domain sums (`TotalSF`, `TotalBath`, `HouseAge`, `RemodAge`, and `TotalPorchSF`) lowered error variance across 4 folds, and downstream ensembling pulled Row 1112 down to +$24,010.
 
-Row 1413 (`2,358` sq ft, `OverallQual = 8`, built 1872 in `OldTown`, `$122,000`) resisted every model family. Even the best ensembles stayed above `$140,000` (`$140,491` for the GA blend, `$415` above the Huber stacker at `$140,076`). Standard tabular columns omit structural condition details for an 1872 house with no central air conditioning, no garage, and 205 square feet of low-quality basement finish.
+Row 1413 ($122,000, built in 1872 in `OldTown` with `OverallQual = 8`, no central air, and no garage) refused to budge for any algorithm. Even the best genetic blend stayed at $140,491 ($415 worse than the Huber stacker at $140,076), leaving every model roughly $18,000 high. Structured tabular columns record an `OverallQual` of 8 and generous square footage, yet miss interior deterioration, layout quirks, or deferred maintenance on an 1872 frame house without air conditioning.
 
-## How five model families behave on the same split
+Seeing trees miss continuously priced diagonals on Row 1112 and small-home relative scaling on Row 584 raised the next question: how much error comes from every model sharing the same tree inductive bias?
 
-Different model architectures impose distinct functional forms between property attributes and log price:
+## Why five model families beat one faster tree
 
-- Gradient-boosted and oblivious trees (LightGBM, XGBoost, HistGBDT, ExtraTrees, and symmetric oblivious trees in CatBoost; [Prokhorenkova et al., 2018](https://arxiv.org/abs/1706.09516)) partition features into rectangular regions. They capture sharp category interactions well, but approximate continuous size-to-price diagonals with flat steps and cap out at extreme training leaf values.
-- Regularized linear models (Ridge, Lasso, ElasticNet, and Huber regression fit on fold-safe Yeo-Johnson + `RobustScaler` features) learn smooth global slopes across square footage and quality, though they miss local neighborhood pockets without manual interaction terms.
-- Kernel machines (RBF Support Vector Regression and degree-2 polynomial KernelRidge) weight smooth pairwise distances across homes without axis cuts.
-- Periodic neural networks (a 2-block PyTorch Tabular ResNet with Fourier/Periodic numerical embeddings from [Gorishniy et al., 2022](https://arxiv.org/abs/2203.05556), implemented in [`tabular_resnet_plr.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/tabular_resnet_plr.py)) pass continuous variables through learned sine and cosine frequencies before residual linear layers.
-- Two-stage residual hybrids fit Huber or ElasticNet regression on inner 4-fold out-of-fold predictions inside each training fold, then fit CatBoost or LightGBM on the linear residuals.
+Axis-aligned decision trees carve square footage and quality into flat rectangular plateaus. Linear models extend global size-to-price slopes smoothly across extreme square footages, while kernel methods weight local property proximity and Fourier neural networks capture smooth periodic price interactions across numerical bins.
 
-Running 17 contenders on a 2-vCPU runtime uncovered two implementation traps before ensembling even began.
+To pit contrasting biases against each other on the exact same frozen 5-fold split, I trained 16 models across five architecture families:
 
-### Two CPU training failures fixed early
+- **Boosted and oblivious trees** (LightGBM, tuned XGBoost, HistGBDT, ExtraTrees, and symmetric oblivious trees in CatBoost via [Prokhorenkova et al., 2018](https://arxiv.org/abs/1706.09516)).
+- **Regularized linear models** (Ridge, Lasso, ElasticNet, and Huber regression on fold-safe Yeo-Johnson + `RobustScaler` features).
+- **Kernel machines** (RBF Support Vector Regression and degree-2 polynomial KernelRidge).
+- **Periodic deep networks** (a PyTorch Tabular ResNet with learned Fourier numerical embeddings from [Gorishniy et al., 2022](https://arxiv.org/abs/2203.05556) in [`tabular_resnet_plr.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/tabular_resnet_plr.py)).
+- **Residual hybrids** (Huber or ElasticNet linear models generating inner 4-fold predictions so CatBoost or LightGBM fit strictly on linear residuals inside each training fold).
 
-First, uncentered targets collapsed LightGBM DART and XGBoost PseudoHuber. A naive LightGBM DART run scored `12.03` CV RMSLE (near predicting zero error on raw `log1p(SalePrice)`) because dropping trees during boosting decays predictions back toward zero faster than new trees rebuild a `12.0` intercept. Later on Kaggle, the same effect sent uncentered XGBoost with `objective="reg:pseudohubererror"` (`huber_slope=0.15`) to `75,128` RMSLE because small initial Hessians far from `12.0` blew up Newton leaf steps. Subtracting the training fold mean `y_mu` (and setting `xgboost_dart_mode=True` or `base_score=0.0`) fixed convergence immediately:
+### Two CPU failures fixed before blending
+
+Before running convex optimization over those 16 contenders on a 2-vCPU machine, two bugs nearly distorted the pool.
+
+First, uncentered targets blew up boosted tree variants that decay or step relative to zero. A naive LightGBM DART run collapsed to 12.03 CV RMSLE (virtually predicting zero on a `log1p(SalePrice)` scale centered near 12.0) because stochastic tree dropout shrinks predictions toward zero faster than remaining trees rebuild the baseline price offset. Later on Kaggle, uncentered XGBoost with `objective="reg:pseudohubererror"` diverged even more dramatically: raw log-space predictions exploded to roughly 75,128 because small initial Hessians near 0 produced massive Newton leaf steps. Subtracting the training-fold mean `y_mu` before fitting (paired with `xgboost_dart_mode=True` or `base_score=0.0`) eliminated both failures cleanly:
 
 ```python
 y_mu = float(y_log[tr_idx].mean())
@@ -71,7 +77,7 @@ model.fit(X_tr, y_log[tr_idx] - y_mu)
 oof_pred[va_idx] = model.predict(X_va) + y_mu
 ```
 
-Second, passing 43 raw string categoricals into CatBoost with default settings triggered online 4-way CTR hashing (`max_ctr_complexity=4`), taking nearly four minutes for a single 2-seed fit on 2 vCPUs. Moving CatBoost onto the fold-safe Yeo-Johnson plus one-hot matrix cut runtime by over 10x and produced the best standalone score (`0.11297`). For native string combinations on later runs, setting `one_hot_max_size=12` and `max_ctr_complexity=2` kept 10-fold CPU training near 72 seconds:
+Second, feeding 43 raw string categorical columns into CatBoost with default settings triggered online 4-way categorical target-statistics hashing (`max_ctr_complexity=4`), burning nearly four minutes per 2-seed run on 2 vCPUs. Moving CatBoost onto the precomputed fold-safe Yeo-Johnson plus one-hot matrix cut runtime by over 10x and yielded my best standalone single model at 0.1130 CV RMSLE (0.11297 exact). When using native string combinations in later Kaggle cycles, capping `one_hot_max_size=12` and `max_ctr_complexity=2` kept 10-fold CPU training near 72 seconds:
 
 ```python
 CatBoostRegressor(
@@ -80,13 +86,13 @@ CatBoostRegressor(
 )
 ```
 
-### Why weaker standalone models earn real ensemble weight
+### Why weaker standalone models carried top ensemble weight
 
-CatBoost (`0.11297`) led single models on the locked 5-fold split. When [`ensemble_climb.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/ensemble_climb.py) solved for non-negative SLSQP convex weights, several slower or weaker contenders received nonzero allocations while stronger trees dropped to zero:
+With all 16 models trained on clean fold splits, [`ensemble_climb.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/ensemble_climb.py) solved non-negative SLSQP weights across the contenders. The table below summarizes the 11 active and benchmark contenders from that 5-fold pool (five redundant linear/bagged runs received 0.0% weight and are omitted):
 
-| Model family and contender | 5-fold CV RMSLE | OOF RMSE (USD) | SLSQP convex blend weight |
+| Architecture and model | 5-fold CV RMSLE | OOF RMSE (USD) | SLSQP convex blend weight |
 | :--- | :---: | :---: | :---: |
-| Baseline LightGBM (raw target) | 0.12077 | $23,633 | 0.0% |
+| Baseline LightGBM (raw dollar target) | 0.12077 | $23,633 | 0.0% |
 | CatBoost (Oblivious 2-seed, best single) | 0.11297 | $23,631 | 21.7% |
 | LightGBM (ExtraTrees randomized splits) | 0.11354 | $23,186 | 17.6% |
 | LightGBM (Tuned 3-seed) | 0.11462 | $22,359 | 18.5% |
@@ -98,26 +104,32 @@ CatBoost (`0.11297`) led single models on the locked 5-fold split. When [`ensemb
 | PyTorch ResNet-PLR (Fourier embeddings) | 0.11994 | $24,635 | 6.3% |
 | SVR (RBF kernel) | 0.12259 | $25,822 | 9.7% |
 
-Seven remaining models received 0.0% SLSQP weight: Ridge, Lasso, ElasticNet, polynomial KernelRidge, HistGBDT, lossguide XGBoost, and ExtraTrees bagging.
+Notice two surprises in those numbers. Weak solo performers like RBF SVR (0.12259) and PyTorch ResNet-PLR (0.11994) took 9.7% and 6.3% of the blend, while XGBoost (0.11536) got zero. Residual correlation explains why: tuned LightGBM and LightGBM ExtraTrees share `r = 0.952` residual correlation and overlap heavily with XGBoost (`r > 0.90`), leaving little orthogonal error to cancel, whereas SVR (`r = 0.831`) and ResNet-PLR (`r = 0.850`) smooth axis-aligned staircase errors around extreme sizes.
+
+Even more striking, SLSQP assigned its largest single allocation (**26.3%**) to the `Huber + CatBoost` residual hybrid despite its standalone RMSLE of 0.11648. Because it sits along Huber's global linear hyperplane (`r = 0.9999` with linear Huber) plus bounded tree adjustments on local categorical residuals, it behaves orthogonally to pure GBDTs (`r = 0.83` to `0.88`), anchoring size slopes without double-counting tree leaf bias. Switching the stacker objective from squared loss to an outlier-resistant Huber loss (`delta = 0.10`) pushed 5-fold CV down to **0.1106** (`0.11062`) and shaved Row 1112's predicted price from $446,277 to $431,874.
 
 ![OOF residual diversity heatmap and multi-family optimal convex blend weights](./assets/hill_climb_ensemble.png)
 
-Tuned LightGBM and LightGBM ExtraTrees share `r = 0.952` residual correlation, so XGBoost (`r > 0.90` with both) added little independent signal. `SVR (RBF kernel)` at `0.12259` (`r = 0.831` vs LightGBM) and `PyTorch ResNet-PLR` at `0.11994` (`r = 0.850`) earned `9.7%` and `6.3%` weight because smooth kernel and Fourier boundaries corrected axis-aligned tree overshoots.
+Panel A visualizes those residual correlation blocks directly: the tight dark-blue GBDT cluster in the upper left explains why XGBoost and HistGBDT add near-zero incremental diversity, while Panel B confirms how SLSQP distributes 42.3% of total mass outside pure trees onto Huber+CatBoost, SVR, and ResNet-PLR.
 
-SLSQP placed its largest weight (`26.3%`) on the `Huber + CatBoost` residual hybrid (`0.11648`), which sits at `r = 0.9999` with Huber's hyperplane while keeping `r = 0.83` to `0.88` correlation against pure trees. Switching meta-optimization from squared loss to an outlier-resistant Huber stacker cut 5-fold CV from `0.11183` down to `0.11062` and dropped Row 1112's predicted price from `$446,277` to `$431,874`.
+Static convex weights still impose one fundamental constraint: they force the same blend on Row 584's $39,300 cottage and Row 1112's $405,749 custom build. That observation prompted a direct follow-up question.
 
-## Conditional ensembles across price brackets
+## What if the best ensemble depends on the house itself?
 
-A static blend forces identical weights across a `$39,300` cottage (Row 584) and a `$405,749` custom home (Row 1112). To search non-differentiable combination rules where weights depend on the property being predicted, I wrote a Genetic Algorithm breeder in [`genetic_breed.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/genetic_breed.py) spanning six combination formulas:
+A linear slope prevents a modest cottage from overshooting above its sparse neighborhood floor, while flexible tree and Fourier interactions shine when grading custom two-story finishes and large basements. Rather than assuming one static recipe fits every price bracket, I built a genetic algorithm breeder in [`genetic_breed.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/genetic_breed.py) to explore non-differentiable combination rules across six discrete modes:
 
-1. Arithmetic convex linear weighting.
-2. Generalized power-mean blending with an evolved exponent `p`.
-3. USD-log transform interpolation between dollar space (`expm1`) and log space (`log1p`).
-4. Trimmed consensus discarding outlier base predictions per row before averaging.
-5. Regime-gated dual-genome blending with a smooth sigmoid threshold over predicted price level.
-6. Uncertainty-gated blending shifting weight between tree and linear sub-genomes when tree variance spikes.
+1. **Arithmetic convex average**: standard weighted sum across models.
+2. **Generalized power mean**: raising predictions to an evolved exponent `p` before averaging.
+3. **USD-log interpolation**: convex mixing between dollar space (`expm1`) and log space (`log1p`).
+4. **Trimmed consensus**: discarding the farthest outlier prediction per row before averaging.
+5. **Regime-gated dual genome**: learning a smooth sigmoid gate over predicted price level that transitions continuously between an economy sub-genome and a luxury sub-genome.
+6. **Uncertainty-gated blend**: shifting weight toward smooth linear models whenever inter-tree prediction variance spikes.
 
-I tested evolution in two passes: an open 40-generation run across all six rules (`allowed_modes=[0, 1, 2, 3, 4, 5]`, Huber loss `delta = 0.12`) on full OOF, followed by strict nested 5-fold CV (`32` generations, `pop_size = 50` per outer training fold) for both the unconstrained search and single-rule species (`allowed_modes=[4]`, `[5]`, and `[2]`):
+I evaluated the evolutionary search in two stages so nested cross-validation would stay honest. First, an unconstrained 40-generation discovery pass (`allowed_modes=[0, 1, 2, 3, 4, 5]`, Huber loss `delta = 0.12`) across full out-of-fold predictions revealed which rule family dominated cleanly:
+
+![Animation of Genetic Algorithm population fitness and paradigm natural selection across 40 generations](./assets/anim_genetic_evolution.gif)
+
+Wait for generations 10 through 25 in the animation above as `Trimmed Consensus` and `Regime-Gated Dual` pull away from static convex blending. When I then enforced strict nested 5-fold cross-validation (`32` generations, `pop_size = 50` inside each training fold only), allowing all six rules simultaneously overfit to `0.1110`, whereas locking evolution to the single Regime-Gated Dual species (`allowed_modes=[4]`) generalized out-of-fold to **0.1102** (`0.11023` CV RMSLE) and won 4 of 5 folds cleanly:
 
 ```python
 for f in range(5):
@@ -129,17 +141,13 @@ for f in range(5):
   nested_oof[va] = eval_genome(best_genome, P_oof[va], tree_idx, lin_idx, cons_oof[va])
 ```
 
-![Animation of Genetic Algorithm population fitness and paradigm natural selection across 40 generations](./assets/anim_genetic_evolution.gif)
+Inspecting the evolved genomes across all five folds reveals why Regime-Gated Dual worked. On every fold, the learned sigmoid transition converged between `log1p = 11.53` and `11.63` (around **$105,200**). Below $105,200, the economy sub-genome allocated roughly 63% combined weight to linear models and linear-residual hybrids (19.0% ElasticNet+LightGBM, 18.9% Huber+CatBoost, 9.9% ElasticNet, 9.1% Lasso, 6.1% Huber linear, plus 11.6% LightGBM ExtraTrees), cutting Row 584's cottage error from +$17,246 (baseline) and +$8,099 (Huber stacker) down to **+$1,045** ($40,345). Above $105,200, the luxury sub-genome shifted onto oblivious trees, neural networks, and kernels (21.8% CatBoost, 21.7% Huber+CatBoost, 11.2% PyTorch ResNet-PLR, 9.4% LightGBM, 7.9% LightGBM ExtraTrees, and 7.6% RBF SVR), pulling Row 1112 down to $429,759 (+$24,010).
 
-On full OOF, `Trimmed Consensus` captured all 10 elite slots after trailing `Uncertainty-Gated` early on. Inside nested 5-fold CV, however, evolving all six rules simultaneously overfit to `0.1110`, whereas constraining evolution to `Regime-Gated Dual` (`allowed_modes=[4]`) generalized out-of-fold at `0.11023` CV RMSLE and beat every static blend on 4 of 5 folds.
+## How do you compare models beyond one average score?
 
-Across all five independently trained folds, the evolved cutoff settled tightly between `log1p = 11.53` and `11.63` (near `$105,200`). Below `$105,200`, the economy sub-genome gave roughly `63%` weight to linear models and linear hybrids (`19.0%` ElasticNet+LightGBM hybrid, `18.9%` Huber+CatBoost hybrid, `9.9%` ElasticNet, `9.1%` Lasso, `6.1%` Huber linear, plus `11.6%` LightGBM ExtraTrees), cutting Row 584 error from `+$17,246` (baseline) and `+$8,099` (Huber stacker) to `+$1,045` (`$40,345`). Above `$105,200`, weights moved to nonlinear trees, Fourier networks, and kernels (`21.8%` CatBoost, `21.7%` Huber+CatBoost hybrid, `11.2%` PyTorch ResNet-PLR, `9.4%` tuned LightGBM, `7.9%` LightGBM ExtraTrees, and `7.6%` SVR), pulling Row 1112 down to `$429,759` (`+$24,010`).
+Dropping 5-fold CV from 0.11062 (Huber stacker) to 0.11023 (GA Regime-Gated Dual) is a 0.00039 RMSLE gain across 2,344 rows, which is small enough that two extreme sales could flip the winner. To measure whether one contender reliably beats another across sub-populations, [`elo_arena.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/elo_arena.py) adapts Bradley-Terry ELO estimation from [LMSYS Chatbot Arena (Chiang et al., 2024)](https://arxiv.org/abs/2403.04132): we sample 300 random 50% slices across all 30 clean models and ensembles, score every `30 * 29 / 2 * 300 = 130,500` pairwise RMSLE duel, and compute order-invariant MLE ratings with 80 bootstrap resamples.
 
-## Slice-by-slice comparison in the ELO arena
-
-A `0.0004` RMSLE difference (`0.11023` vs `0.11062` for the Huber stacker) across 2,344 rows can hinge on two unusual sales. To check consistency across subsets, [`elo_arena.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/elo_arena.py) adapts Bradley-Terry ELO scoring from [LMSYS Chatbot Arena (Chiang et al., 2024)](https://arxiv.org/abs/2403.04132): we draw 300 random 50% out-of-fold subsamples across all 30 clean models and ensembles, score all `130,500` pairwise duels (`30 * 29 / 2 * 300`) by exact RMSLE, and estimate order-invariant ratings with 80-bootstrap 95% confidence intervals (vectorizing exact gradients inside `scipy.optimize` drops runtime under one second).
-
-Because 300 random 50% subsamples of 2,344 rows overlap by about half their data, these duels measure slice consistency instead of 300 independent holdout experiments, which stretches ELO spreads (`2,375` vs `2,190` for `0.0004` RMSLE) and narrows bootstrap CIs relative to disjoint splits.
+One statistical caveat matters here: drawing 300 50%-subsamples from the same 2,344 out-of-fold rows produces overlapping, correlated matches rather than 300 independent datasets. Paired subsampling therefore measures **dominance consistency across dataset slices**, not independent-sample significance, and stretches ELO separation (2,375 vs 2,190 for a 0.0004 RMSLE delta) while narrowing bootstrap confidence intervals.
 
 | Arena rank | Contender | Family | ELO rating (95% CI) | Overall win rate | 5-fold CV RMSLE |
 | :---: | :--- | :--- | :---: | :---: | :---: |
@@ -153,56 +161,53 @@ Because 300 random 50% subsamples of 2,344 rows overlap by about half their data
 
 ![Bar-chart race animation of models climbing and falling in the ELO Model Duel Arena](./assets/anim_elo_arena.gif)
 
-`GA: Regime-Gated Dual` wins `95.7%` of all matches, beating the Huber stacker in `77%` of slices, Rank 2 (`Apex Genetic Super-Ensemble`) in `86%` of slices, and [Caruana greedy](https://www.cs.cornell.edu/~caruana/ctp/ct.papers/caruana.icml04.icdm06long.pdf)/SLSQP convex blends in `97%`.
+Watch `GA: Regime-Gated Dual` climb into the orange #1 bar over 300 slice duels, holding a 95.7% win rate overall: 77% head-to-head against the Huber stacker, 86% against Rank 2 (`Apex Genetic Super-Ensemble`), and 97% against [Caruana greedy](https://www.cs.cornell.edu/~caruana/ctp/ct.papers/caruana.icml04.icdm06long.pdf)/SLSQP blends. Breaking those slices down by price tier in [`elo_arena_leaderboard.png`](https://github.com/ArkAung/skills/blob/main/docs/assets/elo_arena_leaderboard.png) and [`elo_arena_duels.png`](https://github.com/ArkAung/skills/blob/main/docs/assets/elo_arena_duels.png) originally confirmed that the dual-genome advantage held inside economy, mid-market, and luxury subsets separately.
 
-![Head-to-head pairwise model duel win matrix and price-regime mastery chart](./assets/elo_arena_duels.png)
+## Does the edge survive an untouched 586-home holdout?
 
-Across price thirds, the regime-gated blend beats Rank 2 inside the economy, mid-market, and luxury segments separately.
+When I finally opened the 20% holdout vault (586 homes never seen during feature selection, scaling, or GA evolution), every model's RMSLE jumped by roughly +0.018 compared with 5-fold CV because the stratified split placed two severe non-market records inside the holdout: a $12,789 distress sale and a 5,642-square-foot `Partial` sale that closed for $160,000.
 
-## Results on the locked 586-home holdout
+The relative hierarchy still held across both all 586 holdout sales and the 584 normal-market homes:
 
-Opening the untouched 20% vault once at the end of the Ames study shifted every model's RMSLE up by about `+0.018` over 5-fold CV because the initial stratified split placed two severe non-market records inside the holdout: a `$12,789` distress sale and a `5,642`-square-foot partial sale that closed at `$160,000`.
-
-The ranking held across both overall holdout and normal-market subsets:
-
-| Untouched holdout slice | Baseline LightGBM | CatBoost (single) | GA Regime-Gated Dual |
+| Untouched holdout slice | Baseline LightGBM | Single CatBoost | GA Regime-Gated Dual |
 | :--- | :---: | :---: | :---: |
 | All 586 holdout homes (RMSLE) | 0.13621 | 0.12912 | 0.12819 |
 | All 586 holdout homes (RMSE USD) | $24,479 | $22,937 | $23,700 |
-| 584 normal sales (excluding 2 extreme sales) | 0.11303 | 0.10457 | 0.10333 |
+| 584 normal sales (excluding 2 outliers) | 0.11303 | 0.10457 | 0.10333 |
 
-`GA: Regime-Gated Dual` lowered unseen MAE from `$13,677` to `$12,352`, hit a `$7,445` median error (`R² = 0.9060`), and scored `0.10333` RMSLE on the 584 normal market homes. Notice that single CatBoost achieved lower raw dollar RMSE (`$22,937` vs `$23,700`) while losing on RMSLE (`0.12912` vs `0.12819`), because optimizing log error trades slightly larger dollar errors on sparse high-priced outliers for tighter percentage accuracy on smaller homes.
+Notice an instructive tension in that table: on raw dollar RMSE across all 586 holdout homes, single CatBoost beat the GA champion ($22,937 vs $23,700) even while losing on RMSLE (0.12912 vs 0.12819). Optimizing log-space RMSLE intentionally trades slightly larger dollar variance on rare upper-tail mansions for tighter percentage calibration on smaller houses. On normal market sales, GA Regime-Gated Dual pushed RMSLE down to **0.10333**, lowered unseen MAE from $13,677 to $12,352, and reached a $7,445 median error (`R² = 0.9060`).
 
 ![Untouched test fit, error compression across every price decile D1 to D10, and dollar error distribution](./assets/hill_climb_diagnostics.png)
 
-Predictions track the `y = x` diagonal closely up to `$500,000`, cutting baseline error spikes across both bottom decile `D1` and top decile `D10`.
+Predictions hug the diagonal closely up through $500,000 while shrinking the extreme error tails across deciles D1 and D10 relative to Baseline LightGBM. With local Ames validated, the next test was blind competition data I could neither inspect with targets nor clean offline with hindsight.
 
-## Live Kaggle House Prices competition iterations
+## What breaks when real competition data pushes back?
 
-Kaggle's live [House Prices competition](https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques) gives `1,460` official rows in `train.csv` and scores blind predictions on `1,459` rows in `test.csv`. About 88 entries on the public leaderboard below `0.105` (down to `0.0000`) copy answers from public Ames releases instead of predicting from features, putting legitimate Top 10% near `0.1195` and Top 5% near `0.1165`.
+Kaggle's [House Prices competition](https://www.kaggle.com/competitions/house-prices-advanced-regression-techniques) evaluates blind predictions on `1,459` unseen rows in `test.csv` trained only on `1,460` official rows in `train.csv`. Roughly 88 entries on the public leaderboard below `0.105` (down to `0.0000`) memorize leaked ground-truth Ames tables rather than modeling features, placing legitimate Top 10% near `0.11946` and Top 5% near `0.11648`.
 
-Submission 1 (`v1`) followed common Kaggle advice by removing the two `GrLivArea > 4000` partial-sale outliers from `train.csv` (`1,458` rows) and stacking 16 base models with `BayesianRidge`. It scored `0.10478` on local 10-fold CV and crashed to `0.12439` on Kaggle (Rank `#1,590`). Inspecting `test.csv` feature distributions through [`oof_diagnostics.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/oof_diagnostics.py) caught four compounding bugs:
+Submission 1 (`v1`) followed common starter folklore by dropping the two `GrLivArea > 4000` partial-sale outliers under $300k (`Id 524` at $184,750 and `Id 1299` at $160,000) to leave `1,458` clean rows, then stacking 16 base models with `BayesianRidge`. It posted a seductive **0.10478** local CV and crashed to **0.12439** on Kaggle (Rank `#1,590`). Auditing `test.csv` feature distributions via [`oof_diagnostics.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/oof_diagnostics.py) exposed four simultaneous bugs:
 
-1. Imputing missing `GarageYrBlt` values with `0.0`, paired with a `GarageYrBlt = 2207` typo in `test.csv`, threw 78 test rows onto the `±8.0` Yeo-Johnson clipping ceiling.
-2. `OneHotEncoder(min_frequency=3)` dropped rare commercial zoning levels (`MSZoning = C (all)`, 15 test rows), while global mode imputation broke zoning-specific `MSSubClass` and `"Typ"` `Functional` defaults.
-3. Passing `(X_va, y_va)` into base-model early stopping across 146-row folds made Level-1 OOF predictions optimistic compared with `test.csv`.
-4. Fitting unconstrained `BayesianRidge` on collinear (`r > 0.98`) leaky predictions assigned negative weights and pushed `std(test_pred)` above `std(y_train)`.
+1. **Unbounded garage-year clipping**: Zero-imputing missing garages alongside a typo in `test.csv` (`GarageYrBlt = 2207`) threw 78 test rows against the `+8.0` Yeo-Johnson clipping ceiling.
+2. **Frequency-dropped rare categories**: `OneHotEncoder(min_frequency=3)` collapsed rare commercial zoning (`MSZoning = C (all)`, 15 test rows), while global mode imputation corrupted zoning-specific `MSSubClass` and `Functional` defaults.
+3. **Outer-fold early-stopping leakage**: Passing validation folds `(X_va, y_va)` into early stopping across 146-row folds yielded overly optimistic base-model OOF predictions feeding into the `BayesianRidge` stacker.
+4. **Negative collinear stacker weights**: Fitting unconstrained `BayesianRidge` over strongly correlated (`r > 0.98`) predictions placed negative weights on some models, inflating `std(test_pred)` past `std(y_train)`.
 
-Fixing all four bugs on the `1,458`-row split in `v2` (domain NA rules, `boxcox1p(0.15)` with `IQR > 1e-6` guards, zero outer-fold early stopping, and non-negative convex GA) moved CV from leaky `0.10478` to an honest `0.10699` while dropping public LB error from `0.12439` to `0.12121` (`+695` ranks to `#895`).
+Fixing all four errors on the `1,458`-row clean split (domain-specific NA rules, `boxcox1p(0.15)` protected by `IQR > 1e-6`, zero outer-fold early stopping, and non-negative convex GA blending) pushed honest CV up from leaky 0.10478 to **0.10699**, yet cut public LB error from `0.12439` down to **0.12121** (`+695` ranks to `#895` in `v2`).
 
-### Out-of-range test extrapolation on `Id = 2550`
+### Extrapolation traps, Cycle 1's LB dip, and smooth tail guards (`v3` to `v8`)
 
-Auditing extreme `test.csv` predictions caught `Id = 2550`, a `5,095`-square-foot partial sale in `Edwards`. Because `v2` excluded both `GrLivArea > 4000` homes from training, its linear and kernel models extrapolated `Id = 2550` to `$953,000`, while tree models stayed near `$575,000`. Restoring all `1,460` official rows (`v3 All-1460`, `0.11669` CV) lowered LB error to `0.11959` (`#556`), and blending it with `v2` (`v3 Portfolio`: `55%` All-1460 SLSQP + `30%` `v2` GA Regime-Gated + diverse GBDT/ResNet-PLR) reached `0.11904` (`#494`).
+Auditing `test.csv` extremes quickly explained why `v2` still leaked error on large sales: `test.csv` `Id = 2550` is a 5,095-square-foot `Partial` sale in `Edwards`, an exact twin of the two training outliers (`Id 524` and `Id 1299`) dropped in `1,458`-row runs. Linear and kernel models trained without those two rows extrapolated `Id = 2550` past `$953,000`, while trees anchored near `$575,000`. Restoring all 1,460 official rows (`v3 All-1460`, 0.11669 CV) pulled LB to **0.11959** (`#556`), and blending 55% All-1460 SLSQP with 30% `v2` GA Regime-Gated and diverse GBDTs/ResNet-PLR (`v3 Portfolio`) broke Top 10% at **0.11904** (`#494`).
 
-### Residual archaeology and why Cycle 1 regressed
+Before designing Cycle 1, [`residual_archaeology.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/residual_archaeology.py) verified adversarial covariate shift (`ROC-AUC = 0.5116`) and isolated where errors clustered: 1% of training rows drove 30.1% of MSE, `CentralAir = N` houses suffered 1.75x RMSE (`0.212`), `SaleCondition = Abnorml` carried `-0.0529` bias, and bottom/top deciles compressed toward the mean. Attacking those pockets in [`paradigm_spawner.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/paradigm_spawner.py), Cycle 1 (`v4`) introduced four orthogonal modeling axes:
 
-To systematically map what All-1,460 models still missed, [`residual_archaeology.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/residual_archaeology.py) ran adversarial validation (`ROC-AUC = 0.5116`, little covariate shift) and sliced errors by category and decile: the worst `1%` of rows accounted for `30.1%` of total MSE, `CentralAir = N` houses carried `1.75x` average RMSE (`0.212` RMSLE), `SaleCondition = Abnorml` carried `-0.0529` mean residual, and price deciles compressed toward the mean (`D1` `-0.0870`, `D10` `+0.0533`).
+- **Multiplicative target decomposition**: training on `log(SalePrice / EffectiveSF)` reduced target standard deviation by 42% and eliminated tree upper ceilings.
+- **Cauchy-IRLS spline regression**: smoothly reweighting high-leverage residuals inside fold-cleaned B-splines without throwing away tail rows.
+- **Native-CTR ordered CatBoost**: capping combinatorial complexity at `max_ctr_complexity=2` to learn `Neighborhood` and `SaleCondition` interactions directly.
+- **Bidirectional hybrids and Tukey trimean quantiles**: combining `0.25*Q25 + 0.50*Q50 + 0.25*Q75` quantile LightGBM with linear-then-tree residual chains.
 
-Cycle 1 (`v4`) spawned models via [`paradigm_spawner.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/paradigm_spawner.py) along four axes: `log(SalePrice / EffectiveSF)` decomposition (cutting target standard deviation by `42%` and removing tree upper ceilings), B-splines with Cauchy-IRLS weights, ordered native-CTR CatBoost (`max_ctr_complexity=2`), and Tukey trimean quantile LightGBM (`0.25*Q25 + 0.50*Q50 + 0.25*Q75`) plus bidirectional hybrids. Combined inside [`meta_coevolution.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_coevolution.py), honest All-1,460 10-fold CV fell from `0.11669` to `0.11198`, yet live Kaggle LB rose backward to `0.11923` (`#516`). Logs in [`meta_memory.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_memory.py) traced the drop to unguarded fold-cleaned linear splines extrapolating past `$1,033,943` on test outliers.
+Inside [`meta_coevolution.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_coevolution.py), those four new paradigms dropped honest All-1,460 CV from 0.11669 down to **0.11198**. Yet on Kaggle (`v4`), the leaderboard **slipped backward 22 spots behind `v3 Portfolio` to 0.11923 (`#516`)**. Logs stored in [`meta_memory.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_memory.py) traced the regression cleanly: unguarded fold-cleaned splines were still blowing up past `$1,033,943` on out-of-range test rows.
 
-### Capping linear tails (`v5`, `v6`), pruning Cycle 4, and reaching `0.11810` (`v8`)
-
-Cycle 2 (`v5`) fixed spline extrapolation by compressing large deviations from the bounded tree anchor with a smooth `tanh` bound:
+Cycle 2 (`v5`) fixed spline blowups with a smooth `tanh` deviation bound anchored to bounded trees:
 
 ```python
 def soft_tail_guard(pred_unbounded: np.ndarray, pred_anchor: np.ndarray, max_dev: float = 0.25) -> np.ndarray:
@@ -211,92 +216,141 @@ def soft_tail_guard(pred_unbounded: np.ndarray, pred_anchor: np.ndarray, max_dev
   return np.asarray(pred_anchor, dtype=float) + scale * np.tanh(diff / scale)
 ```
 
-With `max_dev` selected inside each outer training fold (`0.16`), `soft_tail_guard` lowered the fold-cleaned spline model's honest All-1,460 10-fold CV from `0.1276` to `0.11155`. Adding tail-guarded ResNet-PLR, fold-wise MLE Box-Cox, and seed-bagged CatBoost pushed Cycle 2 (`v5`) to `0.11086` CV and `0.11895` LB (`#483`). Cycle 3 (`v6`) then decoupled tail-guarded Lasso, ElasticNet, RBF SVR, and KernelRidge independently and crossed `Price / EffectiveSF` targets with splines (`PPSF_FoldClean_Guard_SplineLassoSVR`, `0.11056` solo CV), pushing Caruana/SLSQP to `0.10977` honest CV with clean `oof_diagnostics.py` checks (rejecting piecewise tail stretching when only 7 of 10 folds improved) and `0.11884` LB (`#471`).
+With `max_dev` tuned strictly inside each outer training fold, `soft_tail_guard` dropped spline CV from 0.1276 to 0.11155 and lifted `v5` past `v3 Portfolio` to **0.11895** (`#483`). Cycle 3 (`v6`: `0.10977` CV, **0.11884** LB `#471`), Cycle 4 (`v7` cross-pipeline partial-sale hedge: **0.11823** LB `#409`), and early Cycle 5 TPU/CPU evolution (`v8`: `0.10943` CV, **0.11810** LB `#389`) chipped away another 94 places. Progress then hit a wall: breaking past `0.118` required confronting why Cycle 6 stalled despite posting a `0.10442` local CV.
 
-Cycle 4 inspected rare categories with low-smoothing target encoding (`smoothing = 2.5`) after finding systematic underprediction on `MSZoning = C (all)` (`-0.1206` across 10 train and 15 test rows), `Functional = Maj2` (`-0.0960`), `OverallCond = 3` (`-0.0586`), and `Condition1 = RRAe` (`-0.0613`). It also replaced unit-elasticity `Price / EffectiveSF` (`1.0`) with the learned partial area elasticity (`0.5819` on smooth features, `~0.705` across full fold-0 trees), fit a Huber hedonic baseline (`HedonicIndexDecomposer`, reducing target std from `0.3993` to `0.1372`), ran Cholesky Gaussian Process regression (`fit_predict_gpr_oof` with Matern 3/2 plus dot-product kernels), and tested an 18-neighbor comparable-sales model (`LocalCompAppraiser`). Pooling all 24 Cycle 4 runs without pruning degraded ensemble CV from `0.1098` to `0.1102` because axis-aligned trees struggled on dense hedonic residuals (`0.1158` vs `0.1129`). Greedy nested-CV marginal pruning dropped hedonic trees and the kNN appraiser while keeping Cholesky GPR (`0.1151` solo, `11.3%` weight) and updated ratio splines (`0.1114` solo, `14.8%` weight), trimming CV to `0.1097`.
+## How an audit reset Cycle 6 and sparked an eight-pillar frontier
 
-Before Submission 8, `test.csv` comparisons between All-1,460 (`v6`) and `v3_portfolio` showed a `0.0270` log RMSD split driven by anomalous partial sales like `Id = 2550` (`$274,908` vs `$462,239`). Hedging them at `0.68 * v6 + 0.32 * v3_portfolio` (`v7`, `pred_log_std = 0.3953` vs `y_train_std = 0.3994`) lowered Kaggle Public LB to `0.11823` (Rank `#409`), and early Cycle 5 hedging (`v8`) improved further to `0.10943` CV and `0.11810` Public LB (`#389` overall).
+On the surface, Cycle 6 (`v9`) looked like a breakthrough. Blending `3x10`-repeated TPU oblivious decision forests (`NODE` and `TabM-32H`), TPU `Spectral-ARD` kernels, `3x10` Cauchy splines, and semi-supervised CatBoost via [`tpu_swarm_scientist.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/tpu_swarm_scientist.py) pushed CV down to `0.10442`, yet live Kaggle error moved only 0.00012 from **0.11810** (`#389`) to **0.11798** (`#387`).
 
-### Parallel TPU v5e-1 and 24-vCPU swarms (`v9`: `0.11798` LB, `#387`)
+Before scaling compute again, I audited why `0.10442` failed to translate to `test.csv`. Three subtle leaks had crept back into Cycle 6:
 
-Training 14 architectures concurrently on Colab TPU v5e-1 via `jax.vmap` alongside 56 models on 24 vCPUs brought the Cycle 6 pool to `70` healthy contenders (`0` dropped) tracked atomically inside the [Live Swarm Monitor](https://arkaung.github.io/skills/#live). Three design changes drove the Cycle 6 drop from `0.10943` CV to `0.10442` CV:
+1. Averaging `3x10` cross-validation repeats masks single-split variance and lets greedy forward selection overfit the merged OOF matrix.
+2. Optimizing `soft_tail_guard`'s radius across full OOF predictions leaked validation extreme residuals into the tail clamp.
+3. Adding `IsPartialBig` (`GrLivArea > 4000` during `Partial` sale) over-specialized tree splits around `Id 524`, `Id 1299`, and `Test Id 2550`.
 
-1. **Differentiable oblivious decision trees and kernels on TPU (`NODE` and `Spectral-ARD`)**: Standard deep neural nets (`ResNet-PLR` and `DCNv2`) trailed tree models on 1,460 rows (`0.1155` to `0.1306`). Vectorizing differentiable Oblivious Decision Forests (`fit_predict_neural_oblivious_forest`, 128 trees of depth 5 with SWA) across folds on TPU v5e-1 scored `0.11055` CV (`31.7s`) with only `r = 0.8655` residual correlation against the strongest gradient boosted trees. Bagging `3x10` repeats reached `0.11014` (`TPU_NODE_3x10_Swarm`, `31.1s`) on raw `log1p(Price)` and `0.11084` on tail-guarded elasticity residuals (`Guard_TPU_NODE_3x10_Elast`, `30.5s`). Composite Matern-3/2, RBF, and quadratic/linear ARD LOO-CV kernels with Cauchy IRLS reweighting (`Guard_TPU_SpectralARD_Elast_LOO`, `0.11226`), `3x10` 32-head TabM-PLR (`TPU_TabM_32H_3x10`, `0.11624`), transductive graph regularization (`TPU_Transductive_LapRLS`, `0.11422`), load-balanced Pocket MoE (`TPU_PocketMoE_Swarm`, `0.11498`), and swap-noise denoising autoencoder features (`Guard_TPU_DAE_TabM_SemiSup`, `0.11571`) broadened neural and kernel diversity.
-2. **Repeated `3x10`-fold variance reduction and conformal semi-supervised distillation**: On `1,460` rows, a single 10-fold partition leaves noticeable split noise. Averaging `3x10` stratified repeats cut `Guard_Cauchy_SplineLasso` from `0.11040` down to `0.10945` (`Guard_3x10_Cauchy_SplineLasso`), with `Guard_3x10_Elast_Cauchy_Lasso` (`0.10985`), `Guard_3x10_PPSF_Cauchy_Lasso` (`0.10995`), and `Guard_3x10_Cauchy_SplineRidge` (`0.11061`) clustering right behind. For tree paradigms, training a strictly in-fold teacher committee (`CatBoost + FoldClean Ridge + FoldClean ElasticNet`), filtering unlabeled test rows to the bottom `72%` prediction-disagreement quantile inside `EffectiveSF < 4200`, and weighting pseudo-labels with a Gaussian agreement kernel lifted OHE CatBoost from `0.11340` (`5-seed`) to `0.11125` (`SemiSup_3x10_CatBoost_OHE`) and elasticity CatBoost to `0.11137` (`SemiSup_3x10_CatBoost_Elast`).
-3. **Marginal orthogonal pruning, NSGA-II Pareto optimization, MAP-Elites QD, and Joint ES**: Instead of blending all 70 contenders uniformly, forward marginal pruning picked six orthogonal models (`0.10700` linear baseline): `Guard_3x10_Cauchy_SplineLasso` (`0.10945`), `TPU_TabM_32H_3x10` (`+0.001372` orthogonal lift despite its `0.11624` solo score), `SemiSup_3x10_CatBoost_Elast` (`+0.000431`), `Hybrid_Fwd_Huber_CB` (`+0.000532`), `SemiSup_3x10_CatBoost_OHE` (`+0.000082`), and `TPU_DiffLOO_ARD_All` (`+0.000031`). On that elite pool, evolutionary search in nested CV outperformed static convex blends: `TPU_JointTailGuard_ES` hit `0.10824` CV, `TPU_NSGA2_Pareto_Elite` hit `0.10737` CV, Cycle 5 winner `Elite_GA: Uncertainty-Gated` reached `0.10605` (down from `0.10648` in Cycle 5), `Elite_TPU_MAPElites` (vectorized 2D quality-diversity grid) reached `0.10489` (`2,683.2` ELO), and `Elite_GA: Regime-Gated Dual` won Rank #1 of `93` contenders with **`0.10442` honest 10-fold CV**, `2,939.1` ELO (`98.59%` duel win rate over `300` subsampled slices), `0.9970` test-vs-train std ratio, `0` diagnostics warnings, and `$226,795` on `Id = 2550`. Submitting it as `v9` (`submission_v9_tpu_swarm.csv`) moved live Kaggle Public LB below `0.11800` to **`0.11798`** (Rank `#387` of `4,629` teams).
+Cycle 7 rebuilt the entire pipeline from zero on **one immutable `folds_10` split**, banned `IsPartialBig`, enforced strictly inner-5-fold Stage-1 out-of-fold generation for every residual hybrid, moved forward pruning inside each outer fold, and tracked both **All-1,460** and **Norm-1,458** (excluding `Id 524` and `Id 1299`) side by side in [Live Swarm Monitor](https://arkaung.github.io/skills/#live).
 
-![Top 18 Cycle 6 standalone contenders across 24-vCPU and TPU v5e-1 alongside ELO Arena finalists](./assets/tpu_swarm_arena.png)
+On that strict zero-leak foundation, I orchestrated an **eight-pillar multi-backend architecture** across three specialized runtimes:
 
-![Accuracy vs residual diversity Pareto frontier, TPU 2D MAP-Elites QD archive, and Joint Tail-Guard ES weights](./assets/pareto_evolution_dashboard.png)
+1. **Prior-Data Fitted Tabular Foundation (L4 GPU, [TabPFN v2, Hollmann et al., 2025](https://doi.org/10.1038/s41586-024-08328-6))**: Zero-shot in-context Bayesian transformer fits over 85 curated features, 111 elasticity features, clean-1458 subsets, neighborhood residuals, and multimodal text PLS projections. `Guard_TabPFN_v2_NeighResid` achieved **0.10644** All-1,460 CV (218s) with `r = 0.9167` residual correlation against GBDTs, while `TabPFN_v2_Multimodal_LLM` hit **0.10494** Norm-1,458 CV.
+2. **Pretrained & Fine-Tuned LLMs over Synthetic Property Dossiers (L4 GPU)**: Every house was serialized into a structured natural-language appraisal dossier (`Location... Structure... Substructure... Extras & Sale`) and scored via **Qwen2.5-3B-Instruct** embeddings + Ridge (**0.13448** CV, `r = 0.785` correlation), **BGE-large** SVR (`r = 0.56`), and fine-tuned **DeBERTa-v3-base** SWA regression (**0.13627** guarded CV, `r = 0.651`).
+3. **Tabular Deep Learning (`PyTabKit RealMLP-TD` & `TabM-D`, L4 GPU)**: Tuned piecewise-linear embeddings and batched rank-1 ensemble adapters reached **0.11301** guarded All-1,460 CV (`0.10814` Norm-1458 on elasticity targets).
+4. **Graph & Retrieval Deep Architectures (`GATv2` & `RealTabR`, L4 GPU)**: A 2-layer inductive Comparable-Sales Graph Attention Network built per fold over `GrLivArea`, `TotalBsmtSF`, `GarageArea`, quality, age, neighborhood, and seasonal comps hit **0.11623** CV in `35.9s`, while CUDA attention retrieval `RealTabR` scored **0.11512** CV.
+5. **Multi-Task Mixture-of-Experts & Grouped FT-Transformer (L4 GPU)**: A 6-expert Top-2 `Sparse_Hetero_SwitchMoE` predicting price, price-per-sqft, and quality-normalized residuals jointly scored **0.11203** CV (`r = 0.9013`), paired with an 8-group semantic Token-Transformer (**0.11675** CV).
+6. **Vectorized Neural & Spectral Kernels (`jax.vmap` on TPU v5e-1)**: Composite Matern-3/2 + RBF + quadratic `Spectral-ARD` kernels reached **0.11239** CV (`3.3s` warm across 10 folds!), differentiable `NODE` Oblivious Forests reached **0.11434**, and 32-head `TabM` reached **0.11589**.
+7. **24-vCPU Splines, Cauchy-IRLS & Semi-Supervised Conformal CatBoost**: Tail-guarded `Cauchy_PPSF_Lasso_v2` hit **0.11120** CV (`fold_std = 0.01486`) in 16s alongside conformal disagreement-weighted CatBoost (**0.11333** CV).
+8. **Stage-2 Cross-Modal Residual Hybrids (L4 GPU, strictly inner-CV leak-free)**: Pairing `TabPFN v2` predictions with a second-stage CatBoost categorical residual corrector (`Hybrid_TabPFN_to_CB`) hit **0.10714** All-1,460 CV (`0.10530` Norm-1458) at just `r = 0.8848` residual correlation with pure GBDTs.
 
-![Residual archaeology diagnostic pockets and 4-axis paradigm CV progression across cycles](./assets/residual_archaeology_and_paradigms.png)
+Before trusting any stacker, [`residual_archaeology.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/residual_archaeology.py) re-profiled Cycle 7 errors (`adv_auc = 0.5106`, top 1% rows still driving 30.71% mse share, `SaleCondition = Abnorml` at 0.1908 RMSE, `CentralAir = N` at 0.1802) so we could inspect both regime hotspots and our audited C0-to-C8 convergence curve on one locked single-split yardstick.
 
-| Kaggle submission | Pipeline and change | Honest All-1460 CV | Public LB RMSLE | Rank (of 4,629) |
+![Residual archaeology error hotspots across price regimes alongside audited Cycles 0 to 8 convergence](./assets/residual_archaeology_and_paradigms.png)
+
+Even after removing all Cycle 6 leaks, the single-split CV curve descends monotonically from C0 Baseline (`0.12399`), C1-C2 Hybrids (`0.11373`), C3 Semi-Sup (`0.11127`), C4 Kernels (`0.10977`), C5 TPU Arena (`0.10943`), and C6 Audited (`0.10790`) down to C7 Frontier (**0.10694**) and Cycle 8 Tri-Pillar (**0.10633**).
+
+To see how all 57 healthy base contenders and 14 evolutionary/Bayesian meta-learners compare head-to-head across backends and accuracy-vs-diversity trade-offs, I ran a unified 71-model Bradley-Terry ELO Arena (`300` paired 50% subsamples = `745,500` total duels tracked via [`live_telemetry.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/live_telemetry.py)):
+
+![Top 18 Frontier base models across GPU L4, TPU v5e-1 & CPU alongside Top 15 71-Model Bradley-Terry ELO Finalists](./assets/tpu_swarm_arena.png)
+
+Across orthogonal pillars, `Meta_Dirichlet_BMA` (a temperature-calibrated nested-CV Dirichlet Bayesian Model Average across all 16 pillars) reached **0.10694** All-1,460 CV (`0.10432` Norm-1,458, `std_ratio = 0.9992`) with **$185,933** on `Test Id = 2550`. Submitting it to Kaggle as `v10` (`submission_v10_frontier_all1460.csv`) immediately shattered our `0.11798` plateau by **478 basis points** (`-0.00478` RMSLE) to **0.11320 (Rank #193 of 4,629, Top 4.2%)**, jumping +194 spots in one submission.
+
+### Cycle 8: Pillar-Hierarchical BMA, variance-inflation confirmation, and `v11` to `v13`
+
+Could we push past `0.11320` locally at zero additional GPU cost? Auditing all 68 saved OOF arrays inside [`meta_memory.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_memory.py) uncovered two insights that defined Cycle 8:
+
+- Flat softmax BMA double-counted multiple correlated TabPFN runs inside the same pillar, whereas a two-level **16-Pillar Hierarchical Gibbs BMA** (`C8_PillarHierBMA_a20`) beat `v10` on 7 of 10 All-1,460 folds (`0.10666` CV).
+- Combining `0.45 * PillarHierBMA(a=0.20) + 0.35 * DecorGibbs(a=0.25, gamma=1.5) + 0.20 * Guard_TabPFN_v2_NeighResid` (`C8_TriPillar_All1460_Apex`) set our all-time zero-leakage All-1,460 CV record at **0.10633** and claimed **Rank #1 ELO (`2,848`, 96.62% win rate)** across the 71-model arena. Swapping the 20% anchor to `TabPFN_v2_Multimodal_LLM` (`C8_TriPillar_Multimodal_Apex`) set our all-time Norm-1,458 record at **0.10408** (`0.10669` All-1,460, `2,791` ELO).
+
+![Pareto Frontier of CV RMSLE vs GBDT Residual Correlation, 2D MAP-Elites QD Archive, and Cycle 8 Tri-Pillar Meta Weights](./assets/pareto_evolution_dashboard.png)
+
+On the left, pure-text LLMs (`LLM_Qwen25_PureText_Ridge`, `LLM_BGE_PureText_SVR`), `RealTabR`, `Hybrid_Fwd_Huber_CB`, `Hybrid_TabPFN_to_CB`, and `C8_TriPillar_All1460_Apex` trace out an unmistakable multi-backend Pareto frontier down to `r = 0.56` residual correlation, while the Cycle 8 apex blend retains diversity across `DecorGibbs`, TabPFN, Cross-Modal hybrids, CatBoost, PyTabKit, Splines, Semi-Supervised distillation, and TPU Spectral-ARD kernels.
+
+![Pairwise Out-of-Fold Head-to-Head Win Rate (%) among Top 12 Arena Contenders](./assets/elo_arena_duels.png)
+
+Notice in the duel matrix and in the Top-14 Subset ELO Race animation below how cleanly `C8_TriPillar_All1460_Apex` dominates head-to-head slice battles (`54.3%` over `C8_TriPillar_Multimodal_Apex`, `74.7%` over `C8_PillarHierBMA_a20`, `93.0%` over `Meta_Dirichlet_BMA`), yet notice the exact test-set reality check when we sent all three Cycle 8 blends (`v11`, `v12`, `v13`) to Kaggle:
+
+![Animation of Top-14 Subset Frontier Arena ELO Race over 300 sliced duels](./assets/anim_frontier_swarm_elo.gif)
+
+Submitting `C8_PillarHierBMA_a20` (`v11`) **regressed by +32 bps on Kaggle to 0.11352 (`#200`)** even though its CV was lower (`0.10666` vs `0.10694`)! Why? Grouping evenly by pillar accidentally handed **48.1%** combined weight to `Cross-Modal Residual Hybrid`, dominated by `Hybrid_TabPFN_to_CB` (`std_ratio = 1.0165`), the exact single model flagged by `oof_diagnostics.py` for variance inflation (`pred_std = 0.4059 > y_std = 0.3993`)! When Cycle 8 re-capped Cross-Modal weight back down to ~21.7% and mixed regularized `DecorGibbs` + `Guard_TabPFN_v2_NeighResid` in `v12` (`C8_TriPillar_All1460_Apex`), Kaggle LB snapped right back down by 30 bps to **0.11322 (`#194`)**, within two-hundred-thousandths of `v10`'s **0.11320 (`#193`)** champion (`v13` Multimodal posted **0.11337 / `#197`**).
+
+| Kaggle submission | Pipeline and experiment focus | Audited CV RMSLE | Public LB RMSLE | Rank (of 4,629) |
 | :--- | :--- | :---: | :---: | :---: |
-| Sub 1 (`v1`) | 1,458 rows, early-stopped base leak into BayesianRidge + `GarageYrBlt` clip | `0.10478` (leaky) | `0.12439` | `#1,590` |
+| Sub 1 (`v1`) | 1,458 rows, early-stopped base leak into `BayesianRidge` + `GarageYrBlt` clip | `0.10478` (leaky) | `0.12439` | `#1,590` |
 | Sub 2 (`v2`) | 1,458 rows, domain cleaning, `boxcox1p`, zero ES leak, GA Regime-Gated | `0.10699` (clean) | `0.12121` | `#895` |
 | Sub 3 (`v3 All-1460`) | All 1,460 rows, centered PseudoHuber, SLSQP Convex ELO #1 | `0.11669` | `0.11959` | `#556` |
-| Sub 4 (`v3 Portfolio`) | 55% All-1460 ELO #1 + 30% v2 GA Regime-Gated + GBDT/ResNet-PLR | `0.11669` | `0.11904` | `#494` |
-| Sub 5 (`v4 Cycle 1`) | Standalone 4-axis models (`Price/EffSF`, NativeCTR, Cauchy-IRLS, GA); unguarded spline tail | `0.11198` | `0.11923` | `#516` |
-| Sub 6 (`v5 Cycle 2`) | Tail-guarded clean-slope (`0.11155`) + ResNet-PLR + Box-Cox + SLSQP ELO #1 | `0.11086` | `0.11895` | `#483` |
-| Sub 7 (`v6 Cycle 3`) | Decoupled tail-guarded linear/kernel + `PPSF` cross-axis (`0.11056`) + Caruana ELO #1 | `0.10977` | `0.11884` | `#471` |
-| Sub 8 (`v7 Grand Ensemble`) | `0.68 * v6 Cycle 3 + 0.32 * v3 Portfolio` cross-pipeline partial-sale hedge | `0.10977` | `0.11823` | `#409` |
+| Sub 4 (`v3 Portfolio`) | 55% All-1460 + 30% `v2` GA Regime-Gated + GBDT/ResNet-PLR | `0.11669` | `0.11904` | `#494` |
+| Sub 5 (`v4 Cycle 1`) | Standalone 4-axis models (unguarded spline tail extrapolated past $1M) | `0.11198` | `0.11923` | `#516` |
+| Sub 6 (`v5 Cycle 2`) | `soft_tail_guard` clean-slope (`0.11155`) + ResNet-PLR + Box-Cox | `0.11086` | `0.11895` | `#483` |
+| Sub 7 (`v6 Cycle 3`) | Decoupled tail-guarded linear/kernel + `PPSF` cross-axis + Caruana | `0.10977` | `0.11884` | `#471` |
+| Sub 8 (`v7 Grand Ens`) | `0.68 * v6 + 0.32 * v3 Portfolio` partial-sale hedge | `0.10977` | `0.11823` | `#409` |
 | Sub 9 (`v8 Cycle 5`) | Early Cycle 5 evolutionary swarm + portfolio hedge | `0.10943` | `0.11810` | `#389` |
-| Sub 10 (`v9 TPU Swarm`) | Cycle 6 `Elite_GA: Regime-Gated Dual` over 6 orthogonal `3x10` TPU/CPU elites | `0.10442` | `0.11798` | `#387` |
+| Sub 10 (`v9 TPU Swarm`) | Cycle 6 `Elite_GA` over `3x10` TPU/CPU elites (audited single-split leak) | `0.10442` (`0.10790` audit) | `0.11798` | `#387` |
+| Sub 11 (`v10 Frontier`) | **Cycle 7 `Meta_Dirichlet_BMA` across 68 zero-leak 8-pillar contenders** | **`0.10694`** | **`0.11320`** | **`#193`** |
+| Sub 12 (`v11 C8 Pillar`) | Cycle 8 16-Pillar Hierarchical BMA (48.1% Cross-Modal variance inflation) | `0.10666` | `0.11352` | `#200` |
+| Sub 13 (`v12 C8 Tri-Apex`) | Cycle 8 Tri-Pillar (`All1460=0.10633`, `2,848` ELO #1) | **`0.10633`** | `0.11322` | `#194` |
+| Sub 14 (`v13 C8 Multi`) | Cycle 8 Tri-Pillar Multimodal (`Norm1458=0.10408` record, Qwen2.5+BGE) | `0.10669` | `0.11337` | `#197` |
 
-![Live Kaggle House Prices public leaderboard progression across live submissions](./assets/kaggle_live_climb.png)
+![Live Kaggle House Prices public leaderboard progression across all 14 submissions from v1 to v13](./assets/kaggle_live_climb.png)
 
-![Step-by-step replay of live Kaggle submissions from leaky stacker to cross-pipeline ensemble](./assets/anim_kaggle_evolution.gif)
+Plotting all 14 submissions side by side tells the whole story in one sweep: validation hygiene (`v1` to `v2`) dropped public LB from `0.12439` to `0.12121`, smooth tail guards and TPU kernels ground from `0.12121` to `0.11798`, and unifying TabPFN v2, LLMs, GNN/Retrieval, Switch-MoE, Spectral-ARD kernels, and Cross-Modal Hybrids under zero-leak Dirichlet BMA (`v10`) cut an additional 478 basis points to `0.11320` (`#193`), verified step by step in the replay animation below.
 
-Cleaning the `GarageYrBlt = 2207` bug, halting outer-fold early-stopping leakage, and removing unconstrained negative meta-weights drove the first 695-rank jump (`v1` to `v2`), while target ratio/elasticity transforms, `tanh` tail bounds, conformal semi-supervised distillation, `3x10` TPU oblivious forests, and regime-gated meta-evolution earned the subsequent 508 places to `#387`.
+![Step-by-step replay of live Kaggle submissions across all 14 versions from 0.12439 to 0.11320](./assets/anim_kaggle_evolution.gif)
 
-## Compute benchmarking: CPU vs GPU vs TPU cost analysis
+## When do GPUs and TPUs beat plain CPUs on cost and runtime?
 
-Running tree ensembles, neural backbones, and dense kernel solves across Colab tiers raises a practical budget question: when does an accelerator save money or wall-clock time over a plain CPU VM? To answer that cleanly, I built a single shared benchmark bundle (`bench_data.npz`, matching our 1,460-row x 558-feature 10-fold Ames pipeline plus a 20,640-row x 24-feature 5-fold California Housing slice and a `1,460 x 16` OOF matrix) and timed all 10 core ML workloads back to back across four isolated Colab runtimes with zero noisy neighbors:
+Running trees, neural backbones, foundation models, and Cholesky kernels across Colab tiers poses an obvious engineering question: when does paying 5x to 13x more per hour for an accelerator actually reduce either compute cost or wall-clock time over a plain CPU VM?
 
-- **CPU High-RAM**: 8-vCPU `AMD EPYC 7B12`, 50.99 GB RAM, measured at `0.26 CU/hr` (`2.6 cents/hr` at `$0.10/CU`).
-- **GPU T4**: NVIDIA `Tesla T4` (14.56 GB VRAM) + 2 Xeon vCPUs (12.67 GB RAM), measured at `1.32 CU/hr` (`13.2 cents/hr`, `5.1x` CPU rate).
-- **GPU L4**: NVIDIA `L4` (22.03 GB VRAM) + 12 Xeon vCPUs (52.96 GB RAM), measured at `2.73 CU/hr` (`27.3 cents/hr`, `10.5x` CPU rate).
-- **TPU v5e-1**: 1 TPU v5e chip + bundled 24-vCPU `AMD EPYC 7B13` host (47.05 GB RAM), measured at `3.43 CU/hr` (`34.3 cents/hr`, `13.2x` CPU rate).
+To measure cleanly without noisy-neighbor drift, I froze one shared benchmark bundle (`bench_data.npz`, spanning our 1,460-row x 558-feature 10-fold Ames matrix, a 20,640-row x 24-feature 5-fold California Housing slice, and a 1,460 x 16 OOF grid) and timed all 10 core workloads back to back across four Colab runtimes (an `A100` request returned Colab backend `HTTP 503` during the window):
 
-An `A100` provisioning request returned Colab backend `HTTP 503` (capacity unavailable) during the benchmark window, so the numbers below cover the four verified tiers. Each workload records steady-state wall-clock seconds (`steady_s`, excluding first-call XLA compilation where applicable), speedup over 8-vCPU EPYC, and compute cost per run in milli-CU (`mCU`, where `1 mCU = 0.001 CU = 0.01 cents`):
+- **CPU High-RAM**: 8-vCPU `AMD EPYC 7B12`, 50.99 GB RAM at `0.26 CU/hr` (2.6 cents/hr at $0.10/CU).
+- **GPU T4**: NVIDIA `Tesla T4` (14.56 GB VRAM) + 2 Xeon vCPUs at `1.32 CU/hr` (13.2 cents/hr, 5.1x CPU rate).
+- **GPU L4**: NVIDIA `L4` (22.03 GB VRAM) + 12 Xeon vCPUs at `2.73 CU/hr` (27.3 cents/hr, 10.5x CPU rate).
+- **TPU v5e-1**: 1 TPU v5e chip + bundled 24-vCPU `AMD EPYC 7B13` host at `3.43 CU/hr` (34.3 cents/hr, 13.2x CPU rate).
+
+Each entry reports steady-state runtime (`steady_s`) and compute unit burn in milli-CU (`mCU`, where 1 mCU = 0.001 CU):
 
 | Workload | CPU `0.26 CU/hr` | GPU T4 `1.32 CU/hr` | GPU L4 `2.73 CU/hr` | TPU v5e-1 `3.43 CU/hr` | Cost Winner | Speed Winner |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `XGBoost Small` (`1.46k x 558`, 10F) | `62.84s` (`4.54 mCU`) | `27.26s` (`2.31x`, `9.99 mCU`) | `16.72s` (`3.76x`, `12.68 mCU`) | `39.32s` (`1.60x`, `37.46 mCU`) | CPU (`4.54 mCU`) | GPU L4 (`16.72s`) |
-| `CatBoost Small` (`1.46k x 558`, 10F) | `74.14s` (`5.35 mCU`) | `129.85s` (`0.57x`, `47.61 mCU`) | `84.84s` (`0.87x`, `64.33 mCU`) | `32.15s` (`2.31x`, `30.63 mCU`) | CPU (`5.35 mCU`) | TPU host (`32.15s`) |
-| `XGBoost Medium` (`20.6k x 24`, 5F) | `9.93s` (`0.72 mCU`) | `9.97s` (`1.00x`, `3.66 mCU`) | `7.98s` (`1.24x`, `6.05 mCU`) | `5.90s` (`1.68x`, `5.62 mCU`) | CPU (`0.72 mCU`) | TPU host (`5.90s`) |
-| `CatBoost Medium` (`20.6k x 24`, 5F) | `14.57s` (`1.05 mCU`) | `62.81s` (`0.23x`, `23.03 mCU`) | `41.93s` (`0.35x`, `31.80 mCU`) | `9.57s` (`1.52x`, `9.11 mCU`) | CPU (`1.05 mCU`) | TPU host (`9.57s`) |
-| `PyTorch DCNv2 Small` (`1.46k x 558`, `bs=64`) | `51.41s` (`3.71 mCU`) | `63.77s` (`0.81x`, `23.38 mCU`) | `65.50s` (`0.79x`, `49.67 mCU`) | `n/a` (CPU torch only) | CPU (`3.71 mCU`) | CPU (`51.41s`) |
-| `PyTorch DCNv2 Med` (`20.6k x 24`, `bs=256`) | `75.03s` (`5.42 mCU`) | `58.01s` (`1.29x`, `21.27 mCU`) | `59.00s` (`1.27x`, `44.74 mCU`) | `n/a` (CPU torch only) | CPU (`5.42 mCU`) | GPU T4 (`58.01s`) |
-| `JAX NODE Forest` (128 trees, 10F) | `34.23s` (`2.47 mCU`) | `9.38s` (`3.65x`, `3.44 mCU`) | `5.80s` (`5.91x`, `4.40 mCU`) | `7.04s` (`4.86x`, `6.71 mCU`) | CPU (`2.47 mCU`) | GPU L4 (`5.80s`) |
-| `JAX TabM-16H SWA` (`1.46k x 558`, 10F) | `238.28s` (`17.21 mCU`) | `35.82s` (`6.65x`, `13.14 mCU`) | `38.84s` (`6.13x`, `29.45 mCU`) | `22.98s` (`10.37x`, `21.89 mCU`) | GPU T4 (`13.14 mCU`) | TPU v5e-1 (`22.98s`) |
-| `JAX Spectral-ARD` (`1314x1314` Chol, 10F) | `180.94s` (`13.07 mCU`) | `13.14s` (`13.77x`, `4.82 mCU`) | `6.25s` (`28.95x`, `4.74 mCU`) | `1.66s` (`108.76x`, `1.59 mCU`) | TPU v5e-1 (`1.59 mCU`) | TPU v5e-1 (`1.66s`) |
-| `JAX MAP-Elites QD` (50g x 128pop, 10F) | `5.45s` (`0.39 mCU`) | `6.41s` (`0.85x`, `2.35 mCU`) | `4.28s` (`1.27x`, `3.24 mCU`) | `3.80s` (`1.44x`, `3.62 mCU`) | CPU (`0.39 mCU`) | TPU v5e-1 (`3.80s`) |
+| `XGBoost Small` (`1.46k x 558`, 10F) | 62.84s (`4.54 mCU`) | 27.26s (`2.31x`, `9.99 mCU`) | 16.72s (`3.76x`, `12.68 mCU`) | 39.32s (`1.60x`, `37.46 mCU`) | CPU (`4.54 mCU`) | GPU L4 (`16.72s`) |
+| `CatBoost Small` (`1.46k x 558`, 10F) | 74.14s (`5.35 mCU`) | 129.85s (`0.57x`, `47.61 mCU`) | 84.84s (`0.87x`, `64.33 mCU`) | 32.15s (`2.31x`, `30.63 mCU`) | CPU (`5.35 mCU`) | TPU host (`32.15s`) |
+| `XGBoost Medium` (`20.6k x 24`, 5F) | 9.93s (`0.72 mCU`) | 9.97s (`1.00x`, `3.66 mCU`) | 7.98s (`1.24x`, `6.05 mCU`) | 5.90s (`1.68x`, `5.62 mCU`) | CPU (`0.72 mCU`) | TPU host (`5.90s`) |
+| `CatBoost Medium` (`20.6k x 24`, 5F) | 14.57s (`1.05 mCU`) | 62.81s (`0.23x`, `23.03 mCU`) | 41.93s (`0.35x`, `31.80 mCU`) | 9.57s (`1.52x`, `9.11 mCU`) | CPU (`1.05 mCU`) | TPU host (`9.57s`) |
+| `PyTorch DCNv2 Small` (`1.46k x 558`, `bs=64`) | 51.41s (`3.71 mCU`) | 63.77s (`0.81x`, `23.38 mCU`) | 65.50s (`0.79x`, `49.67 mCU`) | `n/a` | CPU (`3.71 mCU`) | CPU (`51.41s`) |
+| `PyTorch DCNv2 Med` (`20.6k x 24`, `bs=256`) | 75.03s (`5.42 mCU`) | 58.01s (`1.29x`, `21.27 mCU`) | 59.00s (`1.27x`, `44.74 mCU`) | `n/a` | CPU (`5.42 mCU`) | GPU T4 (`58.01s`) |
+| `JAX NODE Forest` (128 trees, 10F) | 34.23s (`2.47 mCU`) | 9.38s (`3.65x`, `3.44 mCU`) | 5.80s (`5.91x`, `4.40 mCU`) | 7.04s (`4.86x`, `6.71 mCU`) | CPU (`2.47 mCU`) | GPU L4 (`5.80s`) |
+| `JAX TabM-16H SWA` (`1.46k x 558`, 10F) | 238.28s (`17.21 mCU`) | 35.82s (`6.65x`, `13.14 mCU`) | 38.84s (`6.13x`, `29.45 mCU`) | 22.98s (`10.37x`, `21.89 mCU`) | GPU T4 (`13.14 mCU`) | TPU v5e-1 (`22.98s`) |
+| `JAX Spectral-ARD` (`1314x1314` Chol, 10F) | 180.94s (`13.07 mCU`) | 13.14s (`13.77x`, `4.82 mCU`) | 6.25s (`28.95x`, `4.74 mCU`) | 1.66s (`108.76x`, `1.59 mCU`) | TPU v5e-1 (`1.59 mCU`) | TPU v5e-1 (`1.66s`) |
+| `JAX MAP-Elites QD` (50g x 128pop, 10F) | 5.45s (`0.39 mCU`) | 6.41s (`0.85x`, `2.35 mCU`) | 4.28s (`1.27x`, `3.24 mCU`) | 3.80s (`1.44x`, `3.62 mCU`) | CPU (`0.39 mCU`) | TPU v5e-1 (`3.80s`) |
 
-Note on methodology: CPU `JAX Spectral-ARD` timed 2 warm folds (`18.09s/fold` plus `2.05s` XLA compile) and scaled linearly to 10 folds (`180.94s`), while T4, L4, and TPU v5e-1 executed all 10 folds end to end (`CV = 0.128414` to `0.128416`). `Torch/XLA` was skipped on TPU v5e-1 because JAX owns the Swarm neural stack there.
+CPU `JAX Spectral-ARD` timed two warm folds (18.09s per fold plus 2.05s XLA compile) and scaled linearly to 10 folds (180.94s), while all three accelerators executed all 10 folds end to end (`0.128414` to `0.128416` CV).
 
-![CPU vs GPU vs TPU v5e-1 speed and compute cost benchmark](./assets/compute_cost_benchmark.png)
+![CPU vs GPU T4 vs GPU L4 vs TPU v5e-1 runtime and compute cost benchmark across 10 ML workloads](./assets/compute_cost_benchmark.png)
 
-Four clear routing crossovers emerge from the suite totals:
+Four practical routing rules emerged from those suite totals:
 
-1. **Small and medium GBDTs under 25k rows and small-batch PyTorch belong on CPU**: The 8-vCPU EPYC instance wins cost per run on every GBDT task (`11.66 mCU` total across all 4 GBDT workloads over `161.49s`), while T4 (`84.29 mCU`, `229.89s`) and L4 (`114.87 mCU`, `151.47s`) spend `7.2x` to `9.9x` more CU. On `CatBoost`, CUDA tree-building overhead makes T4 (`129.85s` small, `62.81s` medium) and L4 (`84.84s`, `41.93s`) slower than plain CPU (`74.14s`, `14.57s`). Even `PyTorch DCNv2` with `batch_size=64` on 1,460 rows ran faster on CPU (`51.41s`) than on T4 (`63.77s`) or L4 (`65.50s`), only flipping to an accelerator advantage once batch size grew to `256` on 20,640 rows (`58.01s` T4 vs `75.03s` CPU).
-2. **GPU T4 is the cheapest runtime for vectorized JAX neural sweeps**: On `JAX TabM-16H SWA`, T4 cuts runtime `6.65x` (`35.82s` vs `238.28s`) and beats CPU on dollar cost (`13.14 mCU` vs `17.21 mCU`, `1.31x` cheaper). Across the full 4-model JAX swarm suite (`NODE + TabM-16H + Spectral-ARD + MAP-Elites`), T4 finishes in `64.76s` steady (`76.83s` cold) for `23.74 mCU` (`0.24 cents`), beating CPU (`458.90s`, `33.14 mCU`) on both speed (`7.1x` faster) and price (`28%` cheaper).
-3. **TPU v5e-1 dominates dense Cholesky linear algebra and bundled-host throughput**: On `1,314 x 1,314` `JAX Spectral-ARD` Cholesky solves, TPU v5e-1 finishes 10 warm folds in `1.66s` (`108.76x` faster than CPU and `8.24x` cheaper at `1.59 mCU` vs CPU `13.07 mCU`, L4 `4.74 mCU`, and T4 `4.82 mCU`). First-call XLA compilation adds `30.50s` (`32.16s` cold), so TPU pays off once amortized across multi-fold CV or evolutionary sweeps. Across the 4-model JAX swarm, TPU v5e-1 is the fastest runtime (`35.48s` steady, `12.9x` faster than CPU) at nearly identical cost (`33.80 mCU` vs CPU `33.14 mCU`). Better still, its bundled 24-vCPU `AMD EPYC 7B13` host runs CatBoost (`32.15s` small, `9.57s` medium) and XGBoost Medium (`5.90s`) concurrently at zero extra CU burn while JAX drives the TPU chip.
-4. **GPU L4 is a speed-and-VRAM bridge when cost is secondary**: L4 posts the fastest wall-clock times on `XGBoost Small` (`16.72s`, `3.76x` vs CPU) and `JAX NODE` (`5.80s`, `5.91x`) while offering `22.03 GB` VRAM above T4's `14.56 GB`. At `2.73 CU/hr`, though, its 4-model JAX swarm cost (`41.83 mCU`) trails both T4 (`23.74 mCU`) and TPU v5e-1 (`33.80 mCU`).
+1. **Sub-25k GBDTs and small-batch PyTorch belong on CPU**: The 8-vCPU EPYC box won cost on all four GBDT suites (`11.66 mCU` total in `161.49s`), while T4 (`84.29 mCU`, `229.89s`) and L4 (`114.87 mCU`, `151.47s`) burned 7.2x to 9.9x more CU. CUDA tree-building overhead actually made CatBoost slower on T4 (129.85s) and L4 (84.84s) than plain CPU (74.14s).
+2. **GPU T4 is the cheapest runtime for vectorized JAX swarms**: Across the 4-model JAX swarm (`NODE + TabM-16H + Spectral-ARD + MAP-Elites`), T4 finished in `64.76s` (`76.83s` cold) for `23.74 mCU`, beating CPU (`458.90s`, `33.14 mCU`) on both runtime (7.1x faster) and cost (28% cheaper).
+3. **TPU v5e-1 dominates dense Cholesky solves and dual CPU+XLA throughput**: After 30.50s of initial XLA compilation, TPU v5e-1 finished 10 folds of `1,314 x 1,314` `Spectral-ARD` Cholesky in `1.66s` (108.8x faster and 8.2x cheaper than CPU at `1.59 mCU`), ran the full 4-model JAX suite in `35.48s` (12.9x faster at identical cost to CPU), and offered its bundled 24-vCPU host free alongside JAX execution to finish all 20 CPU spline and CatBoost models in parallel.
+4. **GPU L4 earns its keep on 22 GB foundation/LLM workloads**: While its `2.73 CU/hr` price made L4 suboptimal for simple GBDTs, 22.03 GB VRAM was non-negotiable for hosting `TabPFN v2`, fine-tuning `DeBERTa-v3`, extracting `Qwen2.5-3B` embeddings, and building `Stage-2 Cross-Modal Hybrids` that dropped Kaggle error by nearly 500 basis points.
 
-## Lessons across Ames and Kaggle
+## What survived contact with blind reality
 
-Four patterns showed up across both the 2,930-home Ames split and Kaggle's blind test file:
+Running eight iterations across local holdout vaults, a 71-model ELO arena, 4 hardware tiers, and 14 live Kaggle submissions taught me three durable rules about automated tabular modeling.
 
-1. Local CV, an internal holdout, and a live competition set expose distinct failure modes. Local CV missed early-stopping leakage and collinear meta-variance; the internal holdout (`+0.018` shift) tested extreme distress sales under the same schema; Kaggle's test set broke uncleaned `GarageYrBlt = 2207` typos, rare `MSZoning` categories, and out-of-range `Id = 2550` splines.
-2. Data hygiene and extrapolation bounds beat model architecture swaps on 1,460 rows. Fixing imputations, keeping prediction standard deviation below `std(y_train)`, and bounding linear deviations with `soft_tail_guard` delivered larger LB gains (`0.12439` down to `0.11798`) than swapping tree libraries.
-3. Unpruned hypotheses add noise, while orthogonal marginal selection finds hidden helpers. Cycle 1 failed on LB because splines extrapolated past `$1M`, and Cycle 4 degraded ensemble CV until marginal nested-CV selection removed hedonic trees and kNN comparables. In Cycle 6, forwarding only six orthogonal elites dropped `TPU_TabM_32H_3x10` (`0.11624` solo CV) into the ensemble for a `+0.001372` orthogonal lift.
-4. Once leakage and tails are controlled, combining trees, Cauchy-weighted `3x10` splines, Spectral-ARD kernels, conformal semi-supervised CatBoost, and TPU oblivious neural forests with regime-conditioned weights consistently lowers error across slices.
+First, measurement leaks hurt more than weak model classes. Catching outer-fold early stopping in `v1` moved Kaggle error by `-0.00318` (`0.12439` to `0.12121`), and removing Cycle 6's `3x10` + global tail-guard optimism before unleashing Cycle 7's eight-pillar architecture dropped live LB another `-0.00478` (`0.11798` to `0.11320`, Rank `#193`). Conversely, letting `Cross-Modal Hybrid` variance (`std_ratio = 1.0165`) creep up in `v11` immediately penalized LB by `+0.00032` (`0.11352`), validating automated `oof_diagnostics.py` variance gates.
+
+Second, genuine architectural orthogonality compounds only when bounded cleanly. In-context Bayesian priors (`TabPFN v2`), pure-text LLM embeddings (`Qwen2.5-3B + BGE-large`), comparable-sales attention (`GATv2` / `RealTabR`), Switch-MoE, TPU `Spectral-ARD` kernels, Cauchy B-splines, and Stage-2 residual hybrids each carried distinct failure modes whose weighted Dirichlet average beat every solo contender across almost every slice.
+
+Third, automated scripts do not replace looking at the actual rows you failed to clean before training began, and the single typo I still find funniest after eight cycles of GPU swarms, TPU kernels, and Bradley-Terry duels is a house in `test.csv` (`Id 2593`) whose `GarageYrBlt` says `2207`.
+
+---
 
 ### Code and reproducibility
 
-Install the skills plugin via `agy plugin install https://github.com/ArkAung/skills.git` or browse [`github.com/ArkAung/skills`](https://github.com/ArkAung/skills):
+Install the open-source skills plugin with `agy plugin install https://github.com/ArkAung/skills.git` or inspect the exact scripts in [`github.com/ArkAung/skills`](https://github.com/ArkAung/skills):
 
-- `hill-climb-ml-model`: [`cv_and_ledger.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/cv_and_ledger.py), [`tabular_resnet_plr.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/tabular_resnet_plr.py), [`ensemble_climb.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/ensemble_climb.py), [`genetic_breed.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/genetic_breed.py), [`elo_arena.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/elo_arena.py), and [`oof_diagnostics.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/oof_diagnostics.py).
-- `self-evolving-ml-scientist`: [`residual_archaeology.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/residual_archaeology.py), [`paradigm_spawner.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/paradigm_spawner.py), [`meta_coevolution.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_coevolution.py), [`meta_memory.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_memory.py), [`tpu_swarm_scientist.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/tpu_swarm_scientist.py), and [`live_telemetry.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/live_telemetry.py).
+```bash
+agy plugin install https://github.com/ArkAung/skills.git
+```
+
+- **Local hill-climbing & ELO suite (`hill-climb-ml-model`)**: [`cv_and_ledger.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/cv_and_ledger.py), [`tabular_resnet_plr.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/tabular_resnet_plr.py), [`ensemble_climb.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/ensemble_climb.py), [`genetic_breed.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/genetic_breed.py), [`elo_arena.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/elo_arena.py), [`oof_diagnostics.py`](https://github.com/ArkAung/skills/blob/main/skills/hill-climb-ml-model/scripts/oof_diagnostics.py).
+- **Self-evolving multi-backend frontier (`self-evolving-ml-scientist`)**: [`residual_archaeology.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/residual_archaeology.py), [`paradigm_spawner.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/paradigm_spawner.py), [`meta_coevolution.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_coevolution.py), [`meta_memory.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/meta_memory.py), [`tpu_swarm_scientist.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/tpu_swarm_scientist.py), [`live_telemetry.py`](https://github.com/ArkAung/skills/blob/main/skills/self-evolving-ml-scientist/scripts/live_telemetry.py).
