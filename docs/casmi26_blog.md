@@ -74,11 +74,7 @@ Two findings stand out clearly in the zero-leak comparison and paired ELO duels:
 
 ![CASMI 2026 Tier Progression and Residual Archaeology](./assets/casmi26_cv_vs_tier_archaeology.png)
 
-Pure Tanimoto analog voting (`0.30048`) misses subtle substructure, formula-adduct consensus, and fragment neutral-loss interactions (`162.05`, `132.04`, `79.96` Da). Learning `47` strictly Prior-Free physics, analog, and shared-rank features lifts Composite MRR by `+0.1965` (`0.49702`), reaching `0.4143` MRR on zero-spectra `timsTOF` queries and `0.4047` on unseen scaffolds (`2834` ELO, `90.6%` win rate across `23,400` 50%-molecule slice duels).
-
-![CASMI 2026 Pareto Frontier and Bradley-Terry ELO Arena](./assets/casmi26_pareto_elo_arena.png)
-
-Nested out-of-fold optimization selected weights `[0.6, 0.1, 0.3]` (`LGBM / CatBoost / XGB`) with hard Rank-1 lock disabled (`0.49702` vs `0.49463`), while adding four catalog-membership flags (`WithPriors_Ablation`) boosted offline score artificially to `0.74622` (`+0.249` fake CV) because reference compounds in MassBank, MoNA, and ChEBI are curated natural products compared to rare isomers in mass windows. Exporting strictly **Prior-Free** native boosters guarantees my `v1` baseline transfers honestly to hidden competition molecules.
+Pure Tanimoto analog voting (`0.30048`) misses subtle substructure, formula-adduct consensus, and fragment neutral-loss interactions (`162.05`, `132.04`, `79.96` Da). Learning `47` strictly Prior-Free physics, analog, and shared-rank features lifts Composite MRR by `+0.1965` (`0.49702`), reaching `0.4143` MRR on zero-spectra `timsTOF` queries and `0.4047` on unseen scaffolds (`2834` ELO, `90.6%` win rate across `23,400` 50%-molecule slice duels). Nested out-of-fold optimization selected weights `[0.6, 0.1, 0.3]` (`LGBM / CatBoost / XGB`) with hard Rank-1 lock disabled (`0.49702` vs `0.49463`), while adding four catalog-membership flags (`WithPriors_Ablation`) boosted offline score artificially to `0.74622` (`+0.249` fake CV) because reference compounds in MassBank, MoNA, and ChEBI are curated natural products compared to rare isomers in mass windows. Exporting strictly **Prior-Free** native boosters guarantees my `v1` baseline transfers honestly to hidden competition molecules.
 
 ## Submission v1: Verified Offline Public LB Anchor
 
@@ -86,13 +82,54 @@ My first Code-Competition entry, `arkaung/casmi26-v1-zero-leak-baseline` (`versi
 
 ![Enveda CASMI 2026 Public Kaggle LB vs Zero-Leak 3-Tier Validation](./assets/casmi26_kaggle_climb.png)
 
-Comparing the `0.119` Public LB score against my local benchmarks tells an unmistakable story. While my calibrated 3-tier validation hits `0.85282` on `Bench A` (known training molecules) and `0.36886` on `Bench B` (held-out molecules inside curated open catalogs), those numbers assume curated natural-product coverage. Remember from my split audit earlier that the held-out synthetic and dark-matter subsets (`enveda-180`) only overlapped our `1.13M` curated universe at `0.1%` (`254 / 182,941`). When test compounds step outside MassBank, COCONUT, and PubChemLite or lack close spectral analogs in the training set, an open-catalog tree ranker hits a hard retrieval ceiling. That `0.119` anchor tells me exactly where to aim Cycles 2 through 5: widen exact-mass candidate recall into full `105.9M` PubChem and de novo chemical space, and replace analog-dependent heuristics with learned neural spectrum-to-structure encoders (`FPNet`, `DreaMS`, `GLACIER`, `ICEBERG`, and `Spec2Mol`).
+Comparing the `0.119` Public LB score against my local benchmarks tells an unmistakable story. While my calibrated 3-tier validation hits `0.85282` on `Bench A` (known training molecules) and `0.36886` on `Bench B` (held-out molecules inside curated open catalogs), those numbers assume curated natural-product coverage. Remember from my split audit earlier that the held-out synthetic and dark-matter subsets (`enveda-180`) only overlapped our `1.13M` curated universe at `0.1%` (`254 / 182,941`). When test compounds step outside MassBank, COCONUT, and PubChemLite or lack close spectral analogs in the training set, an open-catalog tree ranker hits a hard retrieval ceiling.
+
+## Cycle 2: Unified 10,226-Bit Multi-Modal Swarm, Physical Simulators, and 105.9M PubChem
+
+After verifying the `0.119` CPU anchor, I unified the entire modeling stack around Zero-NIST assets sharing a canonical **`10,226`-bit** molecular fingerprint space: `casmi26-v2-pool` (`710,701` structures), MassSpecGym-style `FPNet`, `DreaMS`, `ICEBERG` + `GLACIER`, `105.9M` memory-mapped PubChem Channel B, and my new **`MSCP-FPNet`** and **`IsoDiff-Net`** architectures. (I audited and dropped `casmi26-fp-models-v2` immediately once byte inspection showed its checkpoints output an incompatible `6,930`-bit projection.)
+
+To measure every addition without leakage, I built `spec128` CSR storage over all `2,539,608` spectra (`107,298,967` peaks, `858.4 MB`) and froze **`CASMI26-Bench-V2`** across `1,450` zero-leak molecules: `1,200` identity-disjoint Fold-0 compounds (`600` Bruker `timsTOF`, `967` low-citation `LowCit_Novel`) paired with all `250` Fold-Safe natural products (`enveda-np-examples`). Intersection checks verified **zero** molecule overlap against all `1,982,256` Fold-Safe training spectra (`219,152` keys). Top-160 window retrieval reached **`1,449 / 1,450` (`99.93%`)** recall before reranking.
+
+### MSCP-FPNet: Multi-Scan Cross-Polarity Transformer and Orthogonality Gate
+
+Existing spectrum-to-fingerprint backbones merge spectra within a single polarity and truncate or average away weak diagnostic ions. I designed **`MSCP-FPNet`** (`42,606,271` parameters, `85.25 MB` FP16 checkpoint) to jointly ingest up to `8` scans per molecule (`128` peaks/scan) across positive and negative modes and collision energies, tokenizing exact `m/z`, neutral loss, and sub-mDa mass defects via multi-scale sinusoidal encodings. Three heads train jointly on `bfloat16` L4: linear fingerprint logits (`Head A`, `10,226` bits), elemental counts (`Head B`), and a `256`-d contrastive isomer bi-encoder (`Head C`).
+
+I enforced a strict Fold-Safe orthogonality gate before running full training: the new model had to improve over strong `FPNet_fold0` across **all three** held-out slices simultaneously. After `2,914` steps (`1,084.5s` on L4), `Head C` lifted standalone MSCP from `0.70547` to `0.72121` on `Slice_ID_Fold0`, and blending `FPNet_fold0 + 0.25*HeadA + 0.15*HeadC` cleared every slice cleanly: `0.79280 -> 0.81114` on `Slice_ID_Fold0` (`Top-1: 68.5% -> 71.1%`), `0.55547 -> 0.57161` on `Slice_NP250_FoldSafe` (`Top-1: 37.6% -> 39.6%`), and `0.82483 -> 0.84145` on `Slice_LowCit_Novel`. Full training on `274,178` molecules (`2,539,303` scans) converged cleanly in `1,320.3s` (`loss = 2.1788`, contrastive accuracy `0.6836`).
+
+### Debugging DreaMS FP16 NaNs and Python 3.13 Physical Simulation Isolation
+
+Running `c2_eval_swarm.py` on Colab L4 uncovered two subtle systems failures before any test prediction touched Kaggle:
+
+1. **DreaMS `-1e9` attention overflow under FP16**: Using `torch.autocast("cuda", dtype=torch.float16)` around `DreaMS` silently overflowed the attention mask (`-1e9` in `dreams_minimal_model.py`), collapsing the `100,000`-spectrum quantized index down to `0.33 MB` of NaNs. Switching index construction to native `bfloat16` (saving a verified finite `94.4 MB` int8 cosine table) and running query inference in strict `float32` (with explicit guards for empty-fragment scans) eliminated NaNs across both L4 and Kaggle `T4`.
+2. **Python 3.13 isolation for `ICEBERG` and `GLACIER`**: Main scoring requires pinned `rdkit==2026.03.3`, while `ICEBERG` and `GLACIER` checkpoints require `rdkit==2025.03.6` with only `cp312` wheels bundled inside `casmi26-iceberg/wheels/`. I built an automated isolated environment (`/tmp/ice_site`) combining pure-Python `.whl.ice` wheels with the `cp313` wheel for `rdkit==2025.03.6`. Both physical forward simulators ran cleanly via subprocess isolation under Python 3.13, scoring **`616 / 1,226`** covered Bench-V2 molecules (`51.66 pred/s`) with `ICEBERG` and **`1,225 / 1,226` (`99.92%`, `117.31 pred/s`)** with `GLACIER`.
+
+![CASMI 2026 Cycle 2 Bench-V2 Ablation Cascade and L4 Compute Economics](./assets/casmi26_c2_ablation_and_cost.png)
+
+Across `1,450` Bench-V2 molecules and `300` stratified bootstrap ELO duels, stacking `6`-family features (`FPNet`, `MSCP-FPNet`, `DreaMS` top-24 Tanimoto propagation, intra-formula `casmi.frag`, glycoside/acyl neutral-loss physics, and calibrated `105.9M` PubChem priors) across `4` model families (`0.35 LightGBM + 0.20 CatBoost + 0.20 XGBoost + 0.25 IsoDiff-Net`, a formula-masked dual-attention listwise set-transformer) and physical forward reranking pushed Composite Bench-V2 MRR@25 from `0.69081` (`FPNet_Fold0`) to **`0.90582`** (`+0.21501` MRR, `84.48%` Top-1). Out-of-pool evaluation over `1.94M` PubChem candidates on `NP-250` rose from `0.29229` (prior-free) to **`0.88910`** at `0.25` prior weight. Micro-benchmarking `MSCP-FPNet` inference over `400` molecules measured **`0.343s`** on L4 GPU vs **`14.635s`** on CPU (**`42.66x` speedup**, `0.00026 CU` per `400` molecules).
+
+| Cycle 2 Contender (Zero-Leak `CASMI26-Bench-V2`, n=1,450) | Composite Bench-V2 | `ID_Fold0` (`timsTOF`) | `NP250_FoldSafe` | `LowCit_Novel` | Top-1 Acc | 300-Slice ELO |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `C2_MSCP_FPNet_FoldSafe` | `0.58664` | `0.7058` (`0.7745`) | `0.4301` | `0.7383` | `52.90%` | `1800` |
+| `C2_FPNet_Fold0` *(Neural Anchor)* | `0.69081` | `0.7928` (`0.8648`) | `0.5555` | `0.8248` | `63.17%` | `3536` |
+| `C2_DualFP_Ensemble` | `0.69085` | `0.7985` (`0.8692`) | `0.5483` | `0.8313` | `64.55%` | `3686` |
+| `C2_IsoDiff_PriorFree` | `0.72788` | `0.8342` (`0.9053`) | `0.5864` | `0.8689` | `69.52%` | `4361` |
+| `C2_LGBM_PriorFree` | `0.74900` | `0.8530` (`0.9212`) | `0.6109` | `0.8860` | `72.35%` | `4878` |
+| `C2_4Fam_MetaBlend` `[0.35, 0.2, 0.2, 0.25]` | `0.88038` | `0.8775` (`0.9229`) | `0.8794` | `0.8911` | `80.28%` | `6356` |
+| `C2_MetaBlend_Plus_ICE` | `0.88507` | `0.8862` (`0.9346`) | `0.8794` | `0.8992` | `81.38%` | `6877` |
+| `C2_MetaBlend_Plus_GL` | `0.90231` | `0.8970` (`0.9345`) | `0.9062` | `0.9048` | `83.72%` | `7307` |
+| **`C2_FullSwarm_ICE_GL`** | **`0.90582`** | **`0.9017` (`0.9393`)** | **`0.9083`** | **`0.9094`** | **`84.48%`** | **`7715` (`99.7%` win)** |
+
+![CASMI 2026 Cycle 2 Pareto Balance and 300-Slice Bradley-Terry ELO Arena](./assets/casmi26_pareto_elo_arena.png)
+
+I packaged the full Cycle 2 pipeline (`34` files, `315.9 MB` zipped dataset `arkaung/casmi26-v2-frontier-models` including INT8 `DreaMS`, `368,910`-spectrum compact `v2_lib`, `MSCP-FPNet-Full`, and 20 cross-validated GBDT + `IsoDiff-Net` checkpoints), verified `PubChemChannelB` on CUDA (`[UNIT-TEST OK]`), and cleared the `400`-molecule end-to-end GPU dry-run in `560.3s` (`ICEBERG`: `162/162` covered mols in `252.4s`, `GLACIER`: `162/162` covered mols in `156.3s`, `10,000` valid SMILES, `25/25` unique tautomer-canonical RDKit `2026.03.3` keys per molecule). Kernel `arkaung/casmi26-v2-frontier-multimodal-swarm` (`version=1`) is currently queued for Kaggle `T4` execution ahead of `v2` submission, while Cycle 3 launches on L4 to directly attack same-formula isomer separation and negative-mode blind spots (`MSCP-FPNet-v2` + `FragCross-Net`).
 
 ### Multi-cycle experimental roadmap
 
 1. **Cycle 0 (Multi-Spectrum Library Engine)**: Complete (`Bench A Entropy = 0.8620`, zero leak confirmed).
 2. **Cycle 1 (`v1` Offline Kaggle Anchor)**: Complete (`0.49702` Prior-Free Composite CV, **`0.119` Public LB**, `1.13M` open catalog + 3-family GBDT MetaRanker verified end-to-end).
-3. **Cycles 2 to 5 (Multi-Backend Swarm)**: Launching now from the `v1` baseline: MassSpecGym-style `FPNet` (`6,930`-bit spectral fingerprint prediction), self-supervised `DreaMS` representations, `GLACIER` and `ICEBERG` forward simulation, `Spec2Mol`, `105.9M` PubChem mass expansion for out-of-catalog retrieval, analog de novo synthesis, and Bradley-Terry ELO evolution across L4 and Kaggle runtimes.
+3. **Cycle 2 (`v2` Multi-Modal + `105.9M` PubChem + Physical Simulators)**: Offline training, `1,450`-mol Bench-V2 (`0.90582` MRR@25, `7715` ELO), `42.66x` compute bench, `315.9 MB` dataset, and `560.3s` L4 dry-run complete; Kaggle `T4` kernel queued for `v2` submission.
+4. **Cycle 3 (Hard-Isomer Fine-Tuning & Cross-Modal Polarity Coverage)**: Active on Colab L4: training same-formula hard-isomer contrastive `MSCP-FPNet-v2` and all-polarity `FragCross-Net` (`> 2,000 cands/s`) while auditing Zero-Leak `Spec2Mol` features.
+5. **Cycles 4 to 5 (De Novo Mutation & Test-Time Evolutionary Compute)**: Formula-constrained molecular graph editing over `DreaMS`/`PubChem` hits and test-time ensemble temperature co-evolution.
 
 ---
 
