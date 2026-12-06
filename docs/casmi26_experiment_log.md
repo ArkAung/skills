@@ -39,6 +39,10 @@ Because each benchmark version changed split populations, pool construction, and
 
 ## 3. Cycle 0 and Cycle 1 Quantitative Ledger (`Bench V1`)
 
+**Hyperparameters and Configuration (`Bench V1`)**:
+- `C1_MetaBlend_PriorFree` weights (`[LightGBM, CatBoost, XGBoost]`): `[0.6, 0.1, 0.3]` over `47` strictly prior-free features (`method="average"` tie-invariant shared ranks; hard Rank-1 lock disabled at `0.49702` vs `0.49463`).
+- `Bench V1` open universe: `1,130,944` canonical keys (`Train`: `274,115`, `COCONUT 2.0`: `436,389`, `PubChemLite CC0`: `385,693`, `ChEBI + LIPID MAPS`: `93,783`), `Morgan2048` + `MACCS` bitvectors.
+
 | Cycle / Contender | Bench A (Known Ref) | Bench B (Zero-Spec) | Bench C (Unseen Scaffold) | Bench V1 Composite | Orthog. vs Lib / Recall@25 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | `C0_ModCosine` | `0.78111` (`Top1=0.700`) | `0.00000` | `0.00000` | `0.19528` | Direct baseline |
@@ -57,6 +61,8 @@ Because each benchmark version changed split populations, pool construction, and
 ## 4. Cycle 2 Full 13-Contender Bench-V2 & ELO Ledger (`c2_summary.json`)
 
 **Hyperparameters and Ensemble Configuration (`c2_meta`)**:
+- `MSCP-FPNet` architecture: `42,606,271` parameters (`85.25 MB` FP16 / `85.3 MB` full checkpoint), up to `8` scans/mol, `128` peaks/scan (`spec128` CSR storage: `107,298,967` peaks, `858.4 MB`), trained in `bfloat16` on L4 GPU (`1,320.3s` C2 full run, `loss=2.1788`, `acc_con=0.6836`).
+- `IsoDiff-Net`: formula-masked dual-attention listwise set-transformer comparing candidates within one query's slate.
 - 4-family ranker blend weights (`[LGBM, CatBoost, XGBoost, IsoDiff-Net]`): `[0.35, 0.20, 0.20, 0.25]`
 - Forward simulator rerank weights (`[ICEBERG, GLACIER]`): `[0.65, 0.65]` (`1,226` multi-isomer eligible molecules; `ICEBERG` cov `616/1,226`, `GLACIER` cov `1,225/1,226`)
 - Rank-1 lock guard: triggered when direct spectral `wc >= 0.96` with score gap `>= 0.08`
