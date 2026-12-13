@@ -1,20 +1,20 @@
 {
   "meta": {
-    "status": "running",
-    "phase": "Kaggle v3 GPU Scoring (ref=59794386)",
-    "cycle": "cycle35_v3_scoring",
+    "status": "idle",
+    "phase": "Kaggle v3 Scored: 0.250 Public LB (Rank 5785 / 7318)",
+    "cycle": "cycle35_v3_scored",
     "competition": "enveda-CASMI26-molecule-id-mass-spectra",
     "metric": "MRR@25",
     "best_cv_mrr": 0.749,
     "best_bench_a_mrr": 0.853,
     "best_bench_b_mrr": 0.61089,
     "best_bench_c_mrr": 0.88604,
-    "best_lb_mrr": 0.204,
-    "best_lb_rank": 5679,
-    "team_count": 7317,
+    "best_lb_mrr": 0.25,
+    "best_lb_rank": 5785,
+    "team_count": 7318,
     "daily_submissions_used": 1,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-13T07:53:54Z",
+    "updated_at_utc": "2026-12-13T08:09:55Z",
     "compute_bench_c2": {
       "n_molecules": 400,
       "mscp_l4_gpu_s": 0.343,
@@ -41,11 +41,11 @@
       "updated_at_utc": "2026-12-13T06:44:44Z"
     },
     "kaggle-t4": {
-      "status": "running",
+      "status": "idle",
       "backend": "Kaggle T4 GPU",
-      "task": "v3-gpu COMPLETE (839.4s, ICE/GL=164/400, PubChem=3225); hidden eval ref=59794386 PENDING",
-      "progress_pct": 85.0,
-      "updated_at_utc": "2026-12-13T07:53:54Z"
+      "task": "v3-gpu SCORED: 0.250 Public LB (Rank 5785 / 7318, ref=59794386, +0.046 over v2)",
+      "progress_pct": 100.0,
+      "updated_at_utc": "2026-12-13T08:09:55Z"
     }
   },
   "models": {
@@ -1032,11 +1032,11 @@
       "bench_b_mrr": 0.93579,
       "bench_c_mrr": 0.93541,
       "composite_mrr": 0.92801,
-      "public_lb": null,
-      "rank": null,
-      "status": "scoring",
-      "timestamp_utc": "2026-12-13T07:53:54Z",
-      "notes": "ref=59794386 | T4 GPU kernel COMPLETE in 839.4s (400 rows, PubChem=3225, ICE=164/400, GL=164/400); hidden eval PENDING"
+      "public_lb": 0.25,
+      "rank": 5785,
+      "status": "scored",
+      "timestamp_utc": "2026-12-13T08:09:55Z",
+      "notes": "ref=59794386 | T4 GPU (839.4s, PubChem=3225, ICE=164/400, GL=164/400) | Public LB 0.250 (+0.046 vs v2, Rank 5785/7318)"
     }
   ],
   "events": [
@@ -1147,6 +1147,12 @@
       "backend": "KAGGLE",
       "message": "Submitted v3-gpu (ref=59794386): T4 kernel COMPLETE in 839.4s (ICE=164/400, GL=164/400, PubChem=3225); awaiting Public LB",
       "formatted": "[2026-12-13T07:53:54Z] [KAGGLE] Submitted v3-gpu (ref=59794386): T4 kernel COMPLETE in 839.4s (ICE=164/400, GL=164/400, PubChem=3225); awaiting Public LB"
+    },
+    {
+      "timestamp_utc": "2026-12-13T08:09:55Z",
+      "backend": "KAGGLE",
+      "message": "v3-gpu SCORED: Public LB 0.250 (Rank 5785 / 7318, ref=59794386), +0.046 (+22.5%) over v2 and +0.131 (+110.1%) over v1",
+      "formatted": "[2026-12-13T08:09:55Z] [KAGGLE] v3-gpu SCORED: Public LB 0.250 (Rank 5785 / 7318, ref=59794386), +0.046 (+22.5%) over v2 and +0.131 (+110.1%) over v1"
     }
   ],
   "gallery": [

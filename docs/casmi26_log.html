@@ -1133,6 +1133,12 @@
 <td style="text-align:left"><code>1019.9s</code> (<code>~17m</code>), <code>3,225</code> PubChem hits</td>
 <td style="text-align:left"><code>0</code> CU (Kaggle quota slot <code>2/5</code>)</td>
 </tr>
+<tr>
+<td style="text-align:left">Kaggle <code>v3</code> End-to-End Inference (<code>400</code> mols)</td>
+<td style="text-align:left">Kaggle <code>Tesla T4</code> GPU (<code>16 GB</code>)</td>
+<td style="text-align:left"><code>839.4s</code> (<code>ICE=164/400 @ 42.2 pred/s</code>, <code>GL=164/400 @ 90.46 pred/s</code>)</td>
+<td style="text-align:left"><code>0</code> CU (Kaggle <code>v3</code> T4 GPU run)</td>
+</tr>
 </tbody>
 </table>
 <table>
@@ -1159,6 +1165,13 @@
 <td style="text-align:left"><code>FPNet + MSCP-FPNet + DreaMS + 4-Fam MetaRankers + 105.9M PubChem (3,225 hits)</code></td>
 <td style="text-align:left">Bench V2 4-Fam <code>0.88038</code> <em>(oracle ppm, pre-audit)</em></td>
 <td style="text-align:left"><strong><code>0.204</code></strong> (<strong>Rank <code>5679 / 7004</code></strong>, <code>+0.085</code> / <code>+71.4%</code>, <code>+862</code> ranks)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>v3</code></td>
+<td style="text-align:left"><code>arkaung/casmi26-v3-frontier-gpu</code> (<code>ver=1</code>, <code>ref=59794386</code>)</td>
+<td style="text-align:left"><code>C3.5 Real-Mass + Calibrated Z + Dual-FPNet + MSCP-v2 + FragCross-Net + ICE/GL (164/400) + PubChem (3,225 hits)</code></td>
+<td style="text-align:left">Bench V2 Real-Mass <code>0.92801</code> (<code>88.12%</code> Top-1)</td>
+<td style="text-align:left"><strong><code>0.250</code></strong> (<strong>Rank <code>5785 / 7318</code></strong>, <code>+0.046</code> / <code>+22.5%</code> vs <code>v2</code>, <code>+110.1%</code> vs <code>v1</code>)</td>
 </tr>
 </tbody>
 </table>

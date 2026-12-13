@@ -155,11 +155,13 @@ Hypothesis: replacing random in-batch negatives with `K=16` same-formula hard ne
 | `ICEBERG` Forward Simulator (`616 / 1,226` eval, `162/162` test) | Colab L4 (`4.86 GB VRAM`) | `51.7 pred/s` eval (`60.6 pred/s` / `252s` test) | Amortized in `casmi-l4` session (`131.54 CU` remaining across C0-C3) |
 | `GLACIER` Forward Simulator (`1,225 / 1,226` eval, `162/162` test) | Colab L4 (Py3.13 `/tmp/ice_site`) | `117.3 pred/s` eval (`96.5 pred/s` / `156s` test) | Fastest multi-adduct physical scorer |
 | Kaggle `v2` End-to-End Inference (`400` mols) | Kaggle CPU Worker (`32-bit fp32`) | `1019.9s` (`~17m`), `3,225` PubChem hits | `0` CU (Kaggle quota slot `2/5`) |
+| Kaggle `v3` End-to-End Inference (`400` mols) | Kaggle `Tesla T4` GPU (`16 GB`) | `839.4s` (`ICE=164/400 @ 42.2 pred/s`, `GL=164/400 @ 90.46 pred/s`) | `0` CU (Kaggle `v3` T4 GPU run) |
 
 | Submission Version | Kernel Slug & Ref | Configuration Summary | Bench-V1 / Bench-V2 Ref | External Kaggle Public LB & Rank |
 | :--- | :--- | :--- | :--- | :--- |
 | `v1` | `arkaung/casmi26-v1-zero-leak-baseline` (`ref=59426004`) | CPU Prior-Free (`1.13M` pool, no PubChem Channel B, no `MSCP-FPNet`, no `ICE/GL`) | Bench V1 prior-free `0.49702` | **`0.119`** (Rank `6541 / 6997`) |
 | `v2` | `arkaung/casmi26-v2-frontier-cpu` (`ver=1`, `ref=59457362`) | `FPNet + MSCP-FPNet + DreaMS + 4-Fam MetaRankers + 105.9M PubChem (3,225 hits)` | Bench V2 4-Fam `0.88038` *(oracle ppm, pre-audit)* | **`0.204`** (**Rank `5679 / 7004`**, `+0.085` / `+71.4%`, `+862` ranks) |
+| `v3` | `arkaung/casmi26-v3-frontier-gpu` (`ver=1`, `ref=59794386`) | `C3.5 Real-Mass + Calibrated Z + Dual-FPNet + MSCP-v2 + FragCross-Net + ICE/GL (164/400) + PubChem (3,225 hits)` | Bench V2 Real-Mass `0.92801` (`88.12%` Top-1) | **`0.250`** (**Rank `5785 / 7318`**, `+0.046` / `+22.5%` vs `v2`, `+110.1%` vs `v1`) |
 
 ![CASMI 2026 Kaggle Public LB vs Offline Validation Trajectory](./assets/casmi26_kaggle_climb.png)
 
