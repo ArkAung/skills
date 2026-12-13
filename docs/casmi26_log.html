@@ -929,12 +929,168 @@
 <li>Logged training accuracies: <code>acc_fp = 0.7761</code>, <code>acc_con = 0.7920</code>.</li>
 <li>Saved weight artefact on L4 workspace: <code>/content/casmi26/c3_models/mscp_v2_full.pt</code> (<code>85.3 MB</code>).</li>
 </ul>
-<h2>6. Engineering Fixes &amp; Debugging Ledger</h2>
+<p><strong>Cycle 3 Hard-Isomer Peak-to-Candidate Cross-Attention (<code>FragCross-Net</code>, FoldSafe Gate)</strong>:</p>
+<ul>
+<li><code>9,396,993</code> parameters (<code>18.79 MB</code> fp16), 24-slot Spectral Perceiver + pool-centered candidate fingerprint encoder + 2 permutation-equivariant candidate self/cross-attention blocks (<code>zero</code> positional bias). Trained <code>7,663</code> steps (<code>601.4s</code>) on <code>casmi-l4</code> with online top-23 hard + 8 random same-formula decoy mining.</li>
+<li>FoldSafe Gate (<code>c3_fragcross_gate.json</code>): <code>blend_fp_v2_fc_0.15</code> reached <code>Composite_50_50 = 0.69805</code> vs <code>blend_fp_v2 = 0.69557</code> (<code>+0.00248</code> &gt; <code>+0.00200</code> gate threshold -&gt; <strong><code>fc_gate_passed: true</code></strong>), raising <code>Slice_ID_Fold0_MRR25</code> <code>0.81645 -&gt; 0.82242</code> (<code>Top-1 = 0.72917</code>) and <code>Slice_LowCit_MRR25</code> <code>0.84656 -&gt; 0.85178</code> with <code>1,444 / 1,450</code> (<code>99.59%</code>) top-64 recall.</li>
+</ul>
+<p><strong>Cycle 3 Complete 14-Contender Leaderboard on <code>CASMI26-Bench-V2</code> (<code>c3_summary.json</code>, <code>511.4s</code>, <code>68</code> features with prior / <code>55</code> prior-free)</strong>:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Model / Contender</th>
+<th style="text-align:left"><code>Slice_ID_Fold0</code></th>
+<th style="text-align:left"><code>Slice_ID_Fold0_timsTOF</code></th>
+<th style="text-align:left"><code>Slice_NP250_FoldSafe</code></th>
+<th style="text-align:left"><code>Slice_LowCit_Novel</code></th>
+<th style="text-align:left"><code>Composite_BenchV2</code></th>
+<th style="text-align:left"><code>Top1_All</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>C3_FragCross_Top64</code></td>
+<td style="text-align:left"><code>0.70213</code></td>
+<td style="text-align:left"><code>0.77850</code></td>
+<td style="text-align:left"><code>0.37801</code></td>
+<td style="text-align:left"><code>0.73429</code></td>
+<td style="text-align:left"><code>0.56110</code></td>
+<td style="text-align:left"><code>0.51724</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_MSCP_v2_FoldSafe</code></td>
+<td style="text-align:left"><code>0.73082</code></td>
+<td style="text-align:left"><code>0.80444</code></td>
+<td style="text-align:left"><code>0.44808</code></td>
+<td style="text-align:left"><code>0.76323</code></td>
+<td style="text-align:left"><code>0.60845</code></td>
+<td style="text-align:left"><code>0.56069</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_FPNet_Fold0</code> <em>(Baseline)</em></td>
+<td style="text-align:left"><code>0.79280</code></td>
+<td style="text-align:left"><code>0.86479</code></td>
+<td style="text-align:left"><code>0.55547</code></td>
+<td style="text-align:left"><code>0.82483</code></td>
+<td style="text-align:left"><code>0.69081</code></td>
+<td style="text-align:left"><code>0.63172</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_DualFP_v2</code></td>
+<td style="text-align:left"><code>0.81519</code></td>
+<td style="text-align:left"><code>0.88493</code></td>
+<td style="text-align:left"><code>0.57133</code></td>
+<td style="text-align:left"><code>0.84502</code></td>
+<td style="text-align:left"><code>0.70993</code></td>
+<td style="text-align:left"><code>0.66000</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_IsoDiff_PriorFree</code></td>
+<td style="text-align:left"><code>0.83430</code></td>
+<td style="text-align:left"><code>0.90619</code></td>
+<td style="text-align:left"><code>0.59865</code></td>
+<td style="text-align:left"><code>0.86857</code></td>
+<td style="text-align:left"><code>0.73340</code></td>
+<td style="text-align:left"><code>0.69793</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_LGBM_PriorFree</code></td>
+<td style="text-align:left"><strong><code>0.86213</code></strong></td>
+<td style="text-align:left"><strong><code>0.92800</code></strong></td>
+<td style="text-align:left"><strong><code>0.64632</code></strong></td>
+<td style="text-align:left"><strong><code>0.89478</code></strong></td>
+<td style="text-align:left"><strong><code>0.76991</code></strong></td>
+<td style="text-align:left"><strong><code>0.74276</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_IsoDiff_WithPrior</code></td>
+<td style="text-align:left"><code>0.84547</code></td>
+<td style="text-align:left"><code>0.91063</code></td>
+<td style="text-align:left"><code>0.85714</code></td>
+<td style="text-align:left"><code>0.86499</code></td>
+<td style="text-align:left"><code>0.85365</code></td>
+<td style="text-align:left"><code>0.76069</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_CatBoost_WithPrior</code></td>
+<td style="text-align:left"><code>0.88011</code></td>
+<td style="text-align:left"><code>0.92229</code></td>
+<td style="text-align:left"><code>0.82154</code></td>
+<td style="text-align:left"><code>0.89426</code></td>
+<td style="text-align:left"><code>0.85588</code></td>
+<td style="text-align:left"><code>0.79241</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_XGB_WithPrior</code></td>
+<td style="text-align:left"><code>0.87814</code></td>
+<td style="text-align:left"><code>0.92640</code></td>
+<td style="text-align:left"><code>0.87463</code></td>
+<td style="text-align:left"><code>0.89342</code></td>
+<td style="text-align:left"><code>0.87885</code></td>
+<td style="text-align:left"><code>0.80690</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_4Fam_MetaBlend</code></td>
+<td style="text-align:left"><code>0.88179</code></td>
+<td style="text-align:left"><code>0.93071</code></td>
+<td style="text-align:left"><code>0.87011</code></td>
+<td style="text-align:left"><code>0.89750</code></td>
+<td style="text-align:left"><code>0.87889</code></td>
+<td style="text-align:left"><code>0.80759</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_MetaBlend_Plus_ICE</code></td>
+<td style="text-align:left"><code>0.88995</code></td>
+<td style="text-align:left"><code>0.94018</code></td>
+<td style="text-align:left"><code>0.87011</code></td>
+<td style="text-align:left"><code>0.90404</code></td>
+<td style="text-align:left"><code>0.88314</code></td>
+<td style="text-align:left"><code>0.81655</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_LGBM_WithPrior</code></td>
+<td style="text-align:left"><code>0.88498</code></td>
+<td style="text-align:left"><code>0.93077</code></td>
+<td style="text-align:left"><code>0.87610</code></td>
+<td style="text-align:left"><code>0.90130</code></td>
+<td style="text-align:left"><code>0.88343</code></td>
+<td style="text-align:left"><code>0.81448</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C3_MetaBlend_Plus_GL</code></td>
+<td style="text-align:left"><code>0.90072</code></td>
+<td style="text-align:left"><code>0.94115</code></td>
+<td style="text-align:left"><strong><code>0.90451</code></strong></td>
+<td style="text-align:left"><code>0.90897</code></td>
+<td style="text-align:left"><code>0.90366</code></td>
+<td style="text-align:left"><code>0.84483</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>C3_FullSwarm_ICE_GL</code></strong></td>
+<td style="text-align:left"><strong><code>0.90438</code></strong></td>
+<td style="text-align:left"><strong><code>0.94490</code></strong></td>
+<td style="text-align:left"><strong><code>0.90451</code></strong></td>
+<td style="text-align:left"><strong><code>0.91224</code></strong></td>
+<td style="text-align:left"><strong><code>0.90562</code></strong></td>
+<td style="text-align:left"><strong><code>0.84897</code></strong></td>
+</tr>
+</tbody>
+</table>
+<p><em>(Caveat below applies: <code>Bench-V2</code> in Cycles 2-3 used theoretical exact <code>bench_v2.mass</code>, motivating Cycle 3.5 on measured precursor masses.)</em></p>
+<h2>6. Engineering Fixes &amp; Debugging Ledger (Including <code>v2 = 0.204</code> Forensic Autopsy)</h2>
 <ol>
 <li><strong>DreaMS <code>float16</code> NaN Overflow</strong>: Inferring <a href="https://github.com/pluskal-lab/DreaMS">DreaMS</a> in <code>float16</code> triggered <code>NaN</code> activations inside transformer attention projections on high-intensity peaks; pinned inference strictly to <code>bfloat16</code> on L4 GPU and <code>float32</code> on CPU.</li>
 <li><strong>Python 3.13 + Forward Simulator Dependency Conflict</strong>: Running <a href="https://iceberg-ms.mit.edu/">ICEBERG</a> and <a href="https://arxiv.org/html/2606.29161v1">GLACIER</a> alongside pinned <code>RDKit 2026.03.3</code> inside one environment hit <code>numpy</code>/package version collisions. Isolated both simulators under <code>/tmp/ice_site</code> with dedicated wheel isolation cleanly preserving zero version pollution for <code>metric_key</code> hashing.</li>
 <li><strong>Pinned RDKit Kaggle Wheel</strong>: Installed <code>/kaggle/input/datasets/dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets/rdkit-2026-3-3-wheel/rdkit-2026-3-3-cp313-cp313-manylinux_2_28_x86_64.whl</code> at kernel init (<code>[INIT] Active RDKit version: 2026.03.3</code>) so submission key deduplication matches offline CV exactly.</li>
 <li><strong>Kaggle <code>v2</code> T4 Queue Timeout -&gt; CPU Fallback</strong>: Pushing <code>arkaung/casmi26-v2-frontier-nb</code> (<code>kernelId: 150097204</code>, <code>Tesla T4</code>) remained <code>QUEUED</code> past <code>900s</code>. Switched cleanly to <code>arkaung/casmi26-v2-frontier-cpu</code> (<code>kernelId: 150099769</code>, <code>enable_gpu: false</code>), which started running within <code>25s</code>, initialized <code>12</code> memory-mapped PubChem bins (<code>105.9M</code> index), produced <code>400</code> verified submission rows with <code>3,225</code> PubChem rescues in <code>1019.9s</code> (<code>0</code> tracebacks), while intentionally setting <code>ICEBERG cov=0/400</code> and <code>GLACIER cov=0/400</code> to fit safely inside CPU latency bounds.</li>
+<li><strong>Forensic Autopsy of the Kaggle <code>v2</code> (<code>0.204</code>) vs <code>Bench-V2</code> (<code>0.88038</code>) Gap</strong>: Pulling and auditing the exact scored <code>submission.csv</code> (<code>ref=59457362</code>), model weights, and feature gains uncovered four concrete defects:
+<ul>
+<li><strong><code>10.94x</code> Logit Scale Mismatch Between CV Training and Kaggle Inference</strong>: MetaRankers (<code>c2_lgb_f0</code>, <code>CatBoost</code>, <code>XGBoost</code>, <code>IsoDiffNet</code>) trained on <code>fpnet_fold0</code> (<code>z_std = 1.708</code>, raw dot range <code>[-59.5, 36.6]</code>), with <code>c2_lgb_f0</code> placing <strong><code>54.17%</code> of total gain on unscaled <code>fp_gap</code></strong> (<code>(s_fp - max) / 100.0</code>) and <code>9.00%</code> on <code>ms_gap</code>, whereas <code>casmi26_v2_inference.py</code> swapped in <code>fpnet_full1</code> (<code>z_std = 18.686</code>, range <code>[-363.6, 890.1]</code>) and <code>mscp_c2_full</code> (<code>z_std = 0.082</code>, <code>~228x</code> smaller; <code>mscp_v2_full</code> <code>z_std = 0.085</code>). That exploded tree splits and saturated <code>delta_fz / 20.0</code> in PubChem Channel B so unranked PubChem Kekule structures overwrote Rank #1 on <strong><code>30 / 400</code> (<code>7.5%</code>)</strong> queries and occupied <code>33.2%</code> (<code>133 / 400</code>) of Top-25 lists (<code>avg 2.05 / 25</code> slots).</li>
+<li><strong><code>0.000000 ppm</code> Oracle Mass Leak in Offline <code>Bench-V2</code></strong>: Auditing <code>c2_lgb_f0</code> showed <strong><code>abs_ppm</code> held <code>4.50%</code> gain</strong> while <code>bench_v2.parquet[&quot;mass&quot;]</code> matched <code>pool_meta.parquet</code> to <strong><code>0.000000 ppm</code> median/max</strong>; true measured <code>timsTOF</code> <code>precursor_mz</code> across those same <code>1,450</code> molecules carries <strong><code>1.17 ppm</code> median</strong> (<code>p75 = 2.12 ppm</code>, <code>p95 = 3.69 ppm</code>, <code>21 / 1,450 &gt; 10 ppm</code>).</li>
+<li><strong>Missing Shifted-Peak Spectral Analog Engine &amp; Single-View FPNet</strong>: <code>c2</code> omitted <code>casmi.spectra.search_shift</code> modified-cosine analog propagation (<code>+/- 150 Da</code>, <code>DreaMS</code> held just <code>0.95%</code> gain), evaluated merged-only <code>FPNet</code> per polarity (missing single-scan + merged dual-view logit averaging), and injected PubChem outside the unified MetaRanker.</li>
+<li><strong>CPU Simulator Blindness &amp; Missing Post-Fusion Guards</strong>: <code>v2</code> CPU had <code>0 / 400</code> ICEBERG/GLACIER coverage (<code>-0.0254</code> offline delta) and omitted Formula-Consensus Overlay, Rank-1 Margin Lock (<code>KEEP1</code>), and STRAT weak-query guards. All four fixes ship together in Cycle 3.5 prior to Kaggle <code>v3</code>.</li>
+</ul>
+</li>
 </ol>
 <h2>7. Compute Cost Benchmark &amp; Kaggle Submission Ledger</h2>
 <table>
@@ -963,7 +1119,7 @@
 <td style="text-align:left"><code>ICEBERG</code> Forward Simulator (<code>616 / 1,226</code> eval, <code>162/162</code> test)</td>
 <td style="text-align:left">Colab L4 (<code>4.86 GB VRAM</code>)</td>
 <td style="text-align:left"><code>51.7 pred/s</code> eval (<code>60.6 pred/s</code> / <code>252s</code> test)</td>
-<td style="text-align:left">Amortized in <code>casmi-l4</code> session (<code>133.36 CU</code> total across C0-C3)</td>
+<td style="text-align:left">Amortized in <code>casmi-l4</code> session (<code>131.54 CU</code> remaining across C0-C3)</td>
 </tr>
 <tr>
 <td style="text-align:left"><code>GLACIER</code> Forward Simulator (<code>1,225 / 1,226</code> eval, <code>162/162</code> test)</td>
@@ -1001,8 +1157,8 @@
 <td style="text-align:left"><code>v2</code></td>
 <td style="text-align:left"><code>arkaung/casmi26-v2-frontier-cpu</code> (<code>ver=1</code>, <code>ref=59457362</code>)</td>
 <td style="text-align:left"><code>FPNet + MSCP-FPNet + DreaMS + 4-Fam MetaRankers + 105.9M PubChem (3,225 hits)</code></td>
-<td style="text-align:left">Bench V2 4-Fam <code>0.88038</code></td>
-<td style="text-align:left"><strong>Pending scoring</strong> (Audited OK, <code>400</code> rows)</td>
+<td style="text-align:left">Bench V2 4-Fam <code>0.88038</code> <em>(oracle ppm, pre-audit)</em></td>
+<td style="text-align:left"><strong><code>0.204</code></strong> (<strong>Rank <code>5679 / 7004</code></strong>, <code>+0.085</code> / <code>+71.4%</code>, <code>+862</code> ranks)</td>
 </tr>
 </tbody>
 </table>

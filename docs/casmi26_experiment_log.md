@@ -109,12 +109,42 @@ Hypothesis: replacing random in-batch negatives with `K=16` same-formula hard ne
 - Logged training accuracies: `acc_fp = 0.7761`, `acc_con = 0.7920`.
 - Saved weight artefact on L4 workspace: `/content/casmi26/c3_models/mscp_v2_full.pt` (`85.3 MB`).
 
-## 6. Engineering Fixes & Debugging Ledger
+**Cycle 3 Hard-Isomer Peak-to-Candidate Cross-Attention (`FragCross-Net`, FoldSafe Gate)**:
+- `9,396,993` parameters (`18.79 MB` fp16), 24-slot Spectral Perceiver + pool-centered candidate fingerprint encoder + 2 permutation-equivariant candidate self/cross-attention blocks (`zero` positional bias). Trained `7,663` steps (`601.4s`) on `casmi-l4` with online top-23 hard + 8 random same-formula decoy mining.
+- FoldSafe Gate (`c3_fragcross_gate.json`): `blend_fp_v2_fc_0.15` reached `Composite_50_50 = 0.69805` vs `blend_fp_v2 = 0.69557` (`+0.00248` > `+0.00200` gate threshold -> **`fc_gate_passed: true`**), raising `Slice_ID_Fold0_MRR25` `0.81645 -> 0.82242` (`Top-1 = 0.72917`) and `Slice_LowCit_MRR25` `0.84656 -> 0.85178` with `1,444 / 1,450` (`99.59%`) top-64 recall.
+
+**Cycle 3 Complete 14-Contender Leaderboard on `CASMI26-Bench-V2` (`c3_summary.json`, `511.4s`, `68` features with prior / `55` prior-free)**:
+
+| Model / Contender | `Slice_ID_Fold0` | `Slice_ID_Fold0_timsTOF` | `Slice_NP250_FoldSafe` | `Slice_LowCit_Novel` | `Composite_BenchV2` | `Top1_All` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `C3_FragCross_Top64` | `0.70213` | `0.77850` | `0.37801` | `0.73429` | `0.56110` | `0.51724` |
+| `C3_MSCP_v2_FoldSafe` | `0.73082` | `0.80444` | `0.44808` | `0.76323` | `0.60845` | `0.56069` |
+| `C3_FPNet_Fold0` *(Baseline)* | `0.79280` | `0.86479` | `0.55547` | `0.82483` | `0.69081` | `0.63172` |
+| `C3_DualFP_v2` | `0.81519` | `0.88493` | `0.57133` | `0.84502` | `0.70993` | `0.66000` |
+| `C3_IsoDiff_PriorFree` | `0.83430` | `0.90619` | `0.59865` | `0.86857` | `0.73340` | `0.69793` |
+| `C3_LGBM_PriorFree` | **`0.86213`** | **`0.92800`** | **`0.64632`** | **`0.89478`** | **`0.76991`** | **`0.74276`** |
+| `C3_IsoDiff_WithPrior` | `0.84547` | `0.91063` | `0.85714` | `0.86499` | `0.85365` | `0.76069` |
+| `C3_CatBoost_WithPrior` | `0.88011` | `0.92229` | `0.82154` | `0.89426` | `0.85588` | `0.79241` |
+| `C3_XGB_WithPrior` | `0.87814` | `0.92640` | `0.87463` | `0.89342` | `0.87885` | `0.80690` |
+| `C3_4Fam_MetaBlend` | `0.88179` | `0.93071` | `0.87011` | `0.89750` | `0.87889` | `0.80759` |
+| `C3_MetaBlend_Plus_ICE` | `0.88995` | `0.94018` | `0.87011` | `0.90404` | `0.88314` | `0.81655` |
+| `C3_LGBM_WithPrior` | `0.88498` | `0.93077` | `0.87610` | `0.90130` | `0.88343` | `0.81448` |
+| `C3_MetaBlend_Plus_GL` | `0.90072` | `0.94115` | **`0.90451`** | `0.90897` | `0.90366` | `0.84483` |
+| **`C3_FullSwarm_ICE_GL`** | **`0.90438`** | **`0.94490`** | **`0.90451`** | **`0.91224`** | **`0.90562`** | **`0.84897`** |
+
+*(Caveat below applies: `Bench-V2` in Cycles 2-3 used theoretical exact `bench_v2.mass`, motivating Cycle 3.5 on measured precursor masses.)*
+
+## 6. Engineering Fixes & Debugging Ledger (Including `v2 = 0.204` Forensic Autopsy)
 
 1. **DreaMS `float16` NaN Overflow**: Inferring [DreaMS](https://github.com/pluskal-lab/DreaMS) in `float16` triggered `NaN` activations inside transformer attention projections on high-intensity peaks; pinned inference strictly to `bfloat16` on L4 GPU and `float32` on CPU.
 2. **Python 3.13 + Forward Simulator Dependency Conflict**: Running [ICEBERG](https://iceberg-ms.mit.edu/) and [GLACIER](https://arxiv.org/html/2606.29161v1) alongside pinned `RDKit 2026.03.3` inside one environment hit `numpy`/package version collisions. Isolated both simulators under `/tmp/ice_site` with dedicated wheel isolation cleanly preserving zero version pollution for `metric_key` hashing.
 3. **Pinned RDKit Kaggle Wheel**: Installed `/kaggle/input/datasets/dmitriigluzdov/casmi26-attributed-v4g-reproduction-assets/rdkit-2026-3-3-wheel/rdkit-2026-3-3-cp313-cp313-manylinux_2_28_x86_64.whl` at kernel init (`[INIT] Active RDKit version: 2026.03.3`) so submission key deduplication matches offline CV exactly.
 4. **Kaggle `v2` T4 Queue Timeout -> CPU Fallback**: Pushing `arkaung/casmi26-v2-frontier-nb` (`kernelId: 150097204`, `Tesla T4`) remained `QUEUED` past `900s`. Switched cleanly to `arkaung/casmi26-v2-frontier-cpu` (`kernelId: 150099769`, `enable_gpu: false`), which started running within `25s`, initialized `12` memory-mapped PubChem bins (`105.9M` index), produced `400` verified submission rows with `3,225` PubChem rescues in `1019.9s` (`0` tracebacks), while intentionally setting `ICEBERG cov=0/400` and `GLACIER cov=0/400` to fit safely inside CPU latency bounds.
+5. **Forensic Autopsy of the Kaggle `v2` (`0.204`) vs `Bench-V2` (`0.88038`) Gap**: Pulling and auditing the exact scored `submission.csv` (`ref=59457362`), model weights, and feature gains uncovered four concrete defects:
+   - **`10.94x` Logit Scale Mismatch Between CV Training and Kaggle Inference**: MetaRankers (`c2_lgb_f0`, `CatBoost`, `XGBoost`, `IsoDiffNet`) trained on `fpnet_fold0` (`z_std = 1.708`, raw dot range `[-59.5, 36.6]`), with `c2_lgb_f0` placing **`54.17%` of total gain on unscaled `fp_gap`** (`(s_fp - max) / 100.0`) and `9.00%` on `ms_gap`, whereas `casmi26_v2_inference.py` swapped in `fpnet_full1` (`z_std = 18.686`, range `[-363.6, 890.1]`) and `mscp_c2_full` (`z_std = 0.082`, `~228x` smaller; `mscp_v2_full` `z_std = 0.085`). That exploded tree splits and saturated `delta_fz / 20.0` in PubChem Channel B so unranked PubChem Kekule structures overwrote Rank #1 on **`30 / 400` (`7.5%`)** queries and occupied `33.2%` (`133 / 400`) of Top-25 lists (`avg 2.05 / 25` slots).
+   - **`0.000000 ppm` Oracle Mass Leak in Offline `Bench-V2`**: Auditing `c2_lgb_f0` showed **`abs_ppm` held `4.50%` gain** while `bench_v2.parquet["mass"]` matched `pool_meta.parquet` to **`0.000000 ppm` median/max**; true measured `timsTOF` `precursor_mz` across those same `1,450` molecules carries **`1.17 ppm` median** (`p75 = 2.12 ppm`, `p95 = 3.69 ppm`, `21 / 1,450 > 10 ppm`).
+   - **Missing Shifted-Peak Spectral Analog Engine & Single-View FPNet**: `c2` omitted `casmi.spectra.search_shift` modified-cosine analog propagation (`+/- 150 Da`, `DreaMS` held just `0.95%` gain), evaluated merged-only `FPNet` per polarity (missing single-scan + merged dual-view logit averaging), and injected PubChem outside the unified MetaRanker.
+   - **CPU Simulator Blindness & Missing Post-Fusion Guards**: `v2` CPU had `0 / 400` ICEBERG/GLACIER coverage (`-0.0254` offline delta) and omitted Formula-Consensus Overlay, Rank-1 Margin Lock (`KEEP1`), and STRAT weak-query guards. All four fixes ship together in Cycle 3.5 prior to Kaggle `v3`.
 
 ## 7. Compute Cost Benchmark & Kaggle Submission Ledger
 
@@ -122,13 +152,13 @@ Hypothesis: replacing random in-batch negatives with `K=16` same-formula hard ne
 | :--- | :--- | :--- | :--- |
 | `MSCP-FPNet` Inference (`400` mols, `c2_compute_bench.json`) | Colab L4 GPU (`22 GB`) | `0.343s` (`42.66x` speedup vs CPU) | `0.00026 CU / 400 mols` (`2.73 CU/hr`) |
 | `MSCP-FPNet` Inference (`400` mols, `c2_compute_bench.json`) | Devbox CPU (`2 vCPU`) | `14.635s` | Local CPU baseline |
-| `ICEBERG` Forward Simulator (`616 / 1,226` eval, `162/162` test) | Colab L4 (`4.86 GB VRAM`) | `51.7 pred/s` eval (`60.6 pred/s` / `252s` test) | Amortized in `casmi-l4` session (`133.36 CU` total across C0-C3) |
+| `ICEBERG` Forward Simulator (`616 / 1,226` eval, `162/162` test) | Colab L4 (`4.86 GB VRAM`) | `51.7 pred/s` eval (`60.6 pred/s` / `252s` test) | Amortized in `casmi-l4` session (`131.54 CU` remaining across C0-C3) |
 | `GLACIER` Forward Simulator (`1,225 / 1,226` eval, `162/162` test) | Colab L4 (Py3.13 `/tmp/ice_site`) | `117.3 pred/s` eval (`96.5 pred/s` / `156s` test) | Fastest multi-adduct physical scorer |
 | Kaggle `v2` End-to-End Inference (`400` mols) | Kaggle CPU Worker (`32-bit fp32`) | `1019.9s` (`~17m`), `3,225` PubChem hits | `0` CU (Kaggle quota slot `2/5`) |
 
 | Submission Version | Kernel Slug & Ref | Configuration Summary | Bench-V1 / Bench-V2 Ref | External Kaggle Public LB & Rank |
 | :--- | :--- | :--- | :--- | :--- |
 | `v1` | `arkaung/casmi26-v1-zero-leak-baseline` (`ref=59426004`) | CPU Prior-Free (`1.13M` pool, no PubChem Channel B, no `MSCP-FPNet`, no `ICE/GL`) | Bench V1 prior-free `0.49702` | **`0.119`** (Rank `6541 / 6997`) |
-| `v2` | `arkaung/casmi26-v2-frontier-cpu` (`ver=1`, `ref=59457362`) | `FPNet + MSCP-FPNet + DreaMS + 4-Fam MetaRankers + 105.9M PubChem (3,225 hits)` | Bench V2 4-Fam `0.88038` | **Pending scoring** (Audited OK, `400` rows) |
+| `v2` | `arkaung/casmi26-v2-frontier-cpu` (`ver=1`, `ref=59457362`) | `FPNet + MSCP-FPNet + DreaMS + 4-Fam MetaRankers + 105.9M PubChem (3,225 hits)` | Bench V2 4-Fam `0.88038` *(oracle ppm, pre-audit)* | **`0.204`** (**Rank `5679 / 7004`**, `+0.085` / `+71.4%`, `+862` ranks) |
 
 ![CASMI 2026 Kaggle Public LB vs Offline Validation Trajectory](./assets/casmi26_kaggle_climb.png)
