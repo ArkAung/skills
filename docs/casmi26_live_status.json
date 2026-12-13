@@ -1,8 +1,8 @@
 {
   "meta": {
     "status": "running",
-    "phase": "Cycle 3.5 Complete (0.92801 Real-Mass Swarm) -> Deploying Kaggle v3 GPU",
-    "cycle": "cycle35_deploy_v3",
+    "phase": "Kaggle v3 GPU Scoring (ref=59794386)",
+    "cycle": "cycle35_v3_scoring",
     "competition": "enveda-CASMI26-molecule-id-mass-spectra",
     "metric": "MRR@25",
     "best_cv_mrr": 0.749,
@@ -11,10 +11,10 @@
     "best_bench_c_mrr": 0.88604,
     "best_lb_mrr": 0.204,
     "best_lb_rank": 5679,
-    "team_count": 7004,
-    "daily_submissions_used": 2,
+    "team_count": 7317,
+    "daily_submissions_used": 1,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-13T06:44:44Z",
+    "updated_at_utc": "2026-12-13T07:53:54Z",
     "compute_bench_c2": {
       "n_molecules": 400,
       "mscp_l4_gpu_s": 0.343,
@@ -43,9 +43,9 @@
     "kaggle-t4": {
       "status": "running",
       "backend": "Kaggle T4 GPU",
-      "task": "Preparing arkaung/casmi26-v3-frontier-gpu (arkaung/casmi26-v3-frontier-models staged)",
-      "progress_pct": 15.0,
-      "updated_at_utc": "2026-12-13T06:44:44Z"
+      "task": "v3-gpu COMPLETE (839.4s, ICE/GL=164/400, PubChem=3225); hidden eval ref=59794386 PENDING",
+      "progress_pct": 85.0,
+      "updated_at_utc": "2026-12-13T07:53:54Z"
     }
   },
   "models": {
@@ -1023,6 +1023,20 @@
       "status": "SubmissionStatus.COMPLETE",
       "timestamp_utc": "2026-12-06T20:45:18Z",
       "notes": "Cycle 2 CPU Swarm (4-Family MetaRanker + FPNet + MSCP-FPNet + DreaMS + 105.9M PubChem; Kaggle T4 GPU queued)"
+    },
+    {
+      "version": "v3",
+      "kernel_slug": "arkaung/casmi26-v3-frontier-gpu",
+      "kernel_version": 1,
+      "bench_a_mrr": 0.9165,
+      "bench_b_mrr": 0.93579,
+      "bench_c_mrr": 0.93541,
+      "composite_mrr": 0.92801,
+      "public_lb": null,
+      "rank": null,
+      "status": "scoring",
+      "timestamp_utc": "2026-12-13T07:53:54Z",
+      "notes": "ref=59794386 | T4 GPU kernel COMPLETE in 839.4s (400 rows, PubChem=3225, ICE=164/400, GL=164/400); hidden eval PENDING"
     }
   ],
   "events": [
@@ -1127,6 +1141,12 @@
       "backend": "CYCLE-3.5",
       "message": "Cycle 3.5 Real-Mass Swarm DONE: PriorFree=0.78967, FullSwarm=0.92801 (Top1=0.88122, timsTOF=0.96506); v3 dataset uploaded",
       "formatted": "[2026-12-13T06:44:44Z] [CYCLE-3.5] Cycle 3.5 Real-Mass Swarm DONE: PriorFree=0.78967, FullSwarm=0.92801 (Top1=0.88122, timsTOF=0.96506); v3 dataset uploaded"
+    },
+    {
+      "timestamp_utc": "2026-12-13T07:53:54Z",
+      "backend": "KAGGLE",
+      "message": "Submitted v3-gpu (ref=59794386): T4 kernel COMPLETE in 839.4s (ICE=164/400, GL=164/400, PubChem=3225); awaiting Public LB",
+      "formatted": "[2026-12-13T07:53:54Z] [KAGGLE] Submitted v3-gpu (ref=59794386): T4 kernel COMPLETE in 839.4s (ICE=164/400, GL=164/400, PubChem=3225); awaiting Public LB"
     }
   ],
   "gallery": [
