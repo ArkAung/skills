@@ -162,3 +162,26 @@ Hypothesis: replacing random in-batch negatives with `K=16` same-formula hard ne
 | `v2` | `arkaung/casmi26-v2-frontier-cpu` (`ver=1`, `ref=59457362`) | `FPNet + MSCP-FPNet + DreaMS + 4-Fam MetaRankers + 105.9M PubChem (3,225 hits)` | Bench V2 4-Fam `0.88038` *(oracle ppm, pre-audit)* | **`0.204`** (**Rank `5679 / 7004`**, `+0.085` / `+71.4%`, `+862` ranks) |
 
 ![CASMI 2026 Kaggle Public LB vs Offline Validation Trajectory](./assets/casmi26_kaggle_climb.png)
+
+## 8. Cycle 3.5 Real-Mass Leak-Free Swarm (`1,448` Bench-V2 Queries, `1.172 ppm` Median Error)
+
+Cycle 3.5 resolves all four `v2` autopsy findings simultaneously: calibrated per-backbone `z`-scores, real measured `timsTOF` `precursor_mz` (`1.172 ppm` median, `3.685 ppm` p95, `21 / 1,450 > 10 ppm`, dropping `abs_ppm` LightGBM gain from `4.50%` to `0.28%`), dual-view `FPNet` (`fp_ll_gap = 61.6%` gain), `+/- 150 Da` shifted-peak analog search (`2.43%` gain), `MSCP-v2` + `FragCross-Net` (`acc1 = 0.6459`), and guarded `ICEBERG + GLACIER` late fusion. Out-of-pool `PubChem` `NP250` recovery jumps from `0.29229` (prior-free) to `0.92340` (`0.35` prior) and `0.95061` (`0.60` prior).
+
+| Cycle 3.5 Contender | `ID_Fold0` | `timsTOF` | `NP250` FoldSafe | `LowCit` Novel | `Composite` MRR@25 | `Top1_All` |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `C35_ShiftAnalog_Only` | `0.37201` | `0.30942` | `0.38122` | `0.38149` | `0.37758` | `0.23550` |
+| `C35_MSCP_v2_Cal` | `0.59716` | `0.66986` | `0.33568` | `0.62295` | `0.48336` | `0.40470` |
+| `C35_FPNet_Cal` | `0.78971` | `0.86862` | `0.54290` | `0.82612` | `0.68411` | `0.62776` |
+| `C35_DualFP_Cal` | `0.79846` | `0.87875` | `0.54916` | `0.83689` | `0.69204` | `0.64365` |
+| `C35_LGBM_PriorFree` (`72f`) | `0.87707` | `0.94752` | `0.66348` | `0.91303` | `0.78635` | `0.77762` |
+| `C35_4Fam_PriorFree` (`72f`) | `0.87750` | `0.94925` | `0.67057` | `0.91276` | **`0.78967`** | `0.77762` |
+| `C35_IsoDiff_WithPrior` (`85f`) | `0.84841` | `0.92912` | `0.88886` | `0.87631` | `0.87080` | `0.78660` |
+| `C35_CatBoost_WithPrior` (`85f`) | `0.89969` | `0.95328` | `0.87771` | `0.92498` | `0.89359` | `0.84185` |
+| `C35_4Fam_MetaBlend` (`[0.35,0.24,0.24,0.17]`) | `0.90048` | `0.95655` | `0.89807` | `0.92296` | `0.90276` | `0.84738` |
+| `C35_LGBM_WithPrior` (`85f`) | `0.90559` | `0.95492` | `0.90049` | `0.92761` | `0.90660` | `0.85497` |
+| `C35_XGB_WithPrior` (`85f`) | `0.90586` | `0.95569` | `0.91373` | `0.92562` | `0.91236` | `0.86119` |
+| `C35_MetaBlend_Plus_GL` | `0.91577` | `0.96577` | `0.93397` | `0.93577` | `0.92696` | `0.87983` |
+| **`C35_FullSwarm_Guarded`** | **`0.91650`** | **`0.96506`** | **`0.93579`** | **`0.93541`** | **`0.92801`** | **`0.88122`** |
+
+![Cycle 3.5 Real-Mass Leak-Free Evolution](./assets/casmi26_c35_evolution.png)
+

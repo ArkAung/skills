@@ -1163,6 +1163,141 @@
 </tbody>
 </table>
 <figure><img alt="" src="./assets/casmi26_kaggle_climb.png" loading="lazy" /><figcaption>CASMI 2026 Kaggle Public LB vs Offline Validation Trajectory</figcaption></figure>
+<h2>8. Cycle 3.5 Real-Mass Leak-Free Swarm (<code>1,448</code> Bench-V2 Queries, <code>1.172 ppm</code> Median Error)</h2>
+<p>Cycle 3.5 resolves all four <code>v2</code> autopsy findings simultaneously: calibrated per-backbone <code>z</code>-scores, real measured <code>timsTOF</code> <code>precursor_mz</code> (<code>1.172 ppm</code> median, <code>3.685 ppm</code> p95, <code>21 / 1,450 &gt; 10 ppm</code>, dropping <code>abs_ppm</code> LightGBM gain from <code>4.50%</code> to <code>0.28%</code>), dual-view <code>FPNet</code> (<code>fp_ll_gap = 61.6%</code> gain), <code>+/- 150 Da</code> shifted-peak analog search (<code>2.43%</code> gain), <code>MSCP-v2</code> + <code>FragCross-Net</code> (<code>acc1 = 0.6459</code>), and guarded <code>ICEBERG + GLACIER</code> late fusion. Out-of-pool <code>PubChem</code> <code>NP250</code> recovery jumps from <code>0.29229</code> (prior-free) to <code>0.92340</code> (<code>0.35</code> prior) and <code>0.95061</code> (<code>0.60</code> prior).</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Cycle 3.5 Contender</th>
+<th style="text-align:center"><code>ID_Fold0</code></th>
+<th style="text-align:center"><code>timsTOF</code></th>
+<th style="text-align:center"><code>NP250</code> FoldSafe</th>
+<th style="text-align:center"><code>LowCit</code> Novel</th>
+<th style="text-align:center"><code>Composite</code> MRR@25</th>
+<th style="text-align:center"><code>Top1_All</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>C35_ShiftAnalog_Only</code></td>
+<td style="text-align:center"><code>0.37201</code></td>
+<td style="text-align:center"><code>0.30942</code></td>
+<td style="text-align:center"><code>0.38122</code></td>
+<td style="text-align:center"><code>0.38149</code></td>
+<td style="text-align:center"><code>0.37758</code></td>
+<td style="text-align:center"><code>0.23550</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C35_MSCP_v2_Cal</code></td>
+<td style="text-align:center"><code>0.59716</code></td>
+<td style="text-align:center"><code>0.66986</code></td>
+<td style="text-align:center"><code>0.33568</code></td>
+<td style="text-align:center"><code>0.62295</code></td>
+<td style="text-align:center"><code>0.48336</code></td>
+<td style="text-align:center"><code>0.40470</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C35_FPNet_Cal</code></td>
+<td style="text-align:center"><code>0.78971</code></td>
+<td style="text-align:center"><code>0.86862</code></td>
+<td style="text-align:center"><code>0.54290</code></td>
+<td style="text-align:center"><code>0.82612</code></td>
+<td style="text-align:center"><code>0.68411</code></td>
+<td style="text-align:center"><code>0.62776</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C35_DualFP_Cal</code></td>
+<td style="text-align:center"><code>0.79846</code></td>
+<td style="text-align:center"><code>0.87875</code></td>
+<td style="text-align:center"><code>0.54916</code></td>
+<td style="text-align:center"><code>0.83689</code></td>
+<td style="text-align:center"><code>0.69204</code></td>
+<td style="text-align:center"><code>0.64365</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C35_LGBM_PriorFree</code> (<code>72f</code>)</td>
+<td style="text-align:center"><code>0.87707</code></td>
+<td style="text-align:center"><code>0.94752</code></td>
+<td style="text-align:center"><code>0.66348</code></td>
+<td style="text-align:center"><code>0.91303</code></td>
+<td style="text-align:center"><code>0.78635</code></td>
+<td style="text-align:center"><code>0.77762</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C35_4Fam_PriorFree</code> (<code>72f</code>)</td>
+<td style="text-align:center"><code>0.87750</code></td>
+<td style="text-align:center"><code>0.94925</code></td>
+<td style="text-align:center"><code>0.67057</code></td>
+<td style="text-align:center"><code>0.91276</code></td>
+<td style="text-align:center"><strong><code>0.78967</code></strong></td>
+<td style="text-align:center"><code>0.77762</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C35_IsoDiff_WithPrior</code> (<code>85f</code>)</td>
+<td style="text-align:center"><code>0.84841</code></td>
+<td style="text-align:center"><code>0.92912</code></td>
+<td style="text-align:center"><code>0.88886</code></td>
+<td style="text-align:center"><code>0.87631</code></td>
+<td style="text-align:center"><code>0.87080</code></td>
+<td style="text-align:center"><code>0.78660</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C35_CatBoost_WithPrior</code> (<code>85f</code>)</td>
+<td style="text-align:center"><code>0.89969</code></td>
+<td style="text-align:center"><code>0.95328</code></td>
+<td style="text-align:center"><code>0.87771</code></td>
+<td style="text-align:center"><code>0.92498</code></td>
+<td style="text-align:center"><code>0.89359</code></td>
+<td style="text-align:center"><code>0.84185</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C35_4Fam_MetaBlend</code> (<code>[0.35,0.24,0.24,0.17]</code>)</td>
+<td style="text-align:center"><code>0.90048</code></td>
+<td style="text-align:center"><code>0.95655</code></td>
+<td style="text-align:center"><code>0.89807</code></td>
+<td style="text-align:center"><code>0.92296</code></td>
+<td style="text-align:center"><code>0.90276</code></td>
+<td style="text-align:center"><code>0.84738</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C35_LGBM_WithPrior</code> (<code>85f</code>)</td>
+<td style="text-align:center"><code>0.90559</code></td>
+<td style="text-align:center"><code>0.95492</code></td>
+<td style="text-align:center"><code>0.90049</code></td>
+<td style="text-align:center"><code>0.92761</code></td>
+<td style="text-align:center"><code>0.90660</code></td>
+<td style="text-align:center"><code>0.85497</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C35_XGB_WithPrior</code> (<code>85f</code>)</td>
+<td style="text-align:center"><code>0.90586</code></td>
+<td style="text-align:center"><code>0.95569</code></td>
+<td style="text-align:center"><code>0.91373</code></td>
+<td style="text-align:center"><code>0.92562</code></td>
+<td style="text-align:center"><code>0.91236</code></td>
+<td style="text-align:center"><code>0.86119</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>C35_MetaBlend_Plus_GL</code></td>
+<td style="text-align:center"><code>0.91577</code></td>
+<td style="text-align:center"><code>0.96577</code></td>
+<td style="text-align:center"><code>0.93397</code></td>
+<td style="text-align:center"><code>0.93577</code></td>
+<td style="text-align:center"><code>0.92696</code></td>
+<td style="text-align:center"><code>0.87983</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>C35_FullSwarm_Guarded</code></strong></td>
+<td style="text-align:center"><strong><code>0.91650</code></strong></td>
+<td style="text-align:center"><strong><code>0.96506</code></strong></td>
+<td style="text-align:center"><strong><code>0.93579</code></strong></td>
+<td style="text-align:center"><strong><code>0.93541</code></strong></td>
+<td style="text-align:center"><strong><code>0.92801</code></strong></td>
+<td style="text-align:center"><strong><code>0.88122</code></strong></td>
+</tr>
+</tbody>
+</table>
+<figure><img alt="" src="./assets/casmi26_c35_evolution.png" loading="lazy" /><figcaption>Cycle 3.5 Real-Mass Leak-Free Evolution</figcaption></figure>
 
   </article>
 </div>
