@@ -171,11 +171,109 @@
 <h2>3. Four-Wave Evolutionary Plan</h2>
 <p>Rather than looping on one tree library, I structured the run around four genuinely different modeling families on a Colab Tesla T4 GPU:</p>
 <ul>
-<li><strong>Wave 1 (Active): Exact-Value Additive and Shallow GBDT Army</strong>: Full-batch GPU L-BFGS <code>GAM-1D</code> staircase lookup, residual-screened top-100 pairwise <code>GA2M</code>, external 5,000-row HR Parzen-RBF density priors, and seven diverse <a href="https://github.com/microsoft/LightGBM">LightGBM</a>, <a href="https://github.com/dmlc/xgboost">XGBoost</a>, and <a href="https://github.com/catboost/catboost">CatBoost</a> models (including GAM-warmstarted boosting and exact-value string categoricals).</li>
-<li><strong>Wave 2: Deep Tabular Neural Swarm</strong>: Swap-noise Tabular Denoising Autoencoder over all <code>999,556</code> unlabeled rows, <code>HALNet-v2</code> hierarchical token lookup with SwiGLU highways, <a href="https://arxiv.org/abs/2410.24210">TabM</a> (<code>K=32</code> BatchEnsemble), and <a href="https://arxiv.org/abs/2407.04491">RealMLP</a> with periodic numeric embeddings.</li>
+<li><strong>Wave 1 (Complete): Exact-Value Additive and Shallow GBDT Army</strong>: Full-batch GPU L-BFGS <code>GAM-1D</code> staircase lookup, residual-screened <code>GA2M-25p</code>, and five GPU-native <a href="https://github.com/dmlc/xgboost">XGBoost</a> and <a href="https://github.com/catboost/catboost">CatBoost</a> models (including GAM-warmstarted boosting and exact-value string categoricals). CPU <a href="https://github.com/microsoft/LightGBM">LightGBM</a> exceeded 190 seconds on Fold 0 alone on the 2-vCPU runtime and was cut cleanly.</li>
+<li><strong>Wave 2 (Running): Deep Tabular Neural Swarm</strong>: Swap-noise Tabular Denoising Autoencoder over all <code>999,556</code> unlabeled rows, <code>HALNet-v2</code> hierarchical token lookup with SwiGLU highways, <a href="https://arxiv.org/abs/2410.24210">TabM</a> (<code>K=32</code> BatchEnsemble), <a href="https://arxiv.org/abs/2407.04491">RealMLP</a> with periodic numeric embeddings, <code>DCNv2-Token</code>, and <code>SwiGLU-TabMoE</code>.</li>
 <li><strong>Wave 3: Generative-Inversion Swarm</strong>: Directly estimate <code>P(x_1, ..., x_39 | y)</code> across my <code>39</code>-field tokenizer using three orthogonal sequence biases: order-agnostic target-first <code>GenTF</code> (<code>K=32</code> column permutations), bidirectional leave-one-field-out <code>BiDir-MLM-LLR</code>, non-attention parallel <code>AdaCausalMixer-10Ord</code>, and dual-order <code>RecGen-GRU</code>. Each model exports individual per-token log-likelihood ratios for downstream fusion.</li>
 <li><strong>Wave 4: Closed-Loop RSI Evolution and 10-Fold Retrain</strong>: Leave-one-family-out ablation, 40-generation by 64-genome evolutionary meta-weight search, Risk-Conditional Mixture-of-Experts stacking, and 10-fold retraining of the strongest orthogonal champions.</li>
 </ul>
+<h2>4. Wave 1 Results and First Kaggle Submission</h2>
+<p>My first pass produced a clear lesson on regularization. Adding 20,000 raw pairwise exact-token parameters on top of <code>GAM-1D</code> (<code>ga2m_res_25p</code>) dropped CV from <code>0.834726</code> to <code>0.833677</code> (<code>-0.001049</code>). By contrast, shallow GPU trees and CatBoost's online ordered statistics on exact string tokens surged ahead:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Model</th>
+<th style="text-align:left">Family</th>
+<th style="text-align:right">5-Fold OOF AUC</th>
+<th style="text-align:right">Elo (12 Slices)</th>
+<th style="text-align:right">Train Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong><code>xgb_lossguide_l6</code></strong></td>
+<td style="text-align:left"><code>gbdt_xgb</code></td>
+<td style="text-align:right"><strong><code>0.836478</code></strong></td>
+<td style="text-align:right"><strong><code>1747.6</code></strong></td>
+<td style="text-align:right"><code>159.9s</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>cb_oblivious_d4_gpu</code></strong></td>
+<td style="text-align:left"><code>gbdt_catboost</code></td>
+<td style="text-align:right"><strong><code>0.836427</code></strong></td>
+<td style="text-align:right"><strong><code>1720.9</code></strong></td>
+<td style="text-align:right"><code>281.7s</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>xgb_d3_gam_start</code></td>
+<td style="text-align:left"><code>gam_gbdt</code></td>
+<td style="text-align:right"><code>0.835835</code></td>
+<td style="text-align:right"><code>1546.4</code></td>
+<td style="text-align:right"><code>155.4s</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>xgb_d2_add_gam</code></td>
+<td style="text-align:left"><code>gam_gbdt</code></td>
+<td style="text-align:right"><code>0.835827</code></td>
+<td style="text-align:right"><code>1519.5</code></td>
+<td style="text-align:right"><code>166.8s</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>cb_oblivious_d6_gam_gpu</code></td>
+<td style="text-align:left"><code>gam_gbdt</code></td>
+<td style="text-align:right"><code>0.835714</code></td>
+<td style="text-align:right"><code>1462.2</code></td>
+<td style="text-align:right"><code>120.7s</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>gam_1d_exact</code></td>
+<td style="text-align:left"><code>additive_gam</code></td>
+<td style="text-align:right"><code>0.834726</code></td>
+<td style="text-align:right"><code>1305.8</code></td>
+<td style="text-align:right"><code>37.5s</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ga2m_res_25p</code></td>
+<td style="text-align:left"><code>additive_gam</code></td>
+<td style="text-align:right"><code>0.833677</code></td>
+<td style="text-align:right"><code>1197.6</code></td>
+<td style="text-align:right"><code>~60s</code></td>
+</tr>
+</tbody>
+</table>
+<p>Two practical findings stood out. First, freeing CatBoost from CPU-side <code>AUC</code> checks (period 5) and capping <code>max_ctr_complexity=1</code> with native GPU <code>Logloss</code> cut runtime from over 8 minutes per fold to <code>52-63s</code> while landing second overall. Second, <code>xgb_lossguide_l6</code> and <code>cb_oblivious_d4_gpu</code> both beat GAM-warmstarted trees (<code>+0.0006</code> AUC), showing that freezing a rigid 1D additive margin early prevents trees from reshaping borderline bins jointly.</p>
+<p>When I stacked all 7 Wave 1 models on the independent outer <code>seed=7</code> split, <code>signed_l2_C0.1</code> hit <strong><code>0.836885</code></strong> (<code>+0.000407</code> above <code>xgb_lossguide_l6</code> alone, with weights led by <code>cb_oblivious_d4_gpu</code> <code>+0.647</code>, <code>xgb_lossguide_l6</code> <code>+0.554</code>, <code>cb_oblivious_d6_gam_gpu</code> <code>+0.323</code>, and <code>xgb_d3_gam_start</code> <code>+0.202</code>). Submitting <code>sub_v1_wave1.csv</code> (<code>ref=60431290</code>, <code>299,867</code> rows) scored <strong><code>0.83828</code> Public LB</strong>, placing <strong><code>#1,131 / 2,821</code> (Top <code>40.1%</code>)</strong> on submission #1 with zero neural or generative models yet.</p>
+<p><img src="./assets/s6e12_pareto_elo_arena.png" alt="Playground S6E12 Multi-Paradigm Arena" /></p>
+<p><img src="./assets/s6e12_kaggle_climb.png" alt="Playground S6E12 CV vs Kaggle Public LB" /></p>
+<h3>Hardware Cost-Performance Benchmark</h3>
+<p>I ran the exact same ResNet-token micro-benchmark on both CPU and Tesla T4 inside the Colab runtime:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Backend</th>
+<th style="text-align:left">Device</th>
+<th style="text-align:right">Throughput (rows/s)</th>
+<th style="text-align:right">Est. Cost (mCU / 5-ep fold)</th>
+<th style="text-align:right">Speedup</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>torch_cuda</code></td>
+<td style="text-align:left">Tesla T4</td>
+<td style="text-align:right"><strong><code>1,676,427</code></strong></td>
+<td style="text-align:right"><code>0.72</code></td>
+<td style="text-align:right"><strong><code>46.7x</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>torch_cpu</code></td>
+<td style="text-align:left">2-vCPU Xeon</td>
+<td style="text-align:right"><code>35,886</code></td>
+<td style="text-align:right"><code>0.12</code></td>
+<td style="text-align:right"><code>1.0x</code></td>
+</tr>
+</tbody>
+</table>
+<p><img src="./assets/s6e12_compute_cost_benchmark.png" alt="Playground S6E12 Hardware Cost-Performance Benchmark" /></p>
 <p>I track live model scores, Elo tournament standings, compute-cost benchmarks, and Kaggle submissions on the <a href="./s6e12_live.html">S6E12 Live Dashboard</a>. Full tables sit in the <a href="./s6e12_log.html">S6E12 Experiment Log</a>.</p>
 </article>
 </div>

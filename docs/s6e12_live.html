@@ -109,25 +109,371 @@
     "title": "Playground S6E12: Predicting Employee Attrition",
     "metric": "ROC AUC",
     "status": "running",
-    "phase": "Wave 1 Running on Tesla T4: Exact-Value GAM + Screened GA2M + 7-Model GBDT Army",
-    "best_cv_auc": 0.0,
-    "best_nested_auc": 0.0,
-    "best_lb_auc": 0.0,
-    "best_lb_rank": null,
-    "team_count": 2814,
+    "phase": "Wave 1 Submitted (v1 LB=0.83828) | Wave 2 Deep Tabular Neural Swarm Running on Tesla T4",
+    "best_cv_auc": 0.836478,
+    "best_nested_auc": 0.836885,
+    "best_lb_auc": 0.83828,
+    "best_lb_rank": 1131,
+    "team_count": 2821,
     "top1_lb_auc": 0.8461,
-    "daily_submissions_used": 0,
+    "daily_submissions_used": 1,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-25T05:33:27Z"
+    "updated_at_utc": "2026-12-25T06:33:24Z",
+    "best_stacker": "signed_l2_C0.1"
   },
   "workers": {},
-  "models": {},
-  "elo_arena": [],
-  "stackers": {},
-  "kaggle_submissions": [],
-  "benchmarks": [],
+  "models": {
+    "cb_oblivious_d4_gpu": {
+      "name": "cb_oblivious_d4_gpu",
+      "cv_auc": 0.836427,
+      "fold_aucs": [
+        0.836573,
+        0.836639,
+        0.835506,
+        0.837314,
+        0.836142
+      ],
+      "oof_mean": -2.18704,
+      "oof_std": 1.58547,
+      "test_mean": -2.18581,
+      "test_std": 1.58542,
+      "saved_at_utc": "2026-12-25T06:25:28Z",
+      "family": "gbdt_catboost",
+      "hardware": "cuda",
+      "train_s": 281.4,
+      "wave": 1
+    },
+    "cb_oblivious_d6_gam_gpu": {
+      "name": "cb_oblivious_d6_gam_gpu",
+      "cv_auc": 0.835714,
+      "fold_aucs": [
+        0.835835,
+        0.835958,
+        0.834602,
+        0.836606,
+        0.835595
+      ],
+      "oof_mean": -2.21867,
+      "oof_std": 1.63734,
+      "test_mean": -2.21725,
+      "test_std": 1.6359,
+      "saved_at_utc": "2026-12-25T06:25:29Z",
+      "family": "gam_gbdt",
+      "hardware": "cuda",
+      "train_s": 120.2,
+      "wave": 1
+    },
+    "ga2m_res_25p": {
+      "name": "ga2m_res_25p",
+      "cv_auc": 0.833677,
+      "fold_aucs": [
+        0.833666,
+        0.833902,
+        0.832552,
+        0.834641,
+        0.833645
+      ],
+      "oof_mean": -2.21089,
+      "oof_std": 1.63296,
+      "test_mean": -2.20977,
+      "test_std": 1.62983,
+      "saved_at_utc": "2026-12-25T05:47:56Z",
+      "family": "additive_gam",
+      "hardware": "cuda",
+      "train_s": 24.7,
+      "wave": 1
+    },
+    "gam_1d_exact": {
+      "name": "gam_1d_exact",
+      "cv_auc": 0.834726,
+      "fold_aucs": [
+        0.834671,
+        0.83508,
+        0.833588,
+        0.83572,
+        0.834597
+      ],
+      "oof_mean": -2.20661,
+      "oof_std": 1.62603,
+      "test_mean": -2.20517,
+      "test_std": 1.62458,
+      "saved_at_utc": "2026-12-25T05:35:04Z",
+      "family": "additive_gam",
+      "hardware": "cuda",
+      "train_s": 37.5,
+      "params": {
+        "l2": 10.0,
+        "n_params": 8923
+      }
+    },
+    "xgb_d2_add_gam": {
+      "name": "xgb_d2_add_gam",
+      "cv_auc": 0.835827,
+      "fold_aucs": [
+        0.835937,
+        0.836178,
+        0.83468,
+        0.836757,
+        0.835667
+      ],
+      "oof_mean": -2.18783,
+      "oof_std": 1.63912,
+      "test_mean": -2.18639,
+      "test_std": 1.6374,
+      "saved_at_utc": "2026-12-25T06:25:28Z",
+      "family": "gam_gbdt",
+      "hardware": "cuda",
+      "train_s": 166.5,
+      "wave": 1
+    },
+    "xgb_d3_gam_start": {
+      "name": "xgb_d3_gam_start",
+      "cv_auc": 0.835835,
+      "fold_aucs": [
+        0.836046,
+        0.836162,
+        0.834605,
+        0.836702,
+        0.835726
+      ],
+      "oof_mean": -2.19183,
+      "oof_std": 1.64279,
+      "test_mean": -2.19038,
+      "test_std": 1.64071,
+      "saved_at_utc": "2026-12-25T06:25:27Z",
+      "family": "gam_gbdt",
+      "hardware": "cuda",
+      "train_s": 155.1,
+      "wave": 1
+    },
+    "xgb_lossguide_l6": {
+      "name": "xgb_lossguide_l6",
+      "cv_auc": 0.836478,
+      "fold_aucs": [
+        0.836384,
+        0.836877,
+        0.835611,
+        0.837214,
+        0.836354
+      ],
+      "oof_mean": -2.1863,
+      "oof_std": 1.60488,
+      "test_mean": -2.18503,
+      "test_std": 1.60377,
+      "saved_at_utc": "2026-12-25T06:25:27Z",
+      "family": "gbdt_xgb",
+      "hardware": "cuda",
+      "train_s": 159.6,
+      "wave": 1
+    }
+  },
+  "elo_arena": [
+    {
+      "name": "xgb_lossguide_l6",
+      "elo": 1747.6,
+      "win_rate": 0.9028,
+      "mean_slice_auc": 0.836489,
+      "std_slice_auc": 0.000673,
+      "trajectory": [
+        1500.0,
+        1531.1,
+        1557.5,
+        1580.3,
+        1614.5,
+        1644.6,
+        1671.5,
+        1680.8,
+        1689.4,
+        1697.5,
+        1705.2,
+        1727.4,
+        1747.6
+      ]
+    },
+    {
+      "name": "cb_oblivious_d4_gpu",
+      "elo": 1720.9,
+      "win_rate": 0.9028,
+      "mean_slice_auc": 0.836433,
+      "std_slice_auc": 0.000649,
+      "trajectory": [
+        1500.0,
+        1545.3,
+        1584.0,
+        1617.4,
+        1630.6,
+        1642.6,
+        1653.5,
+        1679.6,
+        1703.2,
+        1724.6,
+        1744.3,
+        1715.5,
+        1720.9
+      ]
+    },
+    {
+      "name": "xgb_d3_gam_start",
+      "elo": 1546.4,
+      "win_rate": 0.5833,
+      "mean_slice_auc": 0.83585,
+      "std_slice_auc": 0.000689,
+      "trajectory": [
+        1500.0,
+        1515.6,
+        1528.8,
+        1540.0,
+        1534.4,
+        1530.6,
+        1542.1,
+        1536.3,
+        1532.1,
+        1527.8,
+        1524.1,
+        1551.7,
+        1546.4
+      ]
+    },
+    {
+      "name": "xgb_d2_add_gam",
+      "elo": 1519.5,
+      "win_rate": 0.5278,
+      "mean_slice_auc": 0.835843,
+      "std_slice_auc": 0.000712,
+      "trajectory": [
+        1500.0,
+        1500.1,
+        1500.1,
+        1500.0,
+        1515.9,
+        1498.8,
+        1499.1,
+        1514.8,
+        1497.6,
+        1513.5,
+        1527.4,
+        1539.1,
+        1519.5
+      ]
+    },
+    {
+      "name": "cb_oblivious_d6_gam_gpu",
+      "elo": 1462.2,
+      "win_rate": 0.4167,
+      "mean_slice_auc": 0.835721,
+      "std_slice_auc": 0.00071,
+      "trajectory": [
+        1500.0,
+        1483.4,
+        1469.4,
+        1457.5,
+        1447.7,
+        1470.3,
+        1458.6,
+        1448.1,
+        1470.1,
+        1458.0,
+        1447.4,
+        1438.9,
+        1462.2
+      ]
+    },
+    {
+      "name": "gam_1d_exact",
+      "elo": 1305.8,
+      "win_rate": 0.1667,
+      "mean_slice_auc": 0.83473,
+      "std_slice_auc": 0.0008,
+      "trajectory": [
+        1500.0,
+        1470.1,
+        1444.6,
+        1422.7,
+        1403.8,
+        1386.4,
+        1371.7,
+        1358.1,
+        1345.3,
+        1334.2,
+        1323.9,
+        1314.9,
+        1305.8
+      ]
+    },
+    {
+      "name": "ga2m_res_25p",
+      "elo": 1197.6,
+      "win_rate": 0.0,
+      "mean_slice_auc": 0.833682,
+      "std_slice_auc": 0.0008,
+      "trajectory": [
+        1500.0,
+        1454.4,
+        1415.6,
+        1382.1,
+        1353.1,
+        1326.6,
+        1303.5,
+        1282.3,
+        1262.3,
+        1244.4,
+        1227.7,
+        1212.5,
+        1197.6
+      ]
+    }
+  ],
+  "stackers": {
+    "equal_logit_mean": 0.836349,
+    "signed_l2_C0.1": 0.836885,
+    "nonneg_l2_stack": 0.83688,
+    "caruana_hc": 0.834615,
+    "risk_cond_moe": 0.836883,
+    "logit_rank_hybrid": 0.836885
+  },
+  "kaggle_submissions": [
+    {
+      "tag": "v1_wave1",
+      "ref": 60431290,
+      "ts": "2026-12-25T06:33:23Z",
+      "nested_cv": 0.836885,
+      "public_lb": 0.83828,
+      "rank": 1131,
+      "team_count": 2821,
+      "stacker": "signed_l2_C0.1",
+      "n_models": 7,
+      "notes": "Wave 1: gam_1d_exact + ga2m_res_25p + 3 GPU XGB + 2 GPU CatBoost"
+    }
+  ],
+  "benchmarks": [
+    {
+      "backend": "torch_cpu",
+      "device_name": "cpu",
+      "n_rows": 100000,
+      "epochs": 2,
+      "elapsed_s": 5.573,
+      "samples_per_sec": 35886.3,
+      "cu_per_hr_est": 0.08,
+      "cu_per_5ep_fold": 0.000124
+    },
+    {
+      "backend": "torch_cuda",
+      "device_name": "Tesla T4",
+      "n_rows": 559751,
+      "epochs": 5,
+      "elapsed_s": 1.669,
+      "samples_per_sec": 1676426.9,
+      "cu_per_hr_est": 1.55,
+      "cu_per_5ep_fold": 0.000719
+    }
+  ],
   "evolution_history": [],
   "events": [
+    {
+      "ts": "2026-12-25T06:33:24Z",
+      "kind": "update",
+      "msg": "Wave 1 submitted (v1_wave1, ref=60431290): outer-nested CV=0.836885, Kaggle Public LB=0.83828. Best single: xgb_lossguide_l6 (0.836478). Wave 2 (6 deep tabular neural nets) running on Tesla T4."
+    },
     {
       "ts": "2026-12-25T05:33:27Z",
       "kind": "update",

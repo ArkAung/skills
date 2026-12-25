@@ -122,37 +122,194 @@
 <tbody>
 <tr>
 <td style="text-align:left">Wave 1</td>
-<td style="text-align:left">Running</td>
+<td style="text-align:left"><strong>Complete</strong> (<code>v1_wave1</code> submitted)</td>
 <td style="text-align:left">Colab Tesla T4 (<code>s6e12-gpu</code>)</td>
-<td style="text-align:left"><code>GAM-1D</code>, <code>GA2M-100p</code>, Orig-5k Parzen, 7-model GBDT army (<code>LightGBM</code>, <code>XGBoost</code>, <code>CatBoost</code>)</td>
+<td style="text-align:left"><code>GAM-1D</code>, <code>GA2M-25p</code>, 3 GPU <code>XGBoost</code>, 2 GPU <code>CatBoost</code> (<code>7</code> models; CPU <code>LightGBM</code> cut after &gt;190s F0)</td>
 </tr>
 <tr>
 <td style="text-align:left">Wave 2</td>
-<td style="text-align:left">Queued</td>
-<td style="text-align:left">Colab GPU (+ TPU if available)</td>
-<td style="text-align:left"><code>DAE</code>, <code>HALNet-v2</code>, <code>TabM-Token K=32</code>, <code>RealMLP-PLR</code>, TPU <code>JAX</code> swarm, CPU vs GPU bench</td>
+<td style="text-align:left"><strong>Running</strong></td>
+<td style="text-align:left">Colab Tesla T4 (<code>s6e12-gpu</code>)</td>
+<td style="text-align:left"><code>DAE</code>, <code>HALNet-v2</code>, <code>TabM-Token K=32</code>, <code>RealMLP-PLR</code>, <code>DCNv2-Token</code>, <code>SwiGLU-TabMoE</code></td>
 </tr>
 <tr>
 <td style="text-align:left">Wave 3</td>
 <td style="text-align:left">Queued</td>
-<td style="text-align:left">Colab GPU</td>
+<td style="text-align:left">Colab Tesla T4 (<code>s6e12-gpu</code>)</td>
 <td style="text-align:left"><code>GenTF-RoPE (32 ord)</code>, <code>BiDir-MLM-LLR</code>, <code>AdaCausalMixer-10Ord</code>, <code>RecGen-GRU</code>, <code>39×3</code> Field-LLR fusion</td>
 </tr>
 <tr>
 <td style="text-align:left">Wave 4</td>
 <td style="text-align:left">Queued</td>
-<td style="text-align:left">Colab GPU</td>
+<td style="text-align:left">Colab Tesla T4 (<code>s6e12-gpu</code>)</td>
 <td style="text-align:left">40-Gen × 64-Genome RSI, Risk-Conditional MoE, 10-Fold champion retrain</td>
 </tr>
 </tbody>
 </table>
 <h2>3. Model Results Log</h2>
-<p><em>Populated automatically as each wave's OOF/test pairs pass strict distribution checks.</em></p>
-<h2>4. Kaggle Submissions Ledger</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Model</th>
+<th style="text-align:left">Family</th>
+<th style="text-align:right">Wave</th>
+<th style="text-align:right">5-Fold OOF AUC</th>
+<th style="text-align:right">Elo (12 Slices)</th>
+<th style="text-align:right">Win Rate</th>
+<th style="text-align:left">Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>xgb_lossguide_l6</code></td>
+<td style="text-align:left"><code>gbdt_xgb</code></td>
+<td style="text-align:right">1</td>
+<td style="text-align:right"><strong><code>0.836478</code></strong></td>
+<td style="text-align:right"><strong><code>1747.6</code></strong></td>
+<td style="text-align:right"><code>0.903</code></td>
+<td style="text-align:left">Lossguide 6-leaf, <code>max_bin=512</code>, GPU <code>hist</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>cb_oblivious_d4_gpu</code></td>
+<td style="text-align:left"><code>gbdt_catboost</code></td>
+<td style="text-align:right">1</td>
+<td style="text-align:right"><strong><code>0.836427</code></strong></td>
+<td style="text-align:right"><strong><code>1720.9</code></strong></td>
+<td style="text-align:right"><code>0.903</code></td>
+<td style="text-align:left">Ordered string cats, <code>max_ctr_complexity=1</code>, GPU <code>Logloss</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>xgb_d3_gam_start</code></td>
+<td style="text-align:left"><code>gam_gbdt</code></td>
+<td style="text-align:right">1</td>
+<td style="text-align:right"><code>0.835835</code></td>
+<td style="text-align:right"><code>1546.4</code></td>
+<td style="text-align:right"><code>0.583</code></td>
+<td style="text-align:left">Depth-3 residual over <code>gam_1d_exact</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>xgb_d2_add_gam</code></td>
+<td style="text-align:left"><code>gam_gbdt</code></td>
+<td style="text-align:right">1</td>
+<td style="text-align:right"><code>0.835827</code></td>
+<td style="text-align:right"><code>1519.5</code></td>
+<td style="text-align:right"><code>0.528</code></td>
+<td style="text-align:left">Depth-2 pairwise residual over <code>gam_1d_exact</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>cb_oblivious_d6_gam_gpu</code></td>
+<td style="text-align:left"><code>gam_gbdt</code></td>
+<td style="text-align:right">1</td>
+<td style="text-align:right"><code>0.835714</code></td>
+<td style="text-align:right"><code>1462.2</code></td>
+<td style="text-align:right"><code>0.417</code></td>
+<td style="text-align:left">Depth-6 numeric+nested-TE residual over <code>gam_1d_exact</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>gam_1d_exact</code></td>
+<td style="text-align:left"><code>additive_gam</code></td>
+<td style="text-align:right">1</td>
+<td style="text-align:right"><code>0.834726</code></td>
+<td style="text-align:right"><code>1305.8</code></td>
+<td style="text-align:right"><code>0.167</code></td>
+<td style="text-align:left">GPU L-BFGS exact-value + token staircase lookup</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>ga2m_res_25p</code></td>
+<td style="text-align:left"><code>additive_gam</code></td>
+<td style="text-align:right">1</td>
+<td style="text-align:right"><code>0.833677</code></td>
+<td style="text-align:right"><code>1197.6</code></td>
+<td style="text-align:right"><code>0.000</code></td>
+<td style="text-align:left">Residual 25-pair lookup (~20k params, overfit <code>-1049e-6</code>)</td>
+</tr>
+</tbody>
+</table>
+<h3>Outer-Nested Stacker Shootout (<code>seed=7</code>, Wave 1 <code>n=7</code>)</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Stacker</th>
+<th style="text-align:right">Outer-Nested AUC</th>
+<th style="text-align:right">Delta vs Best Single (<code>xgb_lossguide_l6</code>)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong><code>signed_l2_C0.1</code></strong></td>
+<td style="text-align:right"><strong><code>0.836885</code></strong></td>
+<td style="text-align:right"><strong><code>+406.9e-6</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>logit_rank_hybrid</code></td>
+<td style="text-align:right"><code>0.836885</code></td>
+<td style="text-align:right"><code>+406.9e-6</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>risk_cond_moe</code></td>
+<td style="text-align:right"><code>0.836883</code></td>
+<td style="text-align:right"><code>+405.0e-6</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>nonneg_l2_stack</code></td>
+<td style="text-align:right"><code>0.836880</code></td>
+<td style="text-align:right"><code>+402.0e-6</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>equal_logit_mean</code></td>
+<td style="text-align:right"><code>0.836349</code></td>
+<td style="text-align:right"><code>-129.0e-6</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>caruana_hc</code></td>
+<td style="text-align:right"><code>0.834615</code></td>
+<td style="text-align:right"><code>-1863.0e-6</code></td>
+</tr>
+</tbody>
+</table>
+<h2>4. Hardware Cost-Performance Benchmark</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Backend</th>
+<th style="text-align:left">Device</th>
+<th style="text-align:right">Rows</th>
+<th style="text-align:right">Epochs</th>
+<th style="text-align:right">Elapsed</th>
+<th style="text-align:right">Throughput (rows/s)</th>
+<th style="text-align:right">Est. CU/hr</th>
+<th style="text-align:right">Est. CU / 5-ep fold</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>torch_cuda</code></td>
+<td style="text-align:left">Tesla T4</td>
+<td style="text-align:right"><code>559,751</code></td>
+<td style="text-align:right"><code>5</code></td>
+<td style="text-align:right"><code>1.669s</code></td>
+<td style="text-align:right"><strong><code>1,676,426.9</code></strong></td>
+<td style="text-align:right"><code>1.55</code></td>
+<td style="text-align:right"><code>0.000719</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>torch_cpu</code></td>
+<td style="text-align:left">2-vCPU Xeon</td>
+<td style="text-align:right"><code>100,000</code></td>
+<td style="text-align:right"><code>2</code></td>
+<td style="text-align:right"><code>5.573s</code></td>
+<td style="text-align:right"><code>35,886.3</code></td>
+<td style="text-align:right"><code>0.08</code></td>
+<td style="text-align:right"><code>0.000124</code></td>
+</tr>
+</tbody>
+</table>
+<h2>5. Kaggle Submissions Ledger</h2>
 <table>
 <thead>
 <tr>
 <th style="text-align:left">Version</th>
+<th style="text-align:right">Ref</th>
 <th style="text-align:left">Wave</th>
 <th style="text-align:right">Nested CV AUC</th>
 <th style="text-align:right">Public LB AUC</th>
@@ -162,12 +319,13 @@
 </thead>
 <tbody>
 <tr>
-<td style="text-align:left"><em>pending Wave 1</em></td>
-<td style="text-align:left">Wave 1</td>
-<td style="text-align:right">-</td>
-<td style="text-align:right">-</td>
-<td style="text-align:right">-</td>
-<td style="text-align:left">Will submit immediately on Wave 1 completion</td>
+<td style="text-align:left"><strong><code>v1_wave1</code></strong></td>
+<td style="text-align:right"><code>60431290</code></td>
+<td style="text-align:left">Wave 1 (<code>n=7</code>)</td>
+<td style="text-align:right"><strong><code>0.836885</code></strong></td>
+<td style="text-align:right"><strong><code>0.83828</code></strong></td>
+<td style="text-align:right"><strong><code>1,131 / 2,821</code></strong> (Top <code>40.1%</code>)</td>
+<td style="text-align:left"><code>signed_l2_C0.1</code> (<code>299,867</code> rows, <code>mean=0.17804</code>)</td>
 </tr>
 </tbody>
 </table>

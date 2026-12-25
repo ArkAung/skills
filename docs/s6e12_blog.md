@@ -51,9 +51,42 @@ On December 25, 2026, the public leaderboard `#1` sits at `0.84610` (`2,814` tea
 
 Rather than looping on one tree library, I structured the run around four genuinely different modeling families on a Colab Tesla T4 GPU:
 
-- **Wave 1 (Active): Exact-Value Additive and Shallow GBDT Army**: Full-batch GPU L-BFGS `GAM-1D` staircase lookup, residual-screened top-100 pairwise `GA2M`, external 5,000-row HR Parzen-RBF density priors, and seven diverse [LightGBM](https://github.com/microsoft/LightGBM), [XGBoost](https://github.com/dmlc/xgboost), and [CatBoost](https://github.com/catboost/catboost) models (including GAM-warmstarted boosting and exact-value string categoricals).
-- **Wave 2: Deep Tabular Neural Swarm**: Swap-noise Tabular Denoising Autoencoder over all `999,556` unlabeled rows, `HALNet-v2` hierarchical token lookup with SwiGLU highways, [TabM](https://arxiv.org/abs/2410.24210) (`K=32` BatchEnsemble), and [RealMLP](https://arxiv.org/abs/2407.04491) with periodic numeric embeddings.
+- **Wave 1 (Complete): Exact-Value Additive and Shallow GBDT Army**: Full-batch GPU L-BFGS `GAM-1D` staircase lookup, residual-screened `GA2M-25p`, and five GPU-native [XGBoost](https://github.com/dmlc/xgboost) and [CatBoost](https://github.com/catboost/catboost) models (including GAM-warmstarted boosting and exact-value string categoricals). CPU [LightGBM](https://github.com/microsoft/LightGBM) exceeded 190 seconds on Fold 0 alone on the 2-vCPU runtime and was cut cleanly.
+- **Wave 2 (Running): Deep Tabular Neural Swarm**: Swap-noise Tabular Denoising Autoencoder over all `999,556` unlabeled rows, `HALNet-v2` hierarchical token lookup with SwiGLU highways, [TabM](https://arxiv.org/abs/2410.24210) (`K=32` BatchEnsemble), [RealMLP](https://arxiv.org/abs/2407.04491) with periodic numeric embeddings, `DCNv2-Token`, and `SwiGLU-TabMoE`.
 - **Wave 3: Generative-Inversion Swarm**: Directly estimate `P(x_1, ..., x_39 | y)` across my `39`-field tokenizer using three orthogonal sequence biases: order-agnostic target-first `GenTF` (`K=32` column permutations), bidirectional leave-one-field-out `BiDir-MLM-LLR`, non-attention parallel `AdaCausalMixer-10Ord`, and dual-order `RecGen-GRU`. Each model exports individual per-token log-likelihood ratios for downstream fusion.
 - **Wave 4: Closed-Loop RSI Evolution and 10-Fold Retrain**: Leave-one-family-out ablation, 40-generation by 64-genome evolutionary meta-weight search, Risk-Conditional Mixture-of-Experts stacking, and 10-fold retraining of the strongest orthogonal champions.
+
+## 4. Wave 1 Results and First Kaggle Submission
+
+My first pass produced a clear lesson on regularization. Adding 20,000 raw pairwise exact-token parameters on top of `GAM-1D` (`ga2m_res_25p`) dropped CV from `0.834726` to `0.833677` (`-0.001049`). By contrast, shallow GPU trees and CatBoost's online ordered statistics on exact string tokens surged ahead:
+
+| Model | Family | 5-Fold OOF AUC | Elo (12 Slices) | Train Time |
+| :--- | :--- | ---: | ---: | ---: |
+| **`xgb_lossguide_l6`** | `gbdt_xgb` | **`0.836478`** | **`1747.6`** | `159.9s` |
+| **`cb_oblivious_d4_gpu`** | `gbdt_catboost` | **`0.836427`** | **`1720.9`** | `281.7s` |
+| `xgb_d3_gam_start` | `gam_gbdt` | `0.835835` | `1546.4` | `155.4s` |
+| `xgb_d2_add_gam` | `gam_gbdt` | `0.835827` | `1519.5` | `166.8s` |
+| `cb_oblivious_d6_gam_gpu` | `gam_gbdt` | `0.835714` | `1462.2` | `120.7s` |
+| `gam_1d_exact` | `additive_gam` | `0.834726` | `1305.8` | `37.5s` |
+| `ga2m_res_25p` | `additive_gam` | `0.833677` | `1197.6` | `~60s` |
+
+Two practical findings stood out. First, freeing CatBoost from CPU-side `AUC` checks (period 5) and capping `max_ctr_complexity=1` with native GPU `Logloss` cut runtime from over 8 minutes per fold to `52-63s` while landing second overall. Second, `xgb_lossguide_l6` and `cb_oblivious_d4_gpu` both beat GAM-warmstarted trees (`+0.0006` AUC), showing that freezing a rigid 1D additive margin early prevents trees from reshaping borderline bins jointly.
+
+When I stacked all 7 Wave 1 models on the independent outer `seed=7` split, `signed_l2_C0.1` hit **`0.836885`** (`+0.000407` above `xgb_lossguide_l6` alone, with weights led by `cb_oblivious_d4_gpu` `+0.647`, `xgb_lossguide_l6` `+0.554`, `cb_oblivious_d6_gam_gpu` `+0.323`, and `xgb_d3_gam_start` `+0.202`). Submitting `sub_v1_wave1.csv` (`ref=60431290`, `299,867` rows) scored **`0.83828` Public LB**, placing **`#1,131 / 2,821` (Top `40.1%`)** on submission #1 with zero neural or generative models yet.
+
+![Playground S6E12 Multi-Paradigm Arena](./assets/s6e12_pareto_elo_arena.png)
+
+![Playground S6E12 CV vs Kaggle Public LB](./assets/s6e12_kaggle_climb.png)
+
+### Hardware Cost-Performance Benchmark
+
+I ran the exact same ResNet-token micro-benchmark on both CPU and Tesla T4 inside the Colab runtime:
+
+| Backend | Device | Throughput (rows/s) | Est. Cost (mCU / 5-ep fold) | Speedup |
+| :--- | :--- | ---: | ---: | ---: |
+| `torch_cuda` | Tesla T4 | **`1,676,427`** | `0.72` | **`46.7x`** |
+| `torch_cpu` | 2-vCPU Xeon | `35,886` | `0.12` | `1.0x` |
+
+![Playground S6E12 Hardware Cost-Performance Benchmark](./assets/s6e12_compute_cost_benchmark.png)
 
 I track live model scores, Elo tournament standings, compute-cost benchmarks, and Kaggle submissions on the [S6E12 Live Dashboard](./s6e12_live.html). Full tables sit in the [S6E12 Experiment Log](./s6e12_log.html).
