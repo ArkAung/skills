@@ -4,7 +4,7 @@
     "title": "Playground S6E12: Predicting Employee Attrition",
     "metric": "ROC AUC",
     "status": "running",
-    "phase": "Wave 5 Frontier Push: FE v2 + 1M-Row Pretrain + GenTF-XL + Manifold GPU-kNN",
+    "phase": "Wave 5 Dual-Accelerator: T4 High-RAM (1M-Pretrain) + TPU v5e (JAX TabM/DCNv2/Mixer)",
     "best_cv_auc": 0.836574,
     "best_nested_auc": 0.837079,
     "best_lb_auc": 0.83848,
@@ -13,14 +13,19 @@
     "top1_lb_auc": 0.84613,
     "daily_submissions_used": 3,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-25T20:19:48Z",
+    "updated_at_utc": "2026-12-25T20:41:11Z",
     "best_stacker": "signed_l2_C0.03"
   },
   "workers": {
     "s6e12-pro": {
-      "hardware": "Tesla T4 High-RAM",
+      "hardware": "Tesla T4 High-RAM (54.8GB)",
       "status": "active",
-      "job": "prep_v2 (tokens + FE v2 + GLM 5F/10F)"
+      "job": "w5_pretrain (1M-row MLM+PLR pretraining + 5F FT)"
+    },
+    "s6e12-tpu": {
+      "hardware": "TPU v5e (JAX 0.11.2)",
+      "status": "active",
+      "job": "tpu_w5 (TPU bench + TabM-K16 + Fourier-DCNv2-8s + Token-Mixer-4s)"
     }
   },
   "models": {
@@ -982,6 +987,11 @@
   ],
   "evolution_history": [],
   "events": [
+    {
+      "ts": "2026-12-25T20:41:11Z",
+      "kind": "update",
+      "msg": "Dual accelerators live! s6e12-pro (T4 High-RAM) finished clean GAM-1D 10F (0.835051, +325e-6 over 5F) and is in 1M-row self-supervised pretraining. s6e12-tpu (TPU v5e, JAX 0.11.2) running TPU benchmark + 3 JAX vmap/BatchEnsemble models."
+    },
     {
       "ts": "2026-12-25T20:19:48Z",
       "kind": "update",
