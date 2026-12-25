@@ -110,4 +110,32 @@ Even with strong weight decay, the two models that omit raw exact-value embeddin
 
 Stacking all `13` Wave 1 and Wave 2 models on the independent outer `seed=7` split pushed `signed_l2_C0.03` to **`0.836948`** (`+63.0e-6` over `v1_wave1`, `+469.5e-6` over `xgb_lossguide_l6`). Submitting `sub_v2_wave2.csv` (`ref=60432284`) scored **`0.83834` Public LB** (`+60e-6`), moving from **`#1,131` to `#1,101 / 2,823` (Top `39.0%`)**. Local CV gain (`+63e-6`) translated almost one-for-one to the public leaderboard (`+60e-6`).
 
+## 6. Wave 3: Generative Inversion Breaks Through
+
+Discriminative models ask `P(y | x)`. In Wave 3, I flipped the problem around and trained generative sequence models over the exact `39`-field tokenizer to estimate `P(x_1, ..., x_39 | y)` for both classes `y=0` and `y=1`, then inverted them via Bayes' rule:
+
+$$\text{LLR}(x) = \log \frac{P(y=1)}{P(y=0)} + \sum_{t=1}^{39} \log \frac{P(x_{\pi(t)} \mid x_{\pi(<t)}, y=1)}{P(x_{\pi(t)} \mid x_{\pi(<t)}, y=0)}$$
+
+Three sharp experimental findings turned this from a side curiosity into the strongest model family in the entire campaign:
+
+1. **Exact Per-Field Vocabulary Masking (`+2,414e-6` AUC)**: My first unmasked `GenTF` model let softmax probability mass leak across all `1,565` global tokens at every field slot, stalling at Fold 0 `nll=1.8734` and `val_AUC=0.833573`. Adding an exact boolean support mask (`field_mask`) restricting each slot to its valid token range and training over a fixed pool of `K=8` diverse column factorizations cut epoch-1 NLL from `3.6873` to `2.1325`, reached `nll=1.8487`, and jumped Fold 0 to **`0.835987`**. Full 5-fold **`gentf_8ord_masked`** finished at **`0.836015`** (`oof` and `test` mean/std aligned to `0.001`), beating every GAM-warmstarted tree and every Wave 2 neural net without ever seeing a discriminative `BCE(y)` loss.
+2. **Why Pseudolikelihood Failed (`BiDirMLM`)**: A bidirectional masked transformer (`BiDirMLM-M`) achieved lower token NLL (`1.7045`), yet its unweighted leave-one-field-out sum scored only `0.730340` on Fold 0. Because correlated fields overlap, summing conditional leave-one-out ratios double-counts shared evidence instead of factorizing cleanly via the chain rule. I stopped it early after Fold 0 to keep GPU time focused on exact factorizations.
+3. **Why Column Ordering Matters for Recurrent Generators**: On `RecGen-GRU` (zero attention), feeding the strongest signals first (`MI-desc`) reached **`0.834692`** 5-fold OOF AUC, while reversing the order (`MI-asc`) dropped to **`0.825106`** (`-9,586e-6`). A finite-state GRU forgets the target `y` prefix after passing through 38 weak columns, whereas the causal transformer attends directly back to token `0`. Meanwhile, a zero-attention lower-triangular gated matmul mixer (`adacausal_mixer_1ord`, `MI-desc`) hit **`0.835366`**, beating every Wave 2 discriminative neural net.
+
+Each exact-factorization generator exported its individual `39` per-token log-likelihood ratios (`gtf`, `gru`, and `mix`). In Wave 3C (`323.7s`), I trained four fusion models on those `168` generative LLR features (plus summary stats and cross-generator contrasts). The simplest possible head won outright:
+
+| Model | Family | 5-Fold OOF AUC | Elo (12 Slices) | Win Rate | Notes |
+| :--- | :--- | ---: | ---: | ---: | :--- |
+| **`fieldllr_lr_reweight`** | `gen_fusion` | **`0.836574`** | **`2003.2`** | **`0.943`** | Linear `LogisticRegression` on `168` Field-LLRs (#1 single!) |
+| `fieldllr_xgb_fusion` | `gen_fusion` | `0.836477` | `1929.4` | `0.899` | GPU XGBoost depth-3 on Field-LLRs + base features |
+| `fieldllr_cb_fusion` | `gen_fusion` | `0.836349` | `1830.8` | `0.829` | GPU CatBoost depth-4 on Field-LLRs + base features |
+| `gentf_8ord_masked` | `generative_tf` | `0.836015` | `1721.9` | `0.706` | Pure generative Bayes inversion (`K=8` masked orders) |
+| `adacausal_mixer_1ord` | `generative_mixer` | `0.835366` | - | - | Zero-attention causal matmul mixer (`MI-desc`) |
+| `fieldllr_mlp_fusion` | `gen_fusion` | `0.835090` | - | - | Residual MLP on `168` Field-LLRs |
+| `recgen_gru_biorder` | `generative_gru` | `0.833701` | - | - | Recurrent GRU (`MI-desc` `0.834692`, `MI-asc` `0.825106`) |
+
+A plain linear `LogisticRegression` reweighting the `168` generative log-likelihood ratios (**`0.836574`**, Elo **`2003.2`**) outperformed both GPU XGBoost (`0.836478`) and GPU CatBoost (`0.836427`) with zero trees and zero target encoding. Stacking all `20` models on the independent outer `seed=7` split pushed `signed_l2_C0.03` to **`0.837079`** (`+131e-6` over Wave 2, more than double Wave 2's lift over Wave 1). Submitting `sub_v3_wave3.csv` (`ref=60438214`) scored **`0.83848` Public LB** (`+140e-6`, rank **`#1,023 / 2,838`**, Top **`36.0%`**).
+
+Across all three waves so far, the gap between my strict outer-nested CV and the hidden public LB has stayed locked at `+0.00139` to `+0.00140` (`0.836885 -> 0.83828`, `0.836948 -> 0.83834`, `0.837079 -> 0.83848`). Wave 4 is now running on the Tesla T4 to retrain the empirical champions across 10 folds plus a zero-leak 5-fold Grand Fusion model.
+
 I track live model scores, Elo tournament standings, compute-cost benchmarks, and Kaggle submissions on the [S6E12 Live Dashboard](./s6e12_live.html). Full tables sit in the [S6E12 Experiment Log](./s6e12_log.html).

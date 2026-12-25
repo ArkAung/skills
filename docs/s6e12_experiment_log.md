@@ -26,37 +26,44 @@ Competition: `playground-series-s6e12` (Predicting Employee Attrition) · Metric
 | :--- | :--- | :--- | :--- |
 | Wave 1 | **Complete** (`v1_wave1` submitted) | Colab Tesla T4 (`s6e12-gpu`) | `GAM-1D`, `GA2M-25p`, 3 GPU `XGBoost`, 2 GPU `CatBoost` (`7` models; CPU `LightGBM` cut after >190s F0) |
 | Wave 2 | **Complete** (`v2_wave2` submitted) | Colab Tesla T4 (`s6e12-gpu`) | `DAE`, `HALNet-v2`, `TabM-Token (K=16)`, `RealMLP-PLR`, `DCNv2-Token`, `SwiGLU-TabMoE` (`6` models, `619.6s`) |
-| Wave 3 | **Running** | Colab Tesla T4 (`s6e12-gpu`) | `GenTF-RoPE`, `BiDir-MLM-LLR`, `AdaCausalMixer`, `RecGen-GRU`, `39×3` Field-LLR fusion |
-| Wave 4 | Queued | Colab Tesla T4 (`s6e12-gpu`) | 40-Gen × 64-Genome RSI, 10-Fold GPU champion retrain (`xgb_l6`, `cb_d4`, `realmlp_plr`, `gentf`) |
+| Wave 3 | **Complete** (`v3_wave3` submitted) | Colab Tesla T4 (`s6e12-gpu`) | `GenTF-8M`, `RecGen-GRU`, `AdaCausalMixer`, `39×3` Field-LLR Fusion (`7` models; `fieldllr_lr` #1: `0.836574`) |
+| Wave 4 | **Running** | Colab Tesla T4 (`s6e12-gpu`) | 10-Fold GPU Champions (`xgb_l6`, `cb_d4`, `realmlp_plr`) + zero-leak `xgb_grand_fusion_5f` + 40-Gen RSI |
 
 ## 3. Model Results Log
 
-| Model | Family | Wave | 5-Fold OOF AUC | Mean Fold AUC | Elo (12 Slices) | Win Rate | Notes |
+| Model | Family | Wave | 5-Fold OOF AUC | Mean Slice AUC | Elo (12 Slices) | Win Rate | Notes |
 | :--- | :--- | ---: | ---: | ---: | ---: | ---: | :--- |
-| `xgb_lossguide_l6` | `gbdt_xgb` | 1 | **`0.836478`** | `0.836488` | **`1911.8`** | `0.951` | Lossguide 6-leaf, `max_bin=512`, GPU `hist` |
-| `cb_oblivious_d4_gpu` | `gbdt_catboost` | 1 | **`0.836427`** | `0.836435` | **`1865.2`** | `0.944` | Ordered string cats, `max_ctr_complexity=1`, GPU `Logloss` |
-| `xgb_d3_gam_start` | `gam_gbdt` | 1 | `0.835835` | `0.835848` | `1670.7` | `0.729` | Depth-3 residual over `gam_1d_exact` |
-| `xgb_d2_add_gam` | `gam_gbdt` | 1 | `0.835827` | `0.835846` | `1649.7` | `0.701` | Depth-2 pairwise residual over `gam_1d_exact` |
-| `cb_oblivious_d6_gam_gpu` | `gam_gbdt` | 1 | `0.835714` | `0.835719` | `1595.6` | `0.632` | Depth-6 numeric+nested-TE residual over `gam_1d_exact` |
-| `dae_probe_mlp` | `neural_dae` | 2 | **`0.835298`** | `0.835530` | `1591.0` | `0.590` | Swap-noise DAE (`999,556` unlabeled rows) + RealMLP probe |
-| `realmlp_token_plr` | `neural_realmlp` | 2 | `0.835077` | **`0.835684`** | `1590.4` | `0.611` | Periodic PLR + Mish + token emb (NO `emb_ex`) |
-| `gam_1d_exact` | `additive_gam` | 1 | `0.834726` | `0.834731` | `1308.4` | `0.257` | GPU L-BFGS exact-value + token staircase lookup |
-| `tabm_token_k32` | `neural_tabm` | 2 | `0.834676` | `0.835177` | `1489.3` | `0.417` | BatchEnsemble `K=16`, strong WD `0.15` on `emb_ex` |
-| `dcnv2_token_gpu` | `neural_dcnv2` | 2 | `0.834277` | `0.834879` | `1308.9` | `0.271` | Low-rank explicit cross network, rescued `+0.0586` from `0.776` |
-| `swiglu_tab_moe_gpu` | `neural_moe` | 2 | `0.834173` | `0.834604` | - | - | 4-expert SwiGLU router, strong WD + early stop |
-| `halnet_v2_hier` | `neural_halnet` | 2 | `0.833814` | `0.834763` | - | - | Hierarchical SwiGLU + token/exact bypass |
-| `ga2m_res_25p` | `additive_gam` | 1 | `0.833677` | `0.833681` | - | - | Residual 25-pair lookup (~20k params, overfit `-1049e-6`) |
+| **`fieldllr_lr_reweight`** | `gen_fusion` | 3 | **`0.836574`** | **`0.836581`** | **`2003.2`** | **`0.943`** | Linear `LogisticRegression` on `168` generative Field-LLRs (#1!) |
+| `xgb_lossguide_l6` | `gbdt_xgb` | 1 | `0.836478` | `0.836489` | `1943.8` | `0.895` | Lossguide 6-leaf, `max_bin=512`, GPU `hist` |
+| `fieldllr_xgb_fusion` | `gen_fusion` | 3 | `0.836477` | `0.836500` | `1929.4` | `0.899` | GPU XGBoost d3 on `168` Field-LLRs + `117` base |
+| `cb_oblivious_d4_gpu` | `gbdt_catboost` | 1 | `0.836427` | `0.836433` | `1877.5` | `0.873` | Ordered string cats, `max_ctr_complexity=1`, GPU `Logloss` |
+| `fieldllr_cb_fusion` | `gen_fusion` | 3 | `0.836349` | `0.836373` | `1830.8` | `0.829` | GPU CatBoost d4 on `168` Field-LLRs + `117` base |
+| `gentf_8ord_masked` | `generative_tf` | 3 | **`0.836015`** | `0.836021` | `1721.9` | `0.706` | Masked `P(x|y)` Transformer, `K=8` orders (`+2,414e-6` vs unmasked) |
+| `xgb_d3_gam_start` | `gam_gbdt` | 1 | `0.835835` | `0.835850` | `1613.2` | `0.632` | Depth-3 residual over `gam_1d_exact` |
+| `xgb_d2_add_gam` | `gam_gbdt` | 1 | `0.835827` | `0.835843` | `1591.4` | `0.605` | Depth-2 pairwise residual over `gam_1d_exact` |
+| `cb_oblivious_d6_gam_gpu` | `gam_gbdt` | 1 | `0.835714` | `0.835721` | `1545.6` | `0.548` | Depth-6 numeric+nested-TE residual over `gam_1d_exact` |
+| `adacausal_mixer_1ord` | `generative_mixer` | 3 | `0.835366` | - | - | - | Zero-attention masked causal matmul mixer (`MI-desc`) |
+| `dae_probe_mlp` | `neural_dae` | 2 | `0.835298` | `0.835502` | `1535.0` | `0.500` | Swap-noise DAE (`999,556` unlabeled rows) + RealMLP probe |
+| `fieldllr_mlp_fusion` | `gen_fusion` | 3 | `0.835090` | - | - | - | Residual MLP on `168` Field-LLRs |
+| `realmlp_token_plr` | `neural_realmlp` | 2 | `0.835077` | `0.835557` | - | - | Periodic PLR + Mish + token emb (NO `emb_ex`) |
+| `gam_1d_exact` | `additive_gam` | 1 | `0.834726` | `0.834730` | - | - | GPU L-BFGS exact-value + token staircase lookup |
+| `tabm_token_k32` | `neural_tabm` | 2 | `0.834676` | `0.835098` | - | - | BatchEnsemble `K=16`, strong WD `0.15` on `emb_ex` |
+| `dcnv2_token_gpu` | `neural_dcnv2` | 2 | `0.834277` | `0.834778` | - | - | Low-rank explicit cross network, rescued `+0.0586` from `0.776` |
+| `swiglu_tab_moe_gpu` | `neural_moe` | 2 | `0.834173` | - | - | - | 4-expert SwiGLU router, strong WD + early stop |
+| `halnet_v2_hier` | `neural_halnet` | 2 | `0.833814` | - | - | - | Hierarchical SwiGLU + token/exact bypass |
+| `recgen_gru_biorder` | `generative_gru` | 3 | `0.833701` | - | - | - | Masked GRU (`MI-desc` `0.834692`, `MI-asc` `0.825106`) |
+| `ga2m_res_25p` | `additive_gam` | 1 | `0.833677` | - | - | - | Residual 25-pair lookup (~20k params, overfit `-1049e-6`) |
 
-### Outer-Nested Stacker Shootout (`seed=7`, Wave 2 `n=13`)
+### Outer-Nested Stacker Shootout (`seed=7`, Wave 3 `n=20`)
 
-| Stacker | Outer-Nested AUC | Delta vs Best Single (`xgb_lossguide_l6`) |
+| Stacker | Outer-Nested AUC | Delta vs Best Single (`fieldllr_lr_reweight`) |
 | :--- | ---: | ---: |
-| **`signed_l2_C0.03`** | **`0.836948`** | **`+469.5e-6`** |
-| `logit_rank_hybrid` | `0.836948` | `+469.5e-6` |
-| `risk_cond_moe` | `0.836945` | `+467.0e-6` |
-| `nonneg_l2_stack` | `0.836937` | `+459.0e-6` |
-| `equal_logit_mean` | `0.836611` | `+133.0e-6` |
-| `caruana_hc` | `0.835268` | `-1210.0e-6` |
+| **`signed_l2_C0.03`** | **`0.837079`** | **`+505.1e-6`** |
+| `logit_rank_hybrid` | `0.837079` | `+505.1e-6` |
+| `risk_cond_moe` | `0.837078` | `+504.0e-6` |
+| `nonneg_l2_stack` | `0.837036` | `+462.0e-6` |
+| `equal_logit_mean` | `0.836911` | `+337.0e-6` |
+| `caruana_hc` | `0.834111` | `-2463.0e-6` |
 
 ## 4. Hardware Cost-Performance Benchmark
 
@@ -67,7 +74,8 @@ Competition: `playground-series-s6e12` (Predicting Employee Attrition) · Metric
 
 ## 5. Kaggle Submissions Ledger
 
-| Version | Ref | Wave | Nested CV AUC | Public LB AUC | Rank | Notes |
-| :--- | ---: | :--- | ---: | ---: | ---: | :--- |
-| `v1_wave1` | `60431290` | Wave 1 (`n=7`) | `0.836885` | `0.83828` | `1,131 / 2,821` (Top `40.1%`) | `signed_l2_C0.1` (`299,867` rows, `mean=0.17804`) |
-| **`v2_wave2`** | `60432284` | Wave 2 (`n=13`) | **`0.836948`** | **`0.83834`** | **`1,101 / 2,823`** (Top `39.0%`) | `signed_l2_C0.03` (`+63e-6` CV -> `+60e-6` LB, `+30` ranks!) |
+| Version | Ref | Wave | Nested CV AUC | Public LB AUC | LB − CV | Rank | Notes |
+| :--- | ---: | :--- | ---: | ---: | ---: | ---: | :--- |
+| `v1_wave1` | `60431290` | Wave 1 (`n=7`) | `0.836885` | `0.83828` | `+0.00140` | `1,131 / 2,821` (Top `40.1%`) | `signed_l2_C0.1` |
+| `v2_wave2` | `60432284` | Wave 2 (`n=13`) | `0.836948` | `0.83834` | `+0.00139` | `1,101 / 2,823` (Top `39.0%`) | `signed_l2_C0.03` (`+63e-6` CV → `+60e-6` LB) |
+| **`v3_wave3`** | `60438214` | Wave 3 (`n=20`) | **`0.837079`** | **`0.83848`** | **`+0.00140`** | **`1,023 / 2,838`** (Top `36.0%`) | `signed_l2_C0.03` (`+131e-6` CV → `+140e-6` LB, `+78` ranks!) |
