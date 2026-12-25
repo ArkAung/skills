@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Playground S6E12: Predicting Employee Attrition</title>
+
+<style>
+  :root {
+    --bg: #faf9f6; --card: #ffffff; --ink: #161b22; --muted: #57606a;
+    --border: #d8dee4; --accent: #0f4c81; --accent2: #c84b31; --ok: #0b6e4f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.65; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+            font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 18px; }
+  .topbar a { color: var(--accent); text-decoration: none; }
+  .doc-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+  .doc-nav a { padding: 7px 14px; border: 1px solid var(--border); border-radius: 999px;
+               text-decoration: none; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--card); }
+  .doc-nav a.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .kicker { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent2); font-weight: 700; margin-bottom: 6px; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 0 0 18px; letter-spacing: -0.02em; }
+  h2 { font-size: 22px; margin: 34px 0 12px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  h3 { font-size: 17px; margin: 22px 0 8px; color: var(--accent); }
+  article img { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13.5px; background: var(--card); }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+  th { background: #f3f6f9; font-weight: 700; }
+  code { background: #eff2f5; padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; overflow-x: auto; }
+  pre code { background: transparent; color: inherit; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin: 16px 0 22px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .kpi .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+  .kpi .val { font-size: 24px; font-weight: 800; color: var(--accent); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+           background: #e6f4ee; color: var(--ok); }
+  .badge.warn { background: #fef3c7; color: #92400e; }
+  .event-row { padding: 8px 0; border-bottom: 1px solid #eef1f4; font-size: 13px; }
+  .event-row:last-child { border-bottom: none; }
+  .bar-bg { background: #edf2f7; height: 10px; border-radius: 999px; overflow: hidden; min-width: 110px; }
+  .bar-fg { background: var(--accent); height: 100%; border-radius: 999px; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .btn { border: 1px solid var(--border); background: var(--card); padding: 6px 12px; border-radius: 6px;
+         cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ink); }
+  .btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <span><a href="https://github.com/ArkAung/skills">ArkAung/skills</a> / Playground S6E12</span>
+    <span><a href="./s6e12_blog.md">Blog MD</a> &middot; <a href="./s6e12_experiment_log.md">Log MD</a> &middot; <a href="./s6e12_live_status.json">Live JSON</a> &middot; <a href="https://www.kaggle.com/competitions/playground-series-s6e12">Kaggle</a></span>
+  </div>
+  <nav class="doc-nav" aria-label="S6E12 Navigation">
+    <a href="./index.html" class="">All Projects</a>
+    <a href="./s6e12.html" class="active">S6E12 Article</a>
+    <a href="./s6e12_log.html" class="">Experiment Log</a>
+    <a href="./s6e12_live.html" class="">Live Dashboard</a>
+    <a href="./casmi26.html" class="">CASMI 2026 (Archived)</a>
+  </nav>
+  <article><div class="kicker">Evolutionary ML Campaign &middot; Playground S6E12</div><h1>Predicting Employee Attrition in Playground S6E12: Inverting a Synthetic Token Generator</h1>
+<p><a href="https://www.kaggle.com/competitions/playground-series-s6e12">Kaggle Playground Series S6E12</a> asks a simple question: given 27 tabular features describing an employee (<code>699,689</code> training rows, <code>299,867</code> test rows, zero missing values, <code>17.79%</code> attrition), estimate the probability that the employee leaves, scored by ROC AUC. The dataset was synthesized from the <a href="https://www.kaggle.com/datasets/uditjain13/employee-attrition-and-hr-analytics-2026">Employee Attrition and HR Analytics 2026 dataset</a> (<code>5,000</code> original rows, all 27 feature columns matched).</p>
+<p>Most participants treat this as a standard gradient-boosted tree race. When I audited the raw features before fitting a single tree, I found two sharp structural fingerprints that explain why naive models leave signal on the table.</p>
+<h2>1. The Generator Fingerprint Inside the Numbers</h2>
+<p>I ran a column-by-column granularity audit under strict 5-fold <code>StratifiedKFold(random_state=42)</code> validation. Two patterns stood out right away:</p>
+<p><img src="./assets/s6e12_eda_staircase.png" alt="Playground S6E12 Generator Fingerprints" /></p>
+<h3>Integer Staircase Jumps on Every One-Decimal Column</h3>
+<p>In real survey data, moving from a burnout score of <code>4.9</code> to <code>5.0</code> should behave almost identically to moving from <code>4.0</code> to <code>4.1</code>. In S6E12, it does not. When I compared the mean attrition change across exact <code>.9 -&gt; .0</code> boundaries against the mean <code>0.1</code> step inside each integer interval, every one-decimal feature exhibited a discrete jump:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Feature</th>
+<th style="text-align:right"><code>.9 -&gt; .0</code> Jump</th>
+<th style="text-align:right">Inner <code>0.1</code> Step</th>
+<th style="text-align:right">Boundary / Inner Ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>perceived_ai_job_risk</code></td>
+<td style="text-align:right"><code>+0.02556</code></td>
+<td style="text-align:right"><code>-0.00026</code></td>
+<td style="text-align:right"><strong><code>97.9x</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>years_since_promotion</code></td>
+<td style="text-align:right"><code>+0.03160</code></td>
+<td style="text-align:right"><code>+0.00047</code></td>
+<td style="text-align:right"><strong><code>67.2x</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>last_review_score</code></td>
+<td style="text-align:right"><code>-0.02910</code></td>
+<td style="text-align:right"><code>-0.00092</code></td>
+<td style="text-align:right"><strong><code>31.6x</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>work_life_balance_score</code></td>
+<td style="text-align:right"><code>-0.05213</code></td>
+<td style="text-align:right"><code>-0.00474</code></td>
+<td style="text-align:right"><strong><code>11.0x</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>burnout_score</code></td>
+<td style="text-align:right"><code>+0.04717</code></td>
+<td style="text-align:right"><code>+0.00554</code></td>
+<td style="text-align:right"><strong><code>8.5x</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>salary_hike_pct</code></td>
+<td style="text-align:right"><code>-0.01115</code></td>
+<td style="text-align:right"><code>-0.00139</code></td>
+<td style="text-align:right"><strong><code>8.1x</code></strong></td>
+</tr>
+</tbody>
+</table>
+<p>I see this as the signature of a generator that writes numbers as text tokens (<code>&quot;4&quot;</code>, <code>&quot;.&quot;</code>, <code>&quot;9&quot;</code>): the integer token carries most of the log-odds step while the decimal token tweaks the rate inside that integer bucket.</p>
+<h3>Three-Digit Token Chunking on <code>monthly_income</code></h3>
+<p>I tested six target-encoding keys on <code>monthly_income</code> (<code>5,446</code> distinct values in train, <code>251</code> unseen in test). The exact same tokenization signature appeared:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Encoding Key</th>
+<th style="text-align:right">5-Fold OOF TE ROC AUC</th>
+<th style="text-align:right">Delta vs Raw Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Raw exact value</td>
+<td style="text-align:right"><code>0.540199</code></td>
+<td style="text-align:right">baseline</td>
+</tr>
+<tr>
+<td style="text-align:left">Rounded to <code>500</code></td>
+<td style="text-align:right"><code>0.540317</code></td>
+<td style="text-align:right"><code>+0.000118</code></td>
+</tr>
+<tr>
+<td style="text-align:left">Rounded to <code>100</code></td>
+<td style="text-align:right"><code>0.541938</code></td>
+<td style="text-align:right"><code>+0.001739</code></td>
+</tr>
+<tr>
+<td style="text-align:left">First <code>2</code> digits</td>
+<td style="text-align:right"><code>0.542141</code></td>
+<td style="text-align:right"><code>+0.001942</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong>First <code>3</code> digits (<code>prefix3</code>)</strong></td>
+<td style="text-align:right"><strong><code>0.543744</code></strong></td>
+<td style="text-align:right"><strong><code>+0.003545</code></strong></td>
+</tr>
+</tbody>
+</table>
+<p>Splitting the integer string after character position <code>3</code> (<code>6472 -&gt; &quot;647&quot; + &quot;2&quot;</code>, <code>12345 -&gt; &quot;123&quot; + &quot;45&quot;</code>) beat both raw exact matching and round-number binning by more than <code>0.0018</code> ROC AUC on a single column. Based on those two audits, I built a compact <code>39</code>-field tokenizer (<code>global_vocab = 1,565</code>) that separates every one-decimal score into <code>(int, dec)</code> tokens and splits <code>monthly_income</code> into <code>(prefix3, tail)</code>.</p>
+<h2>2. Validation Discipline and Zero Public-LB Probing</h2>
+<p>On December 25, 2026, the public leaderboard <code>#1</code> sits at <code>0.84610</code> (<code>2,814</code> teams), roughly <code>0.008</code> above clean nested CV stacks (<code>~0.838</code>). Because S6E12 scores only 20% of the test set publicly and evaluates final standings on the remaining 80% private split, I refused to copy third-party submission blends or fit label posteriors to public LB feedback. Every experiment in this campaign follows three fixed invariants:</p>
+<ol>
+<li><strong>Canonical Level-1 Split</strong>: Every model trains on exact <code>StratifiedKFold(n_splits=5, shuffle=True, random_state=42)</code> (<code>y = 1</code> for <code>attrition == &quot;Yes&quot;</code>), with strictly nested inner-5-fold target encoding inside each training fold.</li>
+<li><strong>Independent Outer Stacking CV</strong>: Every stacker, hill-climber, and Mixture-of-Experts router is scored on an independent outer <code>StratifiedKFold(n_splits=5, shuffle=True, random_state=7)</code> so selection optimism stays zero.</li>
+<li><strong>Log-Odds Storage Contract</strong>: Every model saves <code>float32</code> logit vectors (<code>699,689</code> OOF rows, <code>299,867</code> test rows) checked for finiteness, variance bounds, and train/test mean alignment before entering the arena.</li>
+</ol>
+<h2>3. Four-Wave Evolutionary Plan</h2>
+<p>Rather than looping on one tree library, I structured the run around four genuinely different modeling families on a Colab Tesla T4 GPU:</p>
+<ul>
+<li><strong>Wave 1 (Active): Exact-Value Additive and Shallow GBDT Army</strong>: Full-batch GPU L-BFGS <code>GAM-1D</code> staircase lookup, residual-screened top-100 pairwise <code>GA2M</code>, external 5,000-row HR Parzen-RBF density priors, and seven diverse <a href="https://github.com/microsoft/LightGBM">LightGBM</a>, <a href="https://github.com/dmlc/xgboost">XGBoost</a>, and <a href="https://github.com/catboost/catboost">CatBoost</a> models (including GAM-warmstarted boosting and exact-value string categoricals).</li>
+<li><strong>Wave 2: Deep Tabular Neural Swarm</strong>: Swap-noise Tabular Denoising Autoencoder over all <code>999,556</code> unlabeled rows, <code>HALNet-v2</code> hierarchical token lookup with SwiGLU highways, <a href="https://arxiv.org/abs/2410.24210">TabM</a> (<code>K=32</code> BatchEnsemble), and <a href="https://arxiv.org/abs/2407.04491">RealMLP</a> with periodic numeric embeddings.</li>
+<li><strong>Wave 3: Generative-Inversion Swarm</strong>: Directly estimate <code>P(x_1, ..., x_39 | y)</code> across my <code>39</code>-field tokenizer using three orthogonal sequence biases: order-agnostic target-first <code>GenTF</code> (<code>K=32</code> column permutations), bidirectional leave-one-field-out <code>BiDir-MLM-LLR</code>, non-attention parallel <code>AdaCausalMixer-10Ord</code>, and dual-order <code>RecGen-GRU</code>. Each model exports individual per-token log-likelihood ratios for downstream fusion.</li>
+<li><strong>Wave 4: Closed-Loop RSI Evolution and 10-Fold Retrain</strong>: Leave-one-family-out ablation, 40-generation by 64-genome evolutionary meta-weight search, Risk-Conditional Mixture-of-Experts stacking, and 10-fold retraining of the strongest orthogonal champions.</li>
+</ul>
+<p>I track live model scores, Elo tournament standings, compute-cost benchmarks, and Kaggle submissions on the <a href="./s6e12_live.html">S6E12 Live Dashboard</a>. Full tables sit in the <a href="./s6e12_log.html">S6E12 Experiment Log</a>.</p>
+</article>
+</div>
+
+</body>
+</html>

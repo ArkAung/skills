@@ -1,8 +1,8 @@
 {
   "meta": {
-    "status": "idle",
-    "phase": "Kaggle v3 Scored: 0.250 Public LB (Rank 5785 / 7318)",
-    "cycle": "cycle35_v3_scored",
+    "status": "completed",
+    "phase": "Competition closed (2026-12-14 UTC) \u2014 Final Private LB archived; pivot to Playground S6E12",
+    "cycle": "cycle4_rsi_wave1",
     "competition": "enveda-CASMI26-molecule-id-mass-spectra",
     "metric": "MRR@25",
     "best_cv_mrr": 0.749,
@@ -10,11 +10,11 @@
     "best_bench_b_mrr": 0.61089,
     "best_bench_c_mrr": 0.88604,
     "best_lb_mrr": 0.25,
-    "best_lb_rank": 5785,
-    "team_count": 7318,
+    "best_lb_rank": 5788,
+    "team_count": 7275,
     "daily_submissions_used": 1,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-13T08:09:55Z",
+    "updated_at_utc": "2026-12-25T05:28:02Z",
     "compute_bench_c2": {
       "n_molecules": 400,
       "mscp_l4_gpu_s": 0.343,
@@ -23,29 +23,43 @@
       "l4_cu_per_hr": 2.73,
       "mscp_l4_cu_cost_per_400mol": 0.00026
     },
-    "mscp_gate_passed": true
+    "mscp_gate_passed": true,
+    "best_private_mrr": 0.235,
+    "final_private_rank": 5762,
+    "top1_private_mrr": 0.509
   },
   "workers": {
     "devbox-cpu": {
       "status": "running",
       "backend": "CPU (2 vCPU)",
-      "task": "Syncing Cycle 3.5 telemetry, updating blog/log, preparing Kaggle v3 push",
+      "task": "Competition closed; archived.",
       "progress_pct": 90.0,
-      "updated_at_utc": "2026-12-13T06:44:44Z"
+      "updated_at_utc": "2026-12-13T06:44:44Z",
+      "state": "stopped"
     },
     "colab-l4": {
       "status": "idle",
       "backend": "GPU L4 (22 GB)",
-      "task": "Cycle 3.5 Complete: MSCP-v2 + FragCross-Net Full + Real-Mass Swarm (0.92801) + v3 Dataset Uploaded",
+      "task": "Competition closed; archived.",
       "progress_pct": 100.0,
-      "updated_at_utc": "2026-12-13T06:44:44Z"
+      "updated_at_utc": "2026-12-13T06:44:44Z",
+      "state": "stopped"
     },
     "kaggle-t4": {
       "status": "idle",
       "backend": "Kaggle T4 GPU",
-      "task": "v3-gpu SCORED: 0.250 Public LB (Rank 5785 / 7318, ref=59794386, +0.046 over v2)",
+      "task": "Competition closed; archived.",
       "progress_pct": 100.0,
-      "updated_at_utc": "2026-12-13T08:09:55Z"
+      "updated_at_utc": "2026-12-13T08:09:55Z",
+      "state": "stopped"
+    },
+    "casmi-rsi": {
+      "status": "running",
+      "backend": "NVIDIA L4 (23 GB, 12 vCPU; H100 no quota, A100 HTTP 503)",
+      "task": "Competition closed; archived.",
+      "progress_pct": 12.0,
+      "updated_at_utc": "2026-12-13T11:29:32Z",
+      "state": "stopped"
     }
   },
   "models": {
@@ -1041,6 +1055,11 @@
   ],
   "events": [
     {
+      "ts": "2026-12-25T05:28:02Z",
+      "kind": "milestone",
+      "msg": "CASMI26 competition closed (2026-12-14 23:59 UTC). Final Private LB: v1=0.093, v2-cpu=0.191, v3-gpu=0.235 (Rank 5,762/7,275; #1 Private=0.509 vs #1 Public=0.595). Pivoting active evolutionary ML swarm to Playground S6E12."
+    },
+    {
       "timestamp_utc": "2026-12-06T04:03:14Z",
       "backend": "DEVBOX",
       "message": "Initialized CASMI 2026 live telemetry store",
@@ -1153,6 +1172,12 @@
       "backend": "KAGGLE",
       "message": "v3-gpu SCORED: Public LB 0.250 (Rank 5785 / 7318, ref=59794386), +0.046 (+22.5%) over v2 and +0.131 (+110.1%) over v1",
       "formatted": "[2026-12-13T08:09:55Z] [KAGGLE] v3-gpu SCORED: Public LB 0.250 (Rank 5785 / 7318, ref=59794386), +0.046 (+22.5%) over v2 and +0.131 (+110.1%) over v1"
+    },
+    {
+      "timestamp_utc": "2026-12-13T11:29:32Z",
+      "backend": "COLAB",
+      "message": "Started casmi-rsi (NVIDIA L4 23GB, 12 vCPU, 253GB SSD; H100 rejected/no quota, A100 HTTP 503); staging full Cycle 4 multi-engine & RSI training assets",
+      "formatted": "[2026-12-13T11:29:32Z] [COLAB] Started casmi-rsi (NVIDIA L4 23GB, 12 vCPU, 253GB SSD; H100 rejected/no quota, A100 HTTP 503); staging full Cycle 4 multi-engine & RSI training assets"
     }
   ],
   "gallery": [

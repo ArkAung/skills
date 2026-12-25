@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Playground S6E12: Experiment Log</title>
+
+<style>
+  :root {
+    --bg: #faf9f6; --card: #ffffff; --ink: #161b22; --muted: #57606a;
+    --border: #d8dee4; --accent: #0f4c81; --accent2: #c84b31; --ok: #0b6e4f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+         background: var(--bg); color: var(--ink); line-height: 1.65; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 24px 20px 64px; }
+  .topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+            font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 18px; }
+  .topbar a { color: var(--accent); text-decoration: none; }
+  .doc-nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+  .doc-nav a { padding: 7px 14px; border: 1px solid var(--border); border-radius: 999px;
+               text-decoration: none; font-size: 13px; font-weight: 600; color: var(--ink); background: var(--card); }
+  .doc-nav a.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .kicker { font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--accent2); font-weight: 700; margin-bottom: 6px; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 0 0 18px; letter-spacing: -0.02em; }
+  h2 { font-size: 22px; margin: 34px 0 12px; border-bottom: 1px solid var(--border); padding-bottom: 6px; }
+  h3 { font-size: 17px; margin: 22px 0 8px; color: var(--accent); }
+  article img { max-width: 100%; height: auto; border: 1px solid var(--border); border-radius: 8px; background: #fff; }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 13.5px; background: var(--card); }
+  th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; }
+  th { background: #f3f6f9; font-weight: 700; }
+  code { background: #eff2f5; padding: 1px 5px; border-radius: 4px; font-size: 0.9em; }
+  pre { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; overflow-x: auto; }
+  pre code { background: transparent; color: inherit; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 12px; margin: 16px 0 22px; }
+  .kpi { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .kpi .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); font-weight: 700; }
+  .kpi .val { font-size: 24px; font-weight: 800; color: var(--accent); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .kpi .sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px 18px; margin-bottom: 18px; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+           background: #e6f4ee; color: var(--ok); }
+  .badge.warn { background: #fef3c7; color: #92400e; }
+  .event-row { padding: 8px 0; border-bottom: 1px solid #eef1f4; font-size: 13px; }
+  .event-row:last-child { border-bottom: none; }
+  .bar-bg { background: #edf2f7; height: 10px; border-radius: 999px; overflow: hidden; min-width: 110px; }
+  .bar-fg { background: var(--accent); height: 100%; border-radius: 999px; }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .btn { border: 1px solid var(--border); background: var(--card); padding: 6px 12px; border-radius: 6px;
+         cursor: pointer; font-size: 12px; font-weight: 600; color: var(--ink); }
+  .btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+</style>
+
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <span><a href="https://github.com/ArkAung/skills">ArkAung/skills</a> / Playground S6E12</span>
+    <span><a href="./s6e12_blog.md">Blog MD</a> &middot; <a href="./s6e12_experiment_log.md">Log MD</a> &middot; <a href="./s6e12_live_status.json">Live JSON</a> &middot; <a href="https://www.kaggle.com/competitions/playground-series-s6e12">Kaggle</a></span>
+  </div>
+  <nav class="doc-nav" aria-label="S6E12 Navigation">
+    <a href="./index.html" class="">All Projects</a>
+    <a href="./s6e12.html" class="">S6E12 Article</a>
+    <a href="./s6e12_log.html" class="active">Experiment Log</a>
+    <a href="./s6e12_live.html" class="">Live Dashboard</a>
+    <a href="./casmi26.html" class="">CASMI 2026 (Archived)</a>
+  </nav>
+  <article><div class="kicker">Technical Archive &middot; Playground S6E12</div><h1>Playground S6E12: Complete Experiment Log, Benchmarks, and Telemetry Reference</h1>
+<p>Competition: <code>playground-series-s6e12</code> (Predicting Employee Attrition) · Metric: <strong>ROC AUC</strong> · Deadline: <strong><code>2026-12-31 23:59 UTC</code></strong> · Canonical CV: <code>StratifiedKFold(n_splits=5, shuffle=True, random_state=42)</code> · Outer Stacking CV: <code>StratifiedKFold(n_splits=5, shuffle=True, random_state=7)</code>.</p>
+<h2>1. Dataset &amp; Tokenizer Audit (<code>2026-12-25 UTC</code>)</h2>
+<ul>
+<li><code>train.csv</code>: <code>699,689</code> rows × <code>29</code> cols (<code>0</code> nulls, <code>124,487</code> positives, <code>17.7918%</code>)</li>
+<li><code>test.csv</code>: <code>299,867</code> rows × <code>28</code> cols (<code>0</code> nulls)</li>
+<li><code>employee_attrition_hr_2026.csv</code> (external original prior): <code>5,000</code> rows × <code>29</code> cols (<code>27/27</code> matched feature columns)</li>
+<li>Reusable tokenizer: <strong><code>39</code> field tokens</strong>, <strong><code>1,565</code> global vocabulary size</strong> (every <code>0.1</code>-grid column split into <code>int</code> + <code>dec</code>, <code>monthly_income</code> split into 3-digit <code>prefix3</code> + <code>tail</code>).</li>
+</ul>
+<h3>Monthly Income Tokenizer Ablation (5-Fold OOF TE ROC AUC)</h3>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Key</th>
+<th style="text-align:right">ROC AUC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>prefix3</code> (first 3 digits)</td>
+<td style="text-align:right"><strong><code>0.543744</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>prefix2</code></td>
+<td style="text-align:right"><code>0.542141</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>round100</code></td>
+<td style="text-align:right"><code>0.541938</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>round500</code></td>
+<td style="text-align:right"><code>0.540317</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>raw_value</code></td>
+<td style="text-align:right"><code>0.540199</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>tail</code> (digits after pos 3)</td>
+<td style="text-align:right"><code>0.516545</code></td>
+</tr>
+</tbody>
+</table>
+<h2>2. Active Wave Tracker</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Wave</th>
+<th style="text-align:left">Status</th>
+<th style="text-align:left">Compute</th>
+<th style="text-align:left">Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left">Wave 1</td>
+<td style="text-align:left">Running</td>
+<td style="text-align:left">Colab Tesla T4 (<code>s6e12-gpu</code>)</td>
+<td style="text-align:left"><code>GAM-1D</code>, <code>GA2M-100p</code>, Orig-5k Parzen, 7-model GBDT army (<code>LightGBM</code>, <code>XGBoost</code>, <code>CatBoost</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left">Wave 2</td>
+<td style="text-align:left">Queued</td>
+<td style="text-align:left">Colab GPU (+ TPU if available)</td>
+<td style="text-align:left"><code>DAE</code>, <code>HALNet-v2</code>, <code>TabM-Token K=32</code>, <code>RealMLP-PLR</code>, TPU <code>JAX</code> swarm, CPU vs GPU bench</td>
+</tr>
+<tr>
+<td style="text-align:left">Wave 3</td>
+<td style="text-align:left">Queued</td>
+<td style="text-align:left">Colab GPU</td>
+<td style="text-align:left"><code>GenTF-RoPE (32 ord)</code>, <code>BiDir-MLM-LLR</code>, <code>AdaCausalMixer-10Ord</code>, <code>RecGen-GRU</code>, <code>39×3</code> Field-LLR fusion</td>
+</tr>
+<tr>
+<td style="text-align:left">Wave 4</td>
+<td style="text-align:left">Queued</td>
+<td style="text-align:left">Colab GPU</td>
+<td style="text-align:left">40-Gen × 64-Genome RSI, Risk-Conditional MoE, 10-Fold champion retrain</td>
+</tr>
+</tbody>
+</table>
+<h2>3. Model Results Log</h2>
+<p><em>Populated automatically as each wave's OOF/test pairs pass strict distribution checks.</em></p>
+<h2>4. Kaggle Submissions Ledger</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Version</th>
+<th style="text-align:left">Wave</th>
+<th style="text-align:right">Nested CV AUC</th>
+<th style="text-align:right">Public LB AUC</th>
+<th style="text-align:right">Rank</th>
+<th style="text-align:left">Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><em>pending Wave 1</em></td>
+<td style="text-align:left">Wave 1</td>
+<td style="text-align:right">-</td>
+<td style="text-align:right">-</td>
+<td style="text-align:right">-</td>
+<td style="text-align:left">Will submit immediately on Wave 1 completion</td>
+</tr>
+</tbody>
+</table>
+</article>
+</div>
+
+</body>
+</html>

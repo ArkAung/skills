@@ -654,7 +654,44 @@
 <li><strong>CPU Inference Latency for Heavy Forward Simulators</strong>: Distilling GPU-only physical predictors (<code>ICEBERG</code> and <code>GLACIER</code>) or tightening candidate rerank budgets (<code>top-12</code> instead of <code>top-48</code>) is essential whenever Kaggle GPU queues force CPU execution.</li>
 <li><strong>Fine Stereoisomers and Glycosylation Branch Regioisomers</strong>: One-dimensional MS/MS fragment masses carry weak geometric contrast when identical sugar substituents attach to symmetric phenolic sites on a flavonoid scaffold, driving many residual failures highlighted in our <a href="./casmi26_live.html">Live Dashboard</a>.</li>
 </ul>
-<p>For complete model hyperparameters, cycle-by-cycle ablation tables across all contenders, residual error breakdowns, and compute cost logs, continue to the <a href="./casmi26_log.html">CASMI 2026 Experiment Log</a>. For active worker telemetry, live submission tracking, and Pareto/ELO drill-downs, visit the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</p>
+<h2>10. Final Private Leaderboard Closeout</h2>
+<p>Enveda CASMI 2026 closed on <strong>December 14, 2026 (<code>23:59 UTC</code>)</strong> across <code>7,275</code> ranked teams on the final Private Leaderboard. Final standings revealed a sharp Public-to-Private shakeup: the <code>#1</code> Public LB entry (<code>0.595</code>) dropped below the <code>#1</code> Private LB winner (<code>0.509</code>, <code>MarvinTMB</code>).</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Submission</th>
+<th style="text-align:right">Public LB</th>
+<th style="text-align:right">Final Private LB</th>
+<th style="text-align:right">Shakeup Delta</th>
+<th style="text-align:left">Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><code>v1</code> (<code>ref=59426004</code>)</td>
+<td style="text-align:right"><code>0.119</code></td>
+<td style="text-align:right"><strong><code>0.093</code></strong></td>
+<td style="text-align:right"><code>-0.026</code></td>
+<td style="text-align:left">Zero-leak library + open catalog baseline</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>v2-cpu</code> (<code>ref=59457362</code>)</td>
+<td style="text-align:right"><code>0.204</code></td>
+<td style="text-align:right"><strong><code>0.191</code></strong></td>
+<td style="text-align:right"><code>-0.013</code></td>
+<td style="text-align:left">4-family MetaRanker + 105.9M PubChem (CPU fallback)</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>v3-gpu</code> (<code>ref=59794386</code>)</td>
+<td style="text-align:right"><code>0.250</code></td>
+<td style="text-align:right"><strong><code>0.235</code></strong></td>
+<td style="text-align:right"><code>-0.015</code></td>
+<td style="text-align:left">T4 GPU + <code>FragCross-Net</code> + <code>ICE/GL 164/400</code> (<strong>Rank <code>5,762 / 7,275</code></strong>)</td>
+</tr>
+</tbody>
+</table>
+<p>Our three submissions held tightly between Public and Private (<code>-0.013</code> to <code>-0.026</code>), confirming that our leak-free validation discipline avoided public-split overfitting even though <code>v3</code> remained capped by logit-scale and library-coverage bugs uncovered in our post-mortem. With CASMI 2026 closed, the evolutionary ML swarm moved immediately to <strong>Kaggle Playground Series S6E12: Predicting Employee Attrition</strong> (<code>[S6E12 Article](./s6e12.html)</code> · <code>[S6E12 Live](./s6e12_live.html)</code>).</p>
+<p>For complete model hyperparameters, cycle-by-cycle ablation tables across all contenders, residual error breakdowns, and compute cost logs, continue to the <a href="./casmi26_log.html">CASMI 2026 Experiment Log</a>. For archived worker telemetry, submission history, and Pareto/ELO drill-downs, visit the <a href="./casmi26_live.html">CASMI 2026 Live Dashboard</a>.</p>
 
   </article>
 </div>

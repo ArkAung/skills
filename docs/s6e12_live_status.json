@@ -1,0 +1,417 @@
+{
+  "meta": {
+    "competition": "playground-series-s6e12",
+    "title": "Playground S6E12: Predicting Employee Attrition",
+    "metric": "ROC AUC",
+    "status": "running",
+    "phase": "Wave 1 Running on Tesla T4: Exact-Value GAM + Screened GA2M + 7-Model GBDT Army",
+    "best_cv_auc": 0.0,
+    "best_nested_auc": 0.0,
+    "best_lb_auc": 0.0,
+    "best_lb_rank": null,
+    "team_count": 2814,
+    "top1_lb_auc": 0.8461,
+    "daily_submissions_used": 0,
+    "daily_submissions_limit": 5,
+    "updated_at_utc": "2026-12-25T05:33:27Z"
+  },
+  "workers": {},
+  "models": {},
+  "elo_arena": [],
+  "stackers": {},
+  "kaggle_submissions": [],
+  "benchmarks": [],
+  "evolution_history": [],
+  "events": [
+    {
+      "ts": "2026-12-25T05:33:27Z",
+      "kind": "update",
+      "msg": "S6E12 launched: 699,689 train rows, 0 nulls, 17.79% positive rate. EDA confirmed 97.9x integer staircase jump on perceived_ai_job_risk, 67.2x on years_since_promotion, and +0.003545 AUC gain from 3-digit income chunking. Wave 1 running detached on Tesla T4 GPU."
+    }
+  ],
+  "eda": {
+    "train_rows": 699689,
+    "test_rows": 299867,
+    "orig_rows": 5000,
+    "n_features": 27,
+    "n_tokens": 39,
+    "global_vocab": 1565,
+    "positive_rate": 0.177918,
+    "col_stats": {
+      "age": {
+        "dtype": "int64",
+        "is_dec": false,
+        "nunique_tr": 44,
+        "nunique_te": 44,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.524858,
+        "auc_oof_te": 0.526408,
+        "min": 21.0,
+        "max": 64.0
+      },
+      "job_level": {
+        "dtype": "int64",
+        "is_dec": false,
+        "nunique_tr": 5,
+        "nunique_te": 5,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.538417,
+        "auc_oof_te": 0.53761,
+        "min": 1.0,
+        "max": 5.0
+      },
+      "monthly_income": {
+        "dtype": "int64",
+        "is_dec": false,
+        "nunique_tr": 5446,
+        "nunique_te": 4918,
+        "unseen_te": 251,
+        "auc_raw_abs": 0.540714,
+        "auc_oof_te": 0.540199,
+        "min": 1500.0,
+        "max": 21073.0
+      },
+      "stock_option_level": {
+        "dtype": "int64",
+        "is_dec": false,
+        "nunique_tr": 4,
+        "nunique_te": 4,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.510668,
+        "auc_oof_te": 0.509987,
+        "min": 0.0,
+        "max": 3.0
+      },
+      "salary_hike_pct": {
+        "dtype": "float64",
+        "is_dec": true,
+        "nunique_tr": 218,
+        "nunique_te": 213,
+        "unseen_te": 1,
+        "auc_raw_abs": 0.622744,
+        "auc_oof_te": 0.622433,
+        "min": 0.0,
+        "max": 22.6
+      },
+      "years_at_company": {
+        "dtype": "float64",
+        "is_dec": true,
+        "nunique_tr": 182,
+        "nunique_te": 181,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.534116,
+        "auc_oof_te": 0.535565,
+        "min": 0.0,
+        "max": 18.1
+      },
+      "total_working_years": {
+        "dtype": "float64",
+        "is_dec": true,
+        "nunique_tr": 285,
+        "nunique_te": 276,
+        "unseen_te": 5,
+        "auc_raw_abs": 0.525497,
+        "auc_oof_te": 0.52641,
+        "min": 0.0,
+        "max": 30.4
+      },
+      "years_since_promotion": {
+        "dtype": "float64",
+        "is_dec": true,
+        "nunique_tr": 112,
+        "nunique_te": 110,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.585921,
+        "auc_oof_te": 0.589436,
+        "min": 0.0,
+        "max": 11.1
+      },
+      "num_prior_companies": {
+        "dtype": "int64",
+        "is_dec": false,
+        "nunique_tr": 9,
+        "nunique_te": 9,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.524284,
+        "auc_oof_te": 0.523629,
+        "min": 0.0,
+        "max": 8.0
+      },
+      "commute_minutes": {
+        "dtype": "int64",
+        "is_dec": false,
+        "nunique_tr": 72,
+        "nunique_te": 72,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.572895,
+        "auc_oof_te": 0.575506,
+        "min": 0.0,
+        "max": 71.0
+      },
+      "overtime_hours_per_week": {
+        "dtype": "float64",
+        "is_dec": true,
+        "nunique_tr": 320,
+        "nunique_te": 299,
+        "unseen_te": 11,
+        "auc_raw_abs": 0.664309,
+        "auc_oof_te": 0.664117,
+        "min": 0.0,
+        "max": 34.8
+      },
+      "business_travel_days_per_year": {
+        "dtype": "int64",
+        "is_dec": false,
+        "nunique_tr": 39,
+        "nunique_te": 39,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.506937,
+        "auc_oof_te": 0.506747,
+        "min": 0.0,
+        "max": 38.0
+      },
+      "training_hours": {
+        "dtype": "int64",
+        "is_dec": false,
+        "nunique_tr": 50,
+        "nunique_te": 50,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.512849,
+        "auc_oof_te": 0.513579,
+        "min": 0.0,
+        "max": 49.0
+      },
+      "manager_support_score": {
+        "dtype": "float64",
+        "is_dec": true,
+        "nunique_tr": 91,
+        "nunique_te": 91,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.713602,
+        "auc_oof_te": 0.71344,
+        "min": 1.0,
+        "max": 10.0
+      },
+      "burnout_score": {
+        "dtype": "float64",
+        "is_dec": true,
+        "nunique_tr": 91,
+        "nunique_te": 91,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.778401,
+        "auc_oof_te": 0.778213,
+        "min": 1.0,
+        "max": 10.0
+      },
+      "engagement_score": {
+        "dtype": "float64",
+        "is_dec": true,
+        "nunique_tr": 91,
+        "nunique_te": 90,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.778514,
+        "auc_oof_te": 0.778279,
+        "min": 1.0,
+        "max": 10.0
+      },
+      "work_life_balance_score": {
+        "dtype": "float64",
+        "is_dec": true,
+        "nunique_tr": 90,
+        "nunique_te": 87,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.681218,
+        "auc_oof_te": 0.680984,
+        "min": 1.0,
+        "max": 9.9
+      },
+      "performance_rating": {
+        "dtype": "int64",
+        "is_dec": false,
+        "nunique_tr": 4,
+        "nunique_te": 4,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.624499,
+        "auc_oof_te": 0.623715,
+        "min": 2.0,
+        "max": 5.0
+      },
+      "last_review_score": {
+        "dtype": "float64",
+        "is_dec": true,
+        "nunique_tr": 65,
+        "nunique_te": 63,
+        "unseen_te": 3,
+        "auc_raw_abs": 0.565039,
+        "auc_oof_te": 0.564938,
+        "min": 2.9,
+        "max": 10.0
+      },
+      "perceived_ai_job_risk": {
+        "dtype": "float64",
+        "is_dec": true,
+        "nunique_tr": 91,
+        "nunique_te": 91,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.578466,
+        "auc_oof_te": 0.580407,
+        "min": 1.0,
+        "max": 10.0
+      },
+      "gender": {
+        "dtype": "str",
+        "is_dec": false,
+        "nunique_tr": 4,
+        "nunique_te": 4,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.0,
+        "auc_oof_te": 0.501688,
+        "min": null,
+        "max": null
+      },
+      "marital_status": {
+        "dtype": "str",
+        "is_dec": false,
+        "nunique_tr": 3,
+        "nunique_te": 3,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.0,
+        "auc_oof_te": 0.502382,
+        "min": null,
+        "max": null
+      },
+      "education_level": {
+        "dtype": "str",
+        "is_dec": false,
+        "nunique_tr": 4,
+        "nunique_te": 4,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.0,
+        "auc_oof_te": 0.502122,
+        "min": null,
+        "max": null
+      },
+      "department": {
+        "dtype": "str",
+        "is_dec": false,
+        "nunique_tr": 8,
+        "nunique_te": 8,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.0,
+        "auc_oof_te": 0.507577,
+        "min": null,
+        "max": null
+      },
+      "job_role": {
+        "dtype": "str",
+        "is_dec": false,
+        "nunique_tr": 25,
+        "nunique_te": 25,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.0,
+        "auc_oof_te": 0.515964,
+        "min": null,
+        "max": null
+      },
+      "work_mode": {
+        "dtype": "str",
+        "is_dec": false,
+        "nunique_tr": 3,
+        "nunique_te": 3,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.0,
+        "auc_oof_te": 0.578088,
+        "min": null,
+        "max": null
+      },
+      "uses_ai_tools_at_work": {
+        "dtype": "bool",
+        "is_dec": false,
+        "nunique_tr": 2,
+        "nunique_te": 2,
+        "unseen_te": 0,
+        "auc_raw_abs": 0.0,
+        "auc_oof_te": 0.500744,
+        "min": null,
+        "max": null
+      }
+    },
+    "staircase_stats": {
+      "salary_hike_pct": {
+        "mean_step_9_to_0": -0.01115,
+        "mean_step_inner_0.1": -0.00139,
+        "jump_to_inner_ratio": 8.05,
+        "n_integers": 15
+      },
+      "years_at_company": {
+        "mean_step_9_to_0": 0.00183,
+        "mean_step_inner_0.1": -0.00051,
+        "jump_to_inner_ratio": 3.55,
+        "n_integers": 14
+      },
+      "total_working_years": {
+        "mean_step_9_to_0": 0.00514,
+        "mean_step_inner_0.1": -0.00094,
+        "jump_to_inner_ratio": 5.45,
+        "n_integers": 18
+      },
+      "years_since_promotion": {
+        "mean_step_9_to_0": 0.0316,
+        "mean_step_inner_0.1": 0.00047,
+        "jump_to_inner_ratio": 67.23,
+        "n_integers": 6
+      },
+      "overtime_hours_per_week": {
+        "mean_step_9_to_0": 0.0056,
+        "mean_step_inner_0.1": 0.00249,
+        "jump_to_inner_ratio": 2.25,
+        "n_integers": 17
+      },
+      "manager_support_score": {
+        "mean_step_9_to_0": -0.01924,
+        "mean_step_inner_0.1": -0.00532,
+        "jump_to_inner_ratio": 3.61,
+        "n_integers": 8
+      },
+      "burnout_score": {
+        "mean_step_9_to_0": 0.04717,
+        "mean_step_inner_0.1": 0.00554,
+        "jump_to_inner_ratio": 8.52,
+        "n_integers": 7
+      },
+      "engagement_score": {
+        "mean_step_9_to_0": -0.02641,
+        "mean_step_inner_0.1": -0.00824,
+        "jump_to_inner_ratio": 3.21,
+        "n_integers": 8
+      },
+      "work_life_balance_score": {
+        "mean_step_9_to_0": -0.05213,
+        "mean_step_inner_0.1": -0.00474,
+        "jump_to_inner_ratio": 11.0,
+        "n_integers": 7
+      },
+      "last_review_score": {
+        "mean_step_9_to_0": -0.0291,
+        "mean_step_inner_0.1": -0.00092,
+        "jump_to_inner_ratio": 31.65,
+        "n_integers": 5
+      },
+      "perceived_ai_job_risk": {
+        "mean_step_9_to_0": 0.02556,
+        "mean_step_inner_0.1": -0.00026,
+        "jump_to_inner_ratio": 97.86,
+        "n_integers": 8
+      }
+    },
+    "income_tokenizer_audit": {
+      "raw_val_oof_te": 0.540199,
+      "prefix3_oof_te": 0.543744,
+      "tail_oof_te": 0.516545,
+      "prefix2_oof_te": 0.542141,
+      "round100_oof_te": 0.541938,
+      "round500_oof_te": 0.540317
+    },
+    "elapsed_s": 75.1
+  }
+}
