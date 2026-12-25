@@ -4,7 +4,7 @@
     "title": "Playground S6E12: Predicting Employee Attrition",
     "metric": "ROC AUC",
     "status": "running",
-    "phase": "Wave 3 Submitted (v3 LB=0.83848, #1023) | Wave 4 10-Fold GPU Champions Running",
+    "phase": "Wave 5 Frontier Push: FE v2 + 1M-Row Pretrain + GenTF-XL + Manifold GPU-kNN",
     "best_cv_auc": 0.836574,
     "best_nested_auc": 0.837079,
     "best_lb_auc": 0.83848,
@@ -13,10 +13,16 @@
     "top1_lb_auc": 0.84613,
     "daily_submissions_used": 3,
     "daily_submissions_limit": 5,
-    "updated_at_utc": "2026-12-25T09:06:26Z",
+    "updated_at_utc": "2026-12-25T20:19:48Z",
     "best_stacker": "signed_l2_C0.03"
   },
-  "workers": {},
+  "workers": {
+    "s6e12-pro": {
+      "hardware": "Tesla T4 High-RAM",
+      "status": "active",
+      "job": "prep_v2 (tokens + FE v2 + GLM 5F/10F)"
+    }
+  },
   "models": {
     "cb_oblivious_d4_gpu": {
       "name": "cb_oblivious_d4_gpu",
@@ -976,6 +982,11 @@
   ],
   "evolution_history": [],
   "events": [
+    {
+      "ts": "2026-12-25T20:19:48Z",
+      "kind": "update",
+      "msg": "Provisioned fresh s6e12-pro (Tesla T4 High-RAM). Launched Wave 5 FE v2 + GLM 5F/10F exact-value margins; queued 1M-row self-supervised pretraining, GenTF-XL, AdaCausalMixer-4Ord, Field-LLR v2, and Manifold Tensor-Core GPU-kNN."
+    },
     {
       "ts": "2026-12-25T09:06:26Z",
       "kind": "update",
