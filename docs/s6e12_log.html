@@ -128,21 +128,21 @@
 </tr>
 <tr>
 <td style="text-align:left">Wave 2</td>
-<td style="text-align:left"><strong>Running</strong></td>
+<td style="text-align:left"><strong>Complete</strong> (<code>v2_wave2</code> submitted)</td>
 <td style="text-align:left">Colab Tesla T4 (<code>s6e12-gpu</code>)</td>
-<td style="text-align:left"><code>DAE</code>, <code>HALNet-v2</code>, <code>TabM-Token K=32</code>, <code>RealMLP-PLR</code>, <code>DCNv2-Token</code>, <code>SwiGLU-TabMoE</code></td>
+<td style="text-align:left"><code>DAE</code>, <code>HALNet-v2</code>, <code>TabM-Token (K=16)</code>, <code>RealMLP-PLR</code>, <code>DCNv2-Token</code>, <code>SwiGLU-TabMoE</code> (<code>6</code> models, <code>619.6s</code>)</td>
 </tr>
 <tr>
 <td style="text-align:left">Wave 3</td>
-<td style="text-align:left">Queued</td>
+<td style="text-align:left"><strong>Running</strong></td>
 <td style="text-align:left">Colab Tesla T4 (<code>s6e12-gpu</code>)</td>
-<td style="text-align:left"><code>GenTF-RoPE (32 ord)</code>, <code>BiDir-MLM-LLR</code>, <code>AdaCausalMixer-10Ord</code>, <code>RecGen-GRU</code>, <code>39×3</code> Field-LLR fusion</td>
+<td style="text-align:left"><code>GenTF-RoPE</code>, <code>BiDir-MLM-LLR</code>, <code>AdaCausalMixer</code>, <code>RecGen-GRU</code>, <code>39×3</code> Field-LLR fusion</td>
 </tr>
 <tr>
 <td style="text-align:left">Wave 4</td>
 <td style="text-align:left">Queued</td>
 <td style="text-align:left">Colab Tesla T4 (<code>s6e12-gpu</code>)</td>
-<td style="text-align:left">40-Gen × 64-Genome RSI, Risk-Conditional MoE, 10-Fold champion retrain</td>
+<td style="text-align:left">40-Gen × 64-Genome RSI, 10-Fold GPU champion retrain (<code>xgb_l6</code>, <code>cb_d4</code>, <code>realmlp_plr</code>, <code>gentf</code>)</td>
 </tr>
 </tbody>
 </table>
@@ -154,6 +154,7 @@
 <th style="text-align:left">Family</th>
 <th style="text-align:right">Wave</th>
 <th style="text-align:right">5-Fold OOF AUC</th>
+<th style="text-align:right">Mean Fold AUC</th>
 <th style="text-align:right">Elo (12 Slices)</th>
 <th style="text-align:right">Win Rate</th>
 <th style="text-align:left">Notes</th>
@@ -165,8 +166,9 @@
 <td style="text-align:left"><code>gbdt_xgb</code></td>
 <td style="text-align:right">1</td>
 <td style="text-align:right"><strong><code>0.836478</code></strong></td>
-<td style="text-align:right"><strong><code>1747.6</code></strong></td>
-<td style="text-align:right"><code>0.903</code></td>
+<td style="text-align:right"><code>0.836488</code></td>
+<td style="text-align:right"><strong><code>1911.8</code></strong></td>
+<td style="text-align:right"><code>0.951</code></td>
 <td style="text-align:left">Lossguide 6-leaf, <code>max_bin=512</code>, GPU <code>hist</code></td>
 </tr>
 <tr>
@@ -174,8 +176,9 @@
 <td style="text-align:left"><code>gbdt_catboost</code></td>
 <td style="text-align:right">1</td>
 <td style="text-align:right"><strong><code>0.836427</code></strong></td>
-<td style="text-align:right"><strong><code>1720.9</code></strong></td>
-<td style="text-align:right"><code>0.903</code></td>
+<td style="text-align:right"><code>0.836435</code></td>
+<td style="text-align:right"><strong><code>1865.2</code></strong></td>
+<td style="text-align:right"><code>0.944</code></td>
 <td style="text-align:left">Ordered string cats, <code>max_ctr_complexity=1</code>, GPU <code>Logloss</code></td>
 </tr>
 <tr>
@@ -183,8 +186,9 @@
 <td style="text-align:left"><code>gam_gbdt</code></td>
 <td style="text-align:right">1</td>
 <td style="text-align:right"><code>0.835835</code></td>
-<td style="text-align:right"><code>1546.4</code></td>
-<td style="text-align:right"><code>0.583</code></td>
+<td style="text-align:right"><code>0.835848</code></td>
+<td style="text-align:right"><code>1670.7</code></td>
+<td style="text-align:right"><code>0.729</code></td>
 <td style="text-align:left">Depth-3 residual over <code>gam_1d_exact</code></td>
 </tr>
 <tr>
@@ -192,8 +196,9 @@
 <td style="text-align:left"><code>gam_gbdt</code></td>
 <td style="text-align:right">1</td>
 <td style="text-align:right"><code>0.835827</code></td>
-<td style="text-align:right"><code>1519.5</code></td>
-<td style="text-align:right"><code>0.528</code></td>
+<td style="text-align:right"><code>0.835846</code></td>
+<td style="text-align:right"><code>1649.7</code></td>
+<td style="text-align:right"><code>0.701</code></td>
 <td style="text-align:left">Depth-2 pairwise residual over <code>gam_1d_exact</code></td>
 </tr>
 <tr>
@@ -201,31 +206,94 @@
 <td style="text-align:left"><code>gam_gbdt</code></td>
 <td style="text-align:right">1</td>
 <td style="text-align:right"><code>0.835714</code></td>
-<td style="text-align:right"><code>1462.2</code></td>
-<td style="text-align:right"><code>0.417</code></td>
+<td style="text-align:right"><code>0.835719</code></td>
+<td style="text-align:right"><code>1595.6</code></td>
+<td style="text-align:right"><code>0.632</code></td>
 <td style="text-align:left">Depth-6 numeric+nested-TE residual over <code>gam_1d_exact</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>dae_probe_mlp</code></td>
+<td style="text-align:left"><code>neural_dae</code></td>
+<td style="text-align:right">2</td>
+<td style="text-align:right"><strong><code>0.835298</code></strong></td>
+<td style="text-align:right"><code>0.835530</code></td>
+<td style="text-align:right"><code>1591.0</code></td>
+<td style="text-align:right"><code>0.590</code></td>
+<td style="text-align:left">Swap-noise DAE (<code>999,556</code> unlabeled rows) + RealMLP probe</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>realmlp_token_plr</code></td>
+<td style="text-align:left"><code>neural_realmlp</code></td>
+<td style="text-align:right">2</td>
+<td style="text-align:right"><code>0.835077</code></td>
+<td style="text-align:right"><strong><code>0.835684</code></strong></td>
+<td style="text-align:right"><code>1590.4</code></td>
+<td style="text-align:right"><code>0.611</code></td>
+<td style="text-align:left">Periodic PLR + Mish + token emb (NO <code>emb_ex</code>)</td>
 </tr>
 <tr>
 <td style="text-align:left"><code>gam_1d_exact</code></td>
 <td style="text-align:left"><code>additive_gam</code></td>
 <td style="text-align:right">1</td>
 <td style="text-align:right"><code>0.834726</code></td>
-<td style="text-align:right"><code>1305.8</code></td>
-<td style="text-align:right"><code>0.167</code></td>
+<td style="text-align:right"><code>0.834731</code></td>
+<td style="text-align:right"><code>1308.4</code></td>
+<td style="text-align:right"><code>0.257</code></td>
 <td style="text-align:left">GPU L-BFGS exact-value + token staircase lookup</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>tabm_token_k32</code></td>
+<td style="text-align:left"><code>neural_tabm</code></td>
+<td style="text-align:right">2</td>
+<td style="text-align:right"><code>0.834676</code></td>
+<td style="text-align:right"><code>0.835177</code></td>
+<td style="text-align:right"><code>1489.3</code></td>
+<td style="text-align:right"><code>0.417</code></td>
+<td style="text-align:left">BatchEnsemble <code>K=16</code>, strong WD <code>0.15</code> on <code>emb_ex</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>dcnv2_token_gpu</code></td>
+<td style="text-align:left"><code>neural_dcnv2</code></td>
+<td style="text-align:right">2</td>
+<td style="text-align:right"><code>0.834277</code></td>
+<td style="text-align:right"><code>0.834879</code></td>
+<td style="text-align:right"><code>1308.9</code></td>
+<td style="text-align:right"><code>0.271</code></td>
+<td style="text-align:left">Low-rank explicit cross network, rescued <code>+0.0586</code> from <code>0.776</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>swiglu_tab_moe_gpu</code></td>
+<td style="text-align:left"><code>neural_moe</code></td>
+<td style="text-align:right">2</td>
+<td style="text-align:right"><code>0.834173</code></td>
+<td style="text-align:right"><code>0.834604</code></td>
+<td style="text-align:right">-</td>
+<td style="text-align:right">-</td>
+<td style="text-align:left">4-expert SwiGLU router, strong WD + early stop</td>
+</tr>
+<tr>
+<td style="text-align:left"><code>halnet_v2_hier</code></td>
+<td style="text-align:left"><code>neural_halnet</code></td>
+<td style="text-align:right">2</td>
+<td style="text-align:right"><code>0.833814</code></td>
+<td style="text-align:right"><code>0.834763</code></td>
+<td style="text-align:right">-</td>
+<td style="text-align:right">-</td>
+<td style="text-align:left">Hierarchical SwiGLU + token/exact bypass</td>
 </tr>
 <tr>
 <td style="text-align:left"><code>ga2m_res_25p</code></td>
 <td style="text-align:left"><code>additive_gam</code></td>
 <td style="text-align:right">1</td>
 <td style="text-align:right"><code>0.833677</code></td>
-<td style="text-align:right"><code>1197.6</code></td>
-<td style="text-align:right"><code>0.000</code></td>
+<td style="text-align:right"><code>0.833681</code></td>
+<td style="text-align:right">-</td>
+<td style="text-align:right">-</td>
 <td style="text-align:left">Residual 25-pair lookup (~20k params, overfit <code>-1049e-6</code>)</td>
 </tr>
 </tbody>
 </table>
-<h3>Outer-Nested Stacker Shootout (<code>seed=7</code>, Wave 1 <code>n=7</code>)</h3>
+<h3>Outer-Nested Stacker Shootout (<code>seed=7</code>, Wave 2 <code>n=13</code>)</h3>
 <table>
 <thead>
 <tr>
@@ -236,34 +304,34 @@
 </thead>
 <tbody>
 <tr>
-<td style="text-align:left"><strong><code>signed_l2_C0.1</code></strong></td>
-<td style="text-align:right"><strong><code>0.836885</code></strong></td>
-<td style="text-align:right"><strong><code>+406.9e-6</code></strong></td>
+<td style="text-align:left"><strong><code>signed_l2_C0.03</code></strong></td>
+<td style="text-align:right"><strong><code>0.836948</code></strong></td>
+<td style="text-align:right"><strong><code>+469.5e-6</code></strong></td>
 </tr>
 <tr>
 <td style="text-align:left"><code>logit_rank_hybrid</code></td>
-<td style="text-align:right"><code>0.836885</code></td>
-<td style="text-align:right"><code>+406.9e-6</code></td>
+<td style="text-align:right"><code>0.836948</code></td>
+<td style="text-align:right"><code>+469.5e-6</code></td>
 </tr>
 <tr>
 <td style="text-align:left"><code>risk_cond_moe</code></td>
-<td style="text-align:right"><code>0.836883</code></td>
-<td style="text-align:right"><code>+405.0e-6</code></td>
+<td style="text-align:right"><code>0.836945</code></td>
+<td style="text-align:right"><code>+467.0e-6</code></td>
 </tr>
 <tr>
 <td style="text-align:left"><code>nonneg_l2_stack</code></td>
-<td style="text-align:right"><code>0.836880</code></td>
-<td style="text-align:right"><code>+402.0e-6</code></td>
+<td style="text-align:right"><code>0.836937</code></td>
+<td style="text-align:right"><code>+459.0e-6</code></td>
 </tr>
 <tr>
 <td style="text-align:left"><code>equal_logit_mean</code></td>
-<td style="text-align:right"><code>0.836349</code></td>
-<td style="text-align:right"><code>-129.0e-6</code></td>
+<td style="text-align:right"><code>0.836611</code></td>
+<td style="text-align:right"><code>+133.0e-6</code></td>
 </tr>
 <tr>
 <td style="text-align:left"><code>caruana_hc</code></td>
-<td style="text-align:right"><code>0.834615</code></td>
-<td style="text-align:right"><code>-1863.0e-6</code></td>
+<td style="text-align:right"><code>0.835268</code></td>
+<td style="text-align:right"><code>-1210.0e-6</code></td>
 </tr>
 </tbody>
 </table>
@@ -319,13 +387,22 @@
 </thead>
 <tbody>
 <tr>
-<td style="text-align:left"><strong><code>v1_wave1</code></strong></td>
+<td style="text-align:left"><code>v1_wave1</code></td>
 <td style="text-align:right"><code>60431290</code></td>
 <td style="text-align:left">Wave 1 (<code>n=7</code>)</td>
-<td style="text-align:right"><strong><code>0.836885</code></strong></td>
-<td style="text-align:right"><strong><code>0.83828</code></strong></td>
-<td style="text-align:right"><strong><code>1,131 / 2,821</code></strong> (Top <code>40.1%</code>)</td>
+<td style="text-align:right"><code>0.836885</code></td>
+<td style="text-align:right"><code>0.83828</code></td>
+<td style="text-align:right"><code>1,131 / 2,821</code> (Top <code>40.1%</code>)</td>
 <td style="text-align:left"><code>signed_l2_C0.1</code> (<code>299,867</code> rows, <code>mean=0.17804</code>)</td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>v2_wave2</code></strong></td>
+<td style="text-align:right"><code>60432284</code></td>
+<td style="text-align:left">Wave 2 (<code>n=13</code>)</td>
+<td style="text-align:right"><strong><code>0.836948</code></strong></td>
+<td style="text-align:right"><strong><code>0.83834</code></strong></td>
+<td style="text-align:right"><strong><code>1,101 / 2,823</code></strong> (Top <code>39.0%</code>)</td>
+<td style="text-align:left"><code>signed_l2_C0.03</code> (<code>+63e-6</code> CV -&gt; <code>+60e-6</code> LB, <code>+30</code> ranks!)</td>
 </tr>
 </tbody>
 </table>

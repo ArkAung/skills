@@ -91,4 +91,23 @@ I ran the exact same ResNet-token micro-benchmark on both CPU and Tesla T4 insid
 
 ![Playground S6E12 Hardware Cost-Performance Benchmark](./assets/s6e12_compute_cost_benchmark.png)
 
+## 5. Wave 2: Rescuing Deep Tabular Embeddings and Climbing the LB
+
+My first attempt at Wave 2 produced a stark lesson. Every architecture that looked up raw exact-value embeddings (`emb_ex`, which covers all `5,446` distinct `monthly_income` values and every exact decimal) collapsed on Fold 0 when trained with low weight decay and averaged over its last 3 epochs: `dcnv2_token_gpu` fell to `0.776399`, `tabm_token_k32` to `0.790958` (`133.9s/fold`), and `halnet_v2_hier` to `0.798052`. Meanwhile, the two models without `emb_ex` (`dae_probe_mlp` and `realmlp_token_plr`) held up at `0.8315` and `0.8289`.
+
+I stopped the run immediately and made three targeted fixes: decoupled strong weight decay (`0.15` on exact-value tables, `0.02` on decomposed token tables, `0.01` on dense layers), per-epoch validation-AUC checkpointing with early stopping (`patience=3`), and `K=16` BatchEnsemble heads on `TabM`. Every single model jumped sharply and finished all 5 folds in `619.6s` total:
+
+| Model | Family | Wave 2A (F0) | Wave 2B (F0) | 5-Fold Pooled OOF | Mean Fold AUC | Elo |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| **`dae_probe_mlp`** | `neural_dae` | `0.831475` | `0.835242` | **`0.835298`** | `0.835530` | **`1591.0`** |
+| **`realmlp_token_plr`** | `neural_realmlp` | `0.828946` | **`0.835639`** | **`0.835077`** | **`0.835684`** | **`1590.4`** |
+| `tabm_token_k32` | `neural_tabm` | `0.790958` | `0.835395` | `0.834676` | `0.835177` | `1489.3` |
+| `dcnv2_token_gpu` | `neural_dcnv2` | `0.776399` | `0.834968` | `0.834277` | `0.834879` | `1308.9` |
+| `swiglu_tab_moe_gpu` | `neural_moe` | *(stopped)* | `0.834970` | `0.834173` | `0.834604` | `1240+` |
+| `halnet_v2_hier` | `neural_halnet` | `0.798052` | `0.834718` | `0.833814` | `0.834763` | `1200+` |
+
+Even with strong weight decay, the two models that omit raw exact-value embedding tables still topped the neural family, confirming that the `39`-field decomposed tokenizer plus nested target encoding carries cleaner generalization than raw ID lookups.
+
+Stacking all `13` Wave 1 and Wave 2 models on the independent outer `seed=7` split pushed `signed_l2_C0.03` to **`0.836948`** (`+63.0e-6` over `v1_wave1`, `+469.5e-6` over `xgb_lossguide_l6`). Submitting `sub_v2_wave2.csv` (`ref=60432284`) scored **`0.83834` Public LB** (`+60e-6`), moving from **`#1,131` to `#1,101 / 2,823` (Top `39.0%`)**. Local CV gain (`+63e-6`) translated almost one-for-one to the public leaderboard (`+60e-6`).
+
 I track live model scores, Elo tournament standings, compute-cost benchmarks, and Kaggle submissions on the [S6E12 Live Dashboard](./s6e12_live.html). Full tables sit in the [S6E12 Experiment Log](./s6e12_log.html).

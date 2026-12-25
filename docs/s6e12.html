@@ -275,6 +275,80 @@
 </tbody>
 </table>
 <p><img src="./assets/s6e12_compute_cost_benchmark.png" alt="Playground S6E12 Hardware Cost-Performance Benchmark" /></p>
+<h2>5. Wave 2: Rescuing Deep Tabular Embeddings and Climbing the LB</h2>
+<p>My first attempt at Wave 2 produced a stark lesson. Every architecture that looked up raw exact-value embeddings (<code>emb_ex</code>, which covers all <code>5,446</code> distinct <code>monthly_income</code> values and every exact decimal) collapsed on Fold 0 when trained with low weight decay and averaged over its last 3 epochs: <code>dcnv2_token_gpu</code> fell to <code>0.776399</code>, <code>tabm_token_k32</code> to <code>0.790958</code> (<code>133.9s/fold</code>), and <code>halnet_v2_hier</code> to <code>0.798052</code>. Meanwhile, the two models without <code>emb_ex</code> (<code>dae_probe_mlp</code> and <code>realmlp_token_plr</code>) held up at <code>0.8315</code> and <code>0.8289</code>.</p>
+<p>I stopped the run immediately and made three targeted fixes: decoupled strong weight decay (<code>0.15</code> on exact-value tables, <code>0.02</code> on decomposed token tables, <code>0.01</code> on dense layers), per-epoch validation-AUC checkpointing with early stopping (<code>patience=3</code>), and <code>K=16</code> BatchEnsemble heads on <code>TabM</code>. Every single model jumped sharply and finished all 5 folds in <code>619.6s</code> total:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align:left">Model</th>
+<th style="text-align:left">Family</th>
+<th style="text-align:right">Wave 2A (F0)</th>
+<th style="text-align:right">Wave 2B (F0)</th>
+<th style="text-align:right">5-Fold Pooled OOF</th>
+<th style="text-align:right">Mean Fold AUC</th>
+<th style="text-align:right">Elo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align:left"><strong><code>dae_probe_mlp</code></strong></td>
+<td style="text-align:left"><code>neural_dae</code></td>
+<td style="text-align:right"><code>0.831475</code></td>
+<td style="text-align:right"><code>0.835242</code></td>
+<td style="text-align:right"><strong><code>0.835298</code></strong></td>
+<td style="text-align:right"><code>0.835530</code></td>
+<td style="text-align:right"><strong><code>1591.0</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><strong><code>realmlp_token_plr</code></strong></td>
+<td style="text-align:left"><code>neural_realmlp</code></td>
+<td style="text-align:right"><code>0.828946</code></td>
+<td style="text-align:right"><strong><code>0.835639</code></strong></td>
+<td style="text-align:right"><strong><code>0.835077</code></strong></td>
+<td style="text-align:right"><strong><code>0.835684</code></strong></td>
+<td style="text-align:right"><strong><code>1590.4</code></strong></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>tabm_token_k32</code></td>
+<td style="text-align:left"><code>neural_tabm</code></td>
+<td style="text-align:right"><code>0.790958</code></td>
+<td style="text-align:right"><code>0.835395</code></td>
+<td style="text-align:right"><code>0.834676</code></td>
+<td style="text-align:right"><code>0.835177</code></td>
+<td style="text-align:right"><code>1489.3</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>dcnv2_token_gpu</code></td>
+<td style="text-align:left"><code>neural_dcnv2</code></td>
+<td style="text-align:right"><code>0.776399</code></td>
+<td style="text-align:right"><code>0.834968</code></td>
+<td style="text-align:right"><code>0.834277</code></td>
+<td style="text-align:right"><code>0.834879</code></td>
+<td style="text-align:right"><code>1308.9</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>swiglu_tab_moe_gpu</code></td>
+<td style="text-align:left"><code>neural_moe</code></td>
+<td style="text-align:right"><em>(stopped)</em></td>
+<td style="text-align:right"><code>0.834970</code></td>
+<td style="text-align:right"><code>0.834173</code></td>
+<td style="text-align:right"><code>0.834604</code></td>
+<td style="text-align:right"><code>1240+</code></td>
+</tr>
+<tr>
+<td style="text-align:left"><code>halnet_v2_hier</code></td>
+<td style="text-align:left"><code>neural_halnet</code></td>
+<td style="text-align:right"><code>0.798052</code></td>
+<td style="text-align:right"><code>0.834718</code></td>
+<td style="text-align:right"><code>0.833814</code></td>
+<td style="text-align:right"><code>0.834763</code></td>
+<td style="text-align:right"><code>1200+</code></td>
+</tr>
+</tbody>
+</table>
+<p>Even with strong weight decay, the two models that omit raw exact-value embedding tables still topped the neural family, confirming that the <code>39</code>-field decomposed tokenizer plus nested target encoding carries cleaner generalization than raw ID lookups.</p>
+<p>Stacking all <code>13</code> Wave 1 and Wave 2 models on the independent outer <code>seed=7</code> split pushed <code>signed_l2_C0.03</code> to <strong><code>0.836948</code></strong> (<code>+63.0e-6</code> over <code>v1_wave1</code>, <code>+469.5e-6</code> over <code>xgb_lossguide_l6</code>). Submitting <code>sub_v2_wave2.csv</code> (<code>ref=60432284</code>) scored <strong><code>0.83834</code> Public LB</strong> (<code>+60e-6</code>), moving from <strong><code>#1,131</code> to <code>#1,101 / 2,823</code> (Top <code>39.0%</code>)</strong>. Local CV gain (<code>+63e-6</code>) translated almost one-for-one to the public leaderboard (<code>+60e-6</code>).</p>
 <p>I track live model scores, Elo tournament standings, compute-cost benchmarks, and Kaggle submissions on the <a href="./s6e12_live.html">S6E12 Live Dashboard</a>. Full tables sit in the <a href="./s6e12_log.html">S6E12 Experiment Log</a>.</p>
 </article>
 </div>
