@@ -76,6 +76,8 @@ When I stacked all 7 Wave 1 models on the independent outer `seed=7` split, `sig
 
 ![Playground S6E12 Multi-Paradigm Arena](./assets/s6e12_pareto_elo_arena.png)
 
+My outer-nested stack sits ahead of both solo GPU trees on CV, and the first public leaderboard jump tracked that CV gap closely:
+
 ![Playground S6E12 CV vs Kaggle Public LB](./assets/s6e12_kaggle_climb.png)
 
 ### Hardware Cost-Performance Benchmark
